@@ -120,10 +120,15 @@ tail; one instanced mesh each),
 
 ### Task 4: Check and push
 
-- [ ] Step 1: on a half-size check world: packs of critters and shoals of plankton moving; a hunter catching one;
+- [x] Step 1: on a half-size check world: packs of critters and shoals of plankton moving; a hunter catching one;
   bodies showing the four genes in the gallery; screenshots to the owner; stop the world and its viewer; close the
   browser pane.
-- [ ] Step 2: push to `evolve-from-scratch`.
+  Done 2026-11-28: after the speed plan the small animals cost +4.0 % on the full-size world and +8 % on the
+  half-size one; the owner kept them at 100 each ("100"). The check world (radius 18.5, 100 learners, its own
+  viewer on port 8777): by step 400, 100 critters and 100 plankton; a pack of 31 critters, a shoal of plankton, caught
+  critters lying as small corpses by their hunters; the gallery's Speed, Stamina, Reserve and Strike rows. Five
+  screenshots to the owner; the world, its viewer and the pane stopped.
+- [x] Step 2: push to `evolve-from-scratch`.
 
 ## Must be completed to mark this as done
 

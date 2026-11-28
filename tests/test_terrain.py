@@ -101,7 +101,7 @@ class TestMakingTerrain(unittest.TestCase):
                         "day_share": 0.5})
         centre = at(0.0, 0.0, 12.0)
         w.terrain = Terrain([Obstacle("pond", ((tuple(centre), 4.0),))], [], 12.0)
-        with mock.patch.object(type(w), "_fits", lambda self, food, wet=False: not self.terrain.blocked(food.p, 0.0)):
+        with mock.patch.object(type(w), "_fits", lambda self, food, crowd, wet=False: not self.terrain.blocked(food.p, 0.0)):
             for _ in range(1000):
                 w.spawn_food()
         d = np.array([float(arc(centre, f.p, 12.0)) for f in w.foods])

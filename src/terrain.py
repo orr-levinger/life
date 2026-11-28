@@ -75,6 +75,7 @@ class Terrain:
         self._r, self._rr = self._c[rock], self._cr[rock]  # what hides what is behind it
         self._t = _rows([t.p for t in self.trees])
         self._tr = np.array([t.canopy for t in self.trees], dtype=float)
+        self._crowns = cKDTree(self._t) if len(self._t) else None  # the trunks, to find the crowns near a point
 
     @staticmethod
     def empty() -> Terrain:
@@ -265,11 +266,17 @@ class Terrain:
         return hit
 
     def under_tree(self, points: np.ndarray) -> np.ndarray:
-        """Whether each point is under a tree's crown."""
+        """Whether each point is under a tree's crown: each tried only against the crowns near it (a k-d tree)."""
         points = np.atleast_2d(points)
-        if not self._tr.size:
-            return np.zeros(len(points), dtype=bool)
-        return np.any(self._arcs(self._t, points) < self._tr[None, :], axis=1)
+        out = np.zeros(len(points), dtype=bool)
+        if not self._tr.size or not len(points):
+            return out
+        found = self._crowns.query_ball_point(points, float(chord(self._tr.max(), self.radius)) * (1.0 + 1e-9) + 1e-12)
+        i = np.repeat(np.arange(len(points)), [len(f) for f in found])
+        k = np.fromiter((t for f in found for t in f), dtype=int, count=len(i))
+        under = arc(points[i], self._t[k], self.radius) < self._tr[k]
+        out[i[under]] = True
+        return out
 
     def nearest_edges(self, points: np.ndarray, reach: Optional[np.ndarray] = None
                       ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:

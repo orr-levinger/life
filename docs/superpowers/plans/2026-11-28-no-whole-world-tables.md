@@ -83,11 +83,15 @@ owner, 2026-11-28: "Yes".
 positions once for `_fits`), `src/terrain.py` (a crown k-d tree for `under_tree`). Tests: `tests/test_same_world.py`,
 `tests/test_kin.py`, `tests/test_terrain.py`.
 
-- [ ] Step 1: test first: `tests/test_kin.py` gets a test that one step of `_teach` calls `perceived` once (counted by
+- [x] Step 1: test first: `tests/test_kin.py` gets a test that one step of `_teach` calls `perceived` once (counted by
   a wrapper). Run → FAIL (2 today).
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_same_world tests.test_kin tests.test_terrain
+  Done: FAIL `2 != 1`.
+- [x] Step 2: the changes. Run `python -m unittest tests.test_same_world tests.test_kin tests.test_terrain
   tests.test_world_rules tests.test_seasons tests.test_water tests.test_critters` → OK.
-- [ ] Step 3: commit "Once, not again".
+  Done: `Ran 145 tests … OK` (with `test_on_sphere`); the same world matches exactly. `_kin_shares` and `_show` take
+  the once-worked-out pairs (`World._perceiving`); the kin test and a terrain test's stand-in for `_fits` take the
+  new arguments.
+- [x] Step 3: commit "Once, not again".
 
 ### Task 4: Measured
 

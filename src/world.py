@@ -250,6 +250,7 @@ class World:
         whole = int(per_step)  # e.g. 2.4 per step: 2 every step and a third 40 % of the time
         extra = self.food_rng.random() < per_step - whole
         ponds = self.terrain.has_water()
+        crowd = self._crowd()  # where everything is, gathered once for this step's new food
         fruit = sum(f.fruit for f in self.foods)  # fruit has its own room (the max_fruit knob); the rest share max_food
         small = sum(f.critter is not None for f in self.foods)  # the small animals have their own rooms (src/critters.py)
         algae = sum(f.algae for f in self.foods)  # algae has a room of the same size, its own
@@ -262,9 +263,10 @@ class World:
             if len(self.foods) - fruit - algae - small >= int(self.settings.max_food) or not self.grass_room(p):
                 continue
             food = Food(p, remaining_duration=-1, energy=energy)
-            if self._fits(food, wet):
+            if self._fits(food, crowd, wet):
                 self.foods.append(food)
                 self.foods_created_this_step.add(id(food))
+                crowd = self._joined(crowd, food)
         for tree in self.terrain.trees:  # each tree drops a fruit now and then, near its trunk; more in the light
             if self.food_rng.random() >= self.settings.fruit_rate * self._light(np.array(tree.p)):
                 continue
@@ -273,9 +275,10 @@ class World:
             e1, e2 = local_frame(trunk)
             p = exp_map(trunk, e1, e2, away * math.cos(angle), away * math.sin(angle), self.radius)
             dropped = Food(p, remaining_duration=-1, energy=self.food_rng.uniform(*self.settings.food_energy), fruit=True)
-            if fruit < int(self.settings.max_fruit) and self._fits(dropped):
+            if fruit < int(self.settings.max_fruit) and self._fits(dropped, crowd):
                 self.foods.append(dropped)
                 self.foods_created_this_step.add(id(dropped))
+                crowd = self._joined(crowd, dropped)
                 fruit += 1
         for bed in self.terrain.beds:  # each algae bed grows algae now and then, near it, in the water; more in the light
             if self.food_rng.random() >= self.settings.fruit_rate * self._light(np.array(bed.p)):
@@ -285,9 +288,10 @@ class World:
             e1, e2 = local_frame(middle)
             p = exp_map(middle, e1, e2, away * math.cos(angle), away * math.sin(angle), self.radius)
             grown = Food(p, remaining_duration=-1, energy=self.food_rng.uniform(*self.settings.food_energy), algae=True)
-            if algae < int(self.settings.max_fruit) and self.terrain.in_pond(p) and self._fits(grown, wet=True):
+            if algae < int(self.settings.max_fruit) and self.terrain.in_pond(p) and self._fits(grown, crowd, wet=True):
                 self.foods.append(grown)
                 self.foods_created_this_step.add(id(grown))
+                crowd = self._joined(crowd, grown)
                 algae += 1
     def grass_room(self, p: np.ndarray) -> bool:
         """Room for one more grass piece at `p`: fewer than `grass_per_patch` grass pieces lie within `patch` of it
@@ -346,15 +350,26 @@ class World:
         for _ in range(self.PREFILL_STEPS):
             self.spawn_food()
 
-    def _fits(self, food: Food, wet: bool = False) -> bool:
-        """Food fits where nothing else is and no obstacle stands (a pond's own food, where no rock stands)."""
+    def _crowd(self) -> Tuple[np.ndarray, np.ndarray]:
+        """Where every food (and, in a living world, every creature) is and how big: gathered once a step for new food."""
+        there = list(self.foods) + (list(self.creatures) if self.evolving else [])
+        if not there:
+            return np.zeros((0, 3)), np.zeros(0)
+        return np.stack([n.p for n in there]), np.array([n.radius for n in there])
+
+    @staticmethod
+    def _joined(crowd: Tuple[np.ndarray, np.ndarray], food: Food) -> Tuple[np.ndarray, np.ndarray]:
+        return np.vstack([crowd[0], food.p[None, :]]), np.append(crowd[1], food.radius)
+
+    def _fits(self, food: Food, crowd: Tuple[np.ndarray, np.ndarray], wet: bool = False) -> bool:
+        """Food fits where nothing else is (`crowd`: where everything is, and how big) and no obstacle stands (a pond's
+        own food, where no rock stands)."""
         if self.terrain.blocked(food.p, food.radius, swims=wet):
             return False
-        neighbours = list(self.foods) + (list(self.creatures) if self.evolving else [])
-        if not neighbours:
+        where, radii = crowd
+        if not len(radii):
             return True
-        where = np.stack([n.p for n in neighbours])
-        room = np.array([n.radius for n in neighbours]) + food.radius + self.MIN_SPAWN_DISTANCE
+        room = radii + food.radius + self.MIN_SPAWN_DISTANCE
         return bool(np.all(arc(food.p[None, :], where, self.radius) >= room))
 
     def step(self, observer: Optional[Observer] = None) -> None:
@@ -419,7 +434,8 @@ class World:
         Each learner's step is also a lesson for every other living learner that sees or hears it."""
         alive = set(map(id, self.creatures))
         events = {}
-        shared = self._kin_shares(acting, energy_before)
+        perceiving = self._perceiving(acting)
+        shared = self._kin_shares(acting, energy_before, perceiving)
         for creature, before in zip(acting, energy_before):
             if creature.policy == "learner":
                 died, baby = id(creature) not in alive, id(creature) in self._had_baby
@@ -427,17 +443,33 @@ class World:
                 reward = self._valued(creature, *events[id(creature)]) + shared.get(id(creature), 0.0)
                 self.learner.record(creature.slot, reward, died)
         self._had_baby.clear()
-        self._show(acting, events)
+        self._show(acting, events, perceiving)
         self.learner.update()
 
-    def _kin_shares(self, acting: List[Creature], energy_before: List[float]) -> Dict[int, float]:
+    def _perceiving(self, acting: List[Creature]) -> Tuple[List[Creature], np.ndarray, np.ndarray]:
+        """Who perceives whom after this step's moves, worked out once for the kin shares and the lessons: the watchers
+        (the learners that acted, then the other living learners) and the (actor in `acting`, watcher) pairs."""
+        watchers = [c for c in acting if c.policy == "learner"]
+        counted = set(map(id, watchers))
+        watchers += [c for c in self.creatures if c.policy == "learner" and id(c) not in counted]
+        if not watchers:
+            empty = np.zeros(0, dtype=int)
+            return watchers, empty, empty
+        actor, watcher = perceived(watchers, acting, self)
+        return watchers, actor, watcher
+
+    def _kin_shares(self, acting: List[Creature], energy_before: List[float],
+                    perceiving: Tuple[List[Creature], np.ndarray, np.ndarray]) -> Dict[int, float]:
         """Each caring learner's share of what happened to those it perceives this step: its kin gene × Σ how alike
         each one is × that one's change in energy (never its own)."""
         carers = [c for c in acting if c.policy == "learner" and c.kin > 0]
         if not carers:
             return {}
         changes = np.array([c.energy - before for c, before in zip(acting, energy_before)])
-        actor, carer = perceived(carers, acting, self)
+        watchers, actor, watcher = perceiving
+        place = {id(c): k for k, c in enumerate(carers)}
+        carer = np.array([place.get(id(c), -1) for c in watchers])[watcher]
+        actor, carer = actor[carer >= 0], carer[carer >= 0]
         others = np.array([id(c) for c in carers])[carer] != np.array([id(c) for c in acting])[actor]  # never itself
         order = np.lexsort((actor[others], carer[others]))
         carer, actor = carer[others][order], actor[others][order]  # only the pairs that perceive each other: how
@@ -458,14 +490,22 @@ class World:
         lived it died, plus its love of babies if that one had a baby."""
         return change - valuer.fear_of_death * died + valuer.love_of_babies * baby
 
-    def _show(self, acting: List[Creature], events: dict) -> None:
+    def _show(self, acting: List[Creature], events: dict,
+              perceiving: Tuple[List[Creature], np.ndarray, np.ndarray]) -> None:
         """Every living learner that sees or hears a learner that acted takes its step as a lesson, valued by the
         watcher's own genes and weighed by its own learning from others."""
         actors = [c for c in acting if c.policy == "learner"]
         watchers = [c for c in self.creatures if c.policy == "learner"]
         if not actors or not watchers:
             return
-        for i, j in zip(*perceived(watchers, actors, self)):
+        everyone, actor, watcher = perceiving
+        as_actor = {id(c): k for k, c in enumerate(actors)}
+        as_watcher = {id(c): k for k, c in enumerate(watchers)}
+        actor = np.array([as_actor.get(id(c), -1) for c in acting])[actor]
+        watcher = np.array([as_watcher.get(id(c), -1) for c in everyone])[watcher]
+        both = (actor >= 0) & (watcher >= 0)
+        order = np.lexsort((watcher[both], actor[both]))  # by actor, then watcher, as ever
+        for i, j in zip(actor[both][order], watcher[both][order]):
             watcher, actor = watchers[j], actors[i]
             if watcher is not actor:
                 reward = self._valued(watcher, *events[id(actor)])

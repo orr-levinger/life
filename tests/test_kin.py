@@ -61,7 +61,7 @@ class TestKin(unittest.TestCase):
         a.policy = "learner"
         a.kin = 1.0
         with mock.patch("src.world.perceived", return_value=(np.array([0, 1]), np.array([0, 0]))):  # a perceives both
-            shares = w._kin_shares([a, b], [a.energy, b.energy + 5.0])
+            shares = w._kin_shares([a, b], [a.energy, b.energy + 5.0], w._perceiving([a, b]))
         self.assertTrue(np.isfinite(shares[id(a)]))
 
     def test_it_shares_what_happens_to_one_like_it(self):
@@ -109,6 +109,21 @@ class TestKin(unittest.TestCase):
         add(w, 10, 10).kin = 0.4
         self.assertEqual(world_view(w)["creatures"][0]["kin"], 0.4)
         self.assertEqual(world_now(w)["genes"]["kin"], [0.4, 0.4, 0.4])
+
+
+class TestOnce(unittest.TestCase):
+    def test_who_perceives_whom_is_worked_out_once_a_step(self):  # for the kin shares and the lessons alike
+        from src.senses import perceived
+        from tests.same_world import StandIn
+        w = make_world()
+        a, b = add(w, 10, 10), add(w, 11, 10)
+        for slot, c in enumerate((a, b)):
+            c.policy, c.slot, c.kin, c.moved = "learner", slot, 1.0, True
+        w.learner = StandIn()
+        with mock.patch("src.world.perceived", wraps=perceived) as counted:
+            w._teach([a, b], [a.energy - 1.0, b.energy + 1.0])
+        self.assertEqual(counted.call_count, 1)
+        self.assertTrue(any(given[0] == 1 for given in w.learner.given))  # lessons were given: it was used for them
 
 
 if __name__ == "__main__":

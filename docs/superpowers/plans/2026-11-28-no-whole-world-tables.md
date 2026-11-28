@@ -43,14 +43,17 @@ owner, 2026-11-28: "Yes".
   tests.test_saves tests.test_senses tests.test_viewer` → OK; commit "Critters and plankton" (bodies plan Task 3 Step
   4 marked: cost over 5 % on the half-size world, measured again in this plan's Task 4).
   Done: `Ran 243 tests … OK`; the whole suite: no failure, over 300 s (four files each OK alone).
-- [ ] Step 2: write `tests/same_world.py`: a radius-12 planet with 6 rocks, water, 8 trees, grass, fruit, algae,
+- [x] Step 2: write `tests/same_world.py`: a radius-12 planet with 6 rocks, water, 8 trees, grass, fruit, algae,
   20 critters and 20 plankton, 40 instinct creatures (seed 3); `run(steps)` returns per step every creature's senses
   vector, the `perceived` table of who sees whom after moving, `_kin_shares` and the `watch` calls of `_show` (each
   creature taken as a learner for that call only, with the stand-in learner), and at the end every creature's and
   food's position and energy.
-- [ ] Step 3: `python scripts/record_same_world.py` writes the recording from today's code; `python -m unittest
+- [x] Step 3: `python scripts/record_same_world.py` writes the recording from today's code; `python -m unittest
   tests.test_same_world` → OK (today's code matches itself), under 20 s.
-- [ ] Step 4: commit "Recording of today's world" (`git show --stat`: the three files and the recording).
+  Done: `recorded 122 arrays`; `Ran 1 test in 1.287s OK`. The world: 6 rocks, 7 trees, water, 4 algae beds, attacks
+  on; by step 30: 70 creatures (births), 93 grass, 2 fruit, 1 corpse, 20 critters, 20 plankton, 1,753 lessons
+  (no algae had grown yet in 30 steps: algae is grass's food code with its own spot).
+- [x] Step 4: commit "Recording of today's world" (`git show --stat`: the three files and the recording).
 
 ### Task 2: The eyes keep only nearby pairs
 

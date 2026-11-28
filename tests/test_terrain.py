@@ -69,6 +69,25 @@ class TestMakingTerrain(unittest.TestCase):
         self.assertEqual(plants, 5)  # the plants' room is full
         self.assertGreater(fruit, 5)  # and the tree still drops fruit
 
+    def patch_world(self):
+        """Three grass pieces close together (within one patch of 3 units), a fruit beside them; 3 a patch."""
+        w = make_world(replace(NO_FOOD, grass_per_patch=3.0))
+        w.rules["patch"] = 3.0
+        for x in (10.0, 10.5, 11.0):
+            w.foods.append(Food(at(x, 10.0), remaining_duration=-1, energy=10.0))
+        w.foods.append(Food(at(10.2, 10.2), remaining_duration=-1, energy=10.0, fruit=True))  # fruit: not grass
+        return w
+
+    def test_grass_stops_at_its_patch(self):  # the owner, 2026-11-28: "the grass patch"
+        w = self.patch_world()
+        self.assertFalse(w.grass_room(at(10.2, 10.5)))  # 3 grass within 3: full
+        self.assertTrue(w.grass_room(at(15.0, 10.0)))  # 4 from the nearest: another patch
+
+    def test_an_eaten_patch_grows_again(self):
+        w = self.patch_world()
+        w.foods.pop(0)  # one eaten
+        self.assertTrue(w.grass_room(at(10.2, 10.5)))
+
     def test_fruit_has_its_own_knob(self):  # the owner, 2026-11-28: "total fruts should also be nobed"
         self.assertEqual(self.fruit_world(3)[1], 3)  # the setting, not a rule, holds it
 

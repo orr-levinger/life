@@ -255,7 +255,7 @@ class World:
             wet = ponds and self.food_rng.random() < self.rules["pond_food_share"]  # some grows in a pond
             if wet:
                 p = self.terrain.pond_spot(self.food_rng)
-            if len(self.foods) - fruit >= int(self.settings.max_food):
+            if len(self.foods) - fruit >= int(self.settings.max_food) or not self.grass_room(p):
                 continue
             food = Food(p, remaining_duration=-1, energy=energy)
             if self._fits(food, wet):
@@ -273,6 +273,16 @@ class World:
                 self.foods.append(dropped)
                 self.foods_created_this_step.add(id(dropped))
                 fruit += 1
+    def grass_room(self, p: np.ndarray) -> bool:
+        """Room for one more grass piece at `p`: fewer than `grass_per_patch` grass pieces lie within `patch` of it
+        (the owner, 2026-11-28: grass by the patch, so grass nobody reaches never stops it growing where they graze)."""
+        grass = [f.p for f in self.foods if not (f.fruit or f.meat)]
+        if not grass:
+            return True
+        chord = np.linalg.norm(np.array(grass) - p, axis=1)
+        close = 2.0 * self.radius * np.arcsin(np.minimum(1.0, chord / 2.0)) <= self.rules["patch"]
+        return int(close.sum()) < self.settings.grass_per_patch
+
     def _land_spot(self) -> np.ndarray:
         """A spot for new food on the land, food growing `pond_edge_food` times as thick near a pond's edge: a spot
         away from the edges is kept 1 time in `pond_edge_food` (the same food a step, more of it by the water). On a

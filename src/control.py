@@ -92,7 +92,9 @@ def read_control(folder: Path) -> Optional[Control]:
         return None
     if raw["mode"] not in MODES:
         raise ValueError(f"{path}: mode must be one of {MODES}, not {raw['mode']!r}")
-    settings = None if raw["settings"] is None else settings_from(raw["settings"], START, ends=False)  # checked by the page
+    given = None if raw["settings"] is None else {name: value for name, value in raw["settings"].items()
+                                                  if name != "max_food"}  # written when the grass cap was a knob
+    settings = None if given is None else settings_from(given, START, ends=False)  # checked by the page
     if raw["hunters"] not in (None, True, False):
         raise ValueError(f"{path}: hunters must be true, false or null, not {raw['hunters']!r}")
     rules = raw.get("rules")  # optional: a control file without it holds no rule changes

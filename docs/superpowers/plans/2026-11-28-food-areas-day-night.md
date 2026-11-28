@@ -15,7 +15,8 @@ The page draws the beds and lights the planet from the sun (`src/static/planet.j
 
 **Tech Stack:** Python 3.12 (unittest), JavaScript (three.js).
 
-**Spec:** `docs/superpowers/specs/2026-11-28-food-areas-day-night-design.md`.
+**Spec:** `docs/superpowers/specs/2026-11-28-food-areas-day-night-design.md`. The spec and this plan approved by the
+owner, 2026-11-28: "Go".
 
 ## Global Constraints
 
@@ -31,22 +32,32 @@ The page draws the beds and lights the planet from the sun (`src/static/planet.j
 
 ### Task 1: Grass by the patch
 
-**Files:** Modify `src/settings.py` (`max_food` → `grass_per_patch`, start 3), `src/rules.py` (`KNOB_ENDS`:
-`("grass_per_patch", 10.0, 1.0, "Grass per patch")`; `Rule("patch", "world", "A patch of ground: grass is counted within
-this distance", 3.0, 0.5, 10.0)`), `src/world.py` (`spawn_food`: a grass spot kept only while fewer than
-`grass_per_patch` grass pieces lie within `patch` of it), `src/exam.py` (the exam's settings), `src/saves.py`
-(`_grass_by_patch`: a save's `max_food` dropped, `grass_per_patch` 3, in its settings, Auto's and Auto's taken
-nudges), `src/scoreboard.py` (the column renamed; `BEFORE_PATCHES` the layout before), `src/viewer.py` and
-`src/viewer.html` (the knob's label and group), and every test using `max_food`.
+Changed before step 1 with the owner's "Go" (2026-11-28): renaming the grass cap would take the exam's own limit (80)
+away and change every intelligence score. So the planet-wide grass cap stays as a fixed setting (no longer a knob):
+the exam keeps its 80, the living world's is 5,000, and the new knob "Grass per patch" is what limits grass there.
 
-- [ ] Step 1: tests first: `test_grass_stops_at_its_patch` (test_terrain: 3 per patch, a fourth spot within 3 units
+**Files:** Modify `src/settings.py` (`grass_per_patch`, start 3; `max_food` start 5,000, a setting, not a knob),
+`src/rules.py` (`KNOB_ENDS`: `max_food` out, `("grass_per_patch", 10.0, 1.0, "Grass per patch")` in;
+`Rule("patch", "world", "A patch of ground: grass is counted within this distance", 3.0, 0.5, 10.0)`), `src/world.py`
+(`spawn_food`: a grass spot kept only while the planet holds fewer than `max_food` grass and fewer than
+`grass_per_patch` grass pieces lie within `patch` of it), `src/exam.py` (the exam: `max_food` its 80, no patch limit),
+`src/saves.py` (`_grass_by_patch`: a save's settings, Auto's and Auto's taken nudges get `max_food` 5,000 and
+`grass_per_patch` 3), `src/control.py` (`read_control`: a control file from before naming `max_food` reads without
+it), `src/scoreboard.py` (`grass_per_patch` the last column; `BEFORE_PATCHES` the layout before), `src/viewer.py` and
+`src/viewer.html` (the knob's label and group), and the tests that name `max_food` as a knob.
+
+- [x] Step 1: tests first: `test_grass_stops_at_its_patch` (test_terrain: 3 per patch, a fourth spot within 3 units
   refused, one 4 units away kept); `test_an_eaten_patch_grows_again` (test_terrain); `test_a_save_from_before_gets_patches`
-  (test_saves); the knob's ends (test_dial); the scoreboard column (test_scoreboard). Run them → FAIL.
-- [ ] Step 2: the changes; every test that used `max_food` moved to `grass_per_patch`. Run `python -m unittest
+  (test_saves); `test_grass_per_patch_is_a_knob` (test_dial: ends 10 and 1, `max_food` not a knob);
+  `test_the_scoreboard_keeps_the_patch` (test_scoreboard); `test_a_control_file_from_before_patches_reads`
+  (test_control). Run them → FAIL.
+- [x] Step 2: the changes; the tests that name `max_food` as a knob moved to `grass_per_patch`. Run `python -m unittest
   tests.test_terrain tests.test_saves tests.test_dial tests.test_scoreboard tests.test_settings tests.test_costs
-  tests.test_seasons tests.test_world_rules tests.test_viewer` → OK; `grep -rn "max_food" src tests` → only the
-  exam's own `exam_max_food` and the saves converter.
-- [ ] Step 3: `python scripts/run_tests.py` → OK under 300 s; commit "Grass by the patch".
+  tests.test_seasons tests.test_world_rules tests.test_viewer tests.test_control tests.test_exam` → OK (335 tests).
+  The older tests moved with it: `test_dial`, `test_settings`, `test_costs`, `test_scoreboard`, `test_viewer` (the
+  knob's name and ends; where the grass cap was only an example of a 20–800 knob, the fruit cap now), `test_evolve`
+  (Auto's first knob is the patch's), `test_on_sphere` and `test_water` (no patch limit where they want none).
+- [x] Step 3: `python scripts/run_tests.py` → OK under 300 s (OK in 275.5 s); commit "Grass by the patch".
 
 ### Task 2: Algae beds
 

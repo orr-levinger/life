@@ -25,16 +25,17 @@ ROW_KEYS = (
     "hunters", "manual", "chase", "attacks", "vision_width", "vision_reach", "hearing", "fear_of_death",
     "love_of_babies", "learns_from_others", "neurons", "layers", "fruit_rate",
     "sprint_power", "eat_miss", "attack_cost", "attack_damage", "bump_cost", "vision_cost", "hearing_cost", "neuron_cost",
-    "stealth_cost", "armour_cost", "max_fruit",
+    "stealth_cost", "armour_cost", "max_fruit", "grass_per_patch",
 )
-BEFORE_FRUIT_ROOM = ROW_KEYS[:-1]  # the columns of scoreboards written before the fruit cap was a knob (2026-11-28)
+BEFORE_PATCHES = ROW_KEYS[:-1]  # the columns of scoreboards written before grass grew by the patch (2026-11-28)
+BEFORE_FRUIT_ROOM = BEFORE_PATCHES[:-1]  # the columns of scoreboards written before the fruit cap was a knob (2026-11-28)
 BEFORE_COSTS = BEFORE_FRUIT_ROOM[:-10]  # the columns of scoreboards written before every cost was a knob (2026-11-26)
 BEFORE_FRUIT = BEFORE_COSTS[:-1]  # the columns of scoreboards written before trees dropped fruit (2026-11-25)
 BEFORE_BRAIN = BEFORE_FRUIT[:-2]  # the columns of scoreboards written before the brain's size was a gene (2026-11-24)
 BEFORE_VALUES = BEFORE_BRAIN[:-3]  # the columns of scoreboards written before values were genes (2026-11-24)
 BEFORE_SENSES = BEFORE_VALUES[:-3]  # the columns of scoreboards written before senses were genes (2026-11-24)
 BEFORE_HUNTING = BEFORE_SENSES[:-2]  # the columns of scoreboards written before the chase and attacks columns
-OLDER_LAYOUTS = (BEFORE_FRUIT_ROOM, BEFORE_COSTS, BEFORE_FRUIT, BEFORE_BRAIN, BEFORE_VALUES, BEFORE_SENSES, BEFORE_HUNTING)  # read with the columns they lack empty
+OLDER_LAYOUTS = (BEFORE_PATCHES, BEFORE_FRUIT_ROOM, BEFORE_COSTS, BEFORE_FRUIT, BEFORE_BRAIN, BEFORE_VALUES, BEFORE_SENSES, BEFORE_HUNTING)  # read with the columns they lack empty
 DEATH_CAUSES = ("hunger", "attack", "age")
 Value = Union[int, float, None]
 
@@ -184,6 +185,7 @@ class Scoreboard:
                                                     "bump_cost", "vision_cost", "hearing_cost", "neuron_cost",
                                                     "stealth_cost", "armour_cost")},
             "max_fruit": settings.max_fruit,
+            "grass_per_patch": settings.grass_per_patch,
         }
         self._clear_samples()
         self._seen = now

@@ -77,7 +77,7 @@ class TestWorldOnSphere(unittest.TestCase):
         self.assertLessEqual(float(arc(parent.p, babies[0].p, w.radius)), 1.0 * math.sqrt(2) + 1e-9)
 
     def test_food_spreads_evenly_over_the_planet(self):
-        w = make_world(replace(NO_FOOD, food_per_step=20.0, max_food=10 ** 7))
+        w = make_world(replace(NO_FOOD, food_per_step=20.0, max_food=10 ** 7, grass_per_patch=10 ** 7))  # no limits
         w.rules["planet_radius"] = 37.0
         with unittest.mock.patch.object(type(w), "_fits", return_value=True):
             for _ in range(100):

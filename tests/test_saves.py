@@ -90,6 +90,12 @@ class TestSaves(unittest.TestCase):
             for gene in ("grass_gut", "meat_gut", "gills", "lungs"):
                 self.assertTrue(0.0 <= getattr(c, gene) <= 1.0, gene)
 
+    def test_a_save_from_before_gets_patches(self):
+        """A world saved before grass grew by the patch: the patch knob at its start, the planet-wide cap 5,000."""
+        world, dial, _ = load_world(Path(__file__).parent / "data" / "before_guts" / "save.npz", learner_seed=0)
+        self.assertEqual((world.settings.grass_per_patch, world.settings.max_food), (3.0, 5000.0))
+        self.assertEqual((dial.settings.grass_per_patch, dial.settings.max_food), (3.0, 5000.0))
+
     def test_a_save_from_before_keeps_its_fruit_cap(self):
         """A world saved when the fruit cap was a rule goes on with it as its knob."""
         world, _, _ = load_world(Path(__file__).parent / "data" / "before_guts" / "save.npz", learner_seed=0)

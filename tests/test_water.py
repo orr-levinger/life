@@ -136,7 +136,7 @@ class TestWater(unittest.TestCase):
         self.assertAlmostEqual(v[21], 1.0 / 6.0, delta=0.02)
 
     def test_food_grows_in_the_sea(self):
-        w = sea_world(replace(NO_FOOD, food_per_step=5.0, max_food=10 ** 6, fruit_rate=0.0))
+        w = sea_world(replace(NO_FOOD, food_per_step=5.0, max_food=10 ** 6, grass_per_patch=10 ** 6, fruit_rate=0.0))
         w.rules.update({"pond_food_share": 0.3, "pond_edge_food": 1.0, "season_depth": 0.0})
         self.assertTrue(w.terrain.has_water())
         for _ in range(300):

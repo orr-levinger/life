@@ -251,7 +251,7 @@ class TestControlRoom(unittest.TestCase):
 
     def test_live_shows_both_caps(self):  # the owner, 2026-11-28: "there should be sepeate totals for fruits and grass"
         labels = {k["name"]: k["label"] for k in self.server.get("/knobs")["knobs"]}
-        self.assertEqual((labels["max_food"], labels["max_fruit"]), ("Grass pieces at most", "Fruit pieces at most"))
+        self.assertEqual((labels["grass_per_patch"], labels["max_fruit"]), ("Grass per patch", "Fruit pieces at most"))
         page, _ = self.page_files()
         self.assertIn("grass ·", page)
         self.assertIn("fruit ·", page)
@@ -316,7 +316,7 @@ class TestControlRoom(unittest.TestCase):
         self.assertEqual(status, 200)
         control = read_control(self.root / name)
         self.assertEqual(control.settings.food_energy, (16.0, 24.0 * 4 / 3))
-        self.assertEqual(control.settings.max_food, 200)  # the other knobs as the world's last row shows them
+        self.assertEqual(control.settings.food_per_step, 3)  # the other knobs as the world's last row shows them
         self.server.post("/control", {"run": name, "settings": {"lifespan": 7000}})
         both = read_control(self.root / name).settings
         self.assertEqual((both.food_energy[0], both.lifespan), (16.0, (5600.0, 8400.0)))  # changes add up

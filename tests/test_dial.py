@@ -49,6 +49,11 @@ def rows(alive, energy, start=250):
 
 
 class TestRates(unittest.TestCase):
+    def test_grass_per_patch_is_a_knob(self):  # the owner, 2026-11-28: "the grass patch"
+        knob = knob_named("grass_per_patch")
+        self.assertEqual((knob.easiest, knob.hardest), (10.0, 1.0))
+        self.assertNotIn("max_food", {k.name for k in KNOBS})  # the planet-wide cap: a fixed setting now
+
     def test_auto_turns_the_fruit_cap(self):  # the owner, 2026-11-28: "total fruts should also be nobed"
         knob = knob_named("max_fruit")
         self.assertEqual((knob.easiest, knob.hardest), (800.0, 20.0))
@@ -108,18 +113,18 @@ class TestStep(unittest.TestCase):
 
 class TestDial(unittest.TestCase):
     def test_a_nudge_is_at_least_a_hundredth_of_the_range(self):
-        knob = knob_named("max_food")
-        small, large = with_value(START, "max_food", 30.0), with_value(START, "max_food", 700.0)
+        knob = knob_named("max_fruit")  # a knob from 800 (easiest) to 20
+        small, large = with_value(START, "max_fruit", 30.0), with_value(START, "max_fruit", 700.0)
         for settings, want in ((small, 30.0 - 0.01 * (800 - 20)), (large, 700.0 * 0.95)):
             dial = Dial(replace(settings, attacks=True))  # hunters on: the nudge goes to a knob
-            dial._next_harder = [k.name for k in KNOBS].index("max_food")
+            dial._next_harder = [k.name for k in KNOBS].index("max_fruit")
             dial.review(*EASY)
-            self.assertAlmostEqual(dial.settings.max_food, max(want, knob.hardest))
+            self.assertAlmostEqual(dial.settings.max_fruit, max(want, knob.hardest))
 
-    def test_food_sliders_reach_further(self):  # the owner, 2026-11-26: tops 800 pieces, 20 a step, 100 energy
+    def test_food_sliders_reach_further(self):  # the owner, 2026-11-26: 20 a step, 100 energy; 2026-11-28: by the patch
         ends = {k.name: k.easiest for k in KNOBS}
-        self.assertEqual((ends["max_food"], ends["food_per_step"], ends["food_energy"]), (800.0, 20.0, 100.0))
-        self.assertEqual((START.max_food, START.food_per_step, START.food_energy), (400, 6.0, (20, 40)))  # starts as before
+        self.assertEqual((ends["grass_per_patch"], ends["food_per_step"], ends["food_energy"]), (10.0, 20.0, 100.0))
+        self.assertEqual((START.grass_per_patch, START.food_per_step, START.food_energy), (3.0, 6.0, (20, 40)))
 
     def test_fruit_slider_reaches_one(self):  # the owner, 2026-11-26
         self.assertEqual({k.name: k.easiest for k in KNOBS}["fruit_rate"], 1.0)
@@ -238,7 +243,7 @@ class TestDial(unittest.TestCase):
     def test_set_forgets_the_nudges_to_take_back(self):
         dial = Dial()
         dial.review(*EASY)
-        mine = with_value(START, "max_food", 150)
+        mine = with_value(START, "max_fruit", 150)
         dial.set(mine)
         self.assertEqual(dial.settings, mine)
         dial.review(*HARD)  # nothing to take back: an easier nudge from the owner's settings
@@ -249,7 +254,7 @@ class TestDial(unittest.TestCase):
     def test_a_range_keeps_its_shape(self):
         settings = with_value(START, "food_energy", 15)
         self.assertEqual(settings.food_energy, (10.0, 20.0))
-        self.assertEqual(with_value(START, "max_food", 10 ** 6).max_food, knob("max_food").easiest)
+        self.assertEqual(with_value(START, "max_fruit", 10 ** 6).max_fruit, knob("max_fruit").easiest)
 
     def test_max_level_stops_the_dial(self):
         dial = Dial(max_level=2)

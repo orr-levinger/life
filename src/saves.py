@@ -155,6 +155,16 @@ def _water_steps(about: Dict[str, Any]) -> None:
         saved.setdefault("in_water", 0)
 
 
+def _grass_by_patch(about: Dict[str, Any]) -> None:
+    """A save of when grass had one planet-wide cap as its knob (before 2026-11-28): its world grows grass by the patch
+    (the knob at its start, 3) and its planet-wide cap is today's fixed 5,000, in its settings, Auto's and every nudge
+    Auto can take back."""
+    dial = about.get("dial") or {}
+    for settings in (about["settings"], dial.get("settings"), *dial.get("taken", [])):
+        if settings is not None and "grass_per_patch" not in settings:
+            settings.update(max_food=5000.0, grass_per_patch=3.0)
+
+
 def _fruit_room(about: Dict[str, Any]) -> None:
     """A save of when the fruit cap was a rule (before 2026-11-28): its world goes on with that cap as its knob, in its
     settings, Auto's and every nudge Auto can take back; the rule is dropped."""
@@ -212,6 +222,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
     _water_steps(about)
     _meat_and_corpses(about)
     _fruit_room(about)
+    _grass_by_patch(about)
     rules = {**starting_rules(), **about["rules"]}  # a rule born after the save starts at its start value
     if "step_cost" not in about["rules"]:  # saved before the costs were rules (2026-11-27): it keeps the costs it paid
         for name in COST_NAMES:

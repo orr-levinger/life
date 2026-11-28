@@ -18,7 +18,7 @@ Rules = Dict[str, float]
 # and `.hard`, the owner's to change: 2026-11-27) and what it is, in plain words. More is easier when the easy end is
 # the bigger.
 KNOB_ENDS = (
-    ("max_food", 800.0, 20.0, "Grass pieces at most"),
+    ("grass_per_patch", 10.0, 1.0, "Grass per patch"),
     ("food_energy", 100.0, 3.0, "Energy per food"),
     ("lifespan", 10000.0, 625.0, "Lifespan"),
     ("food_per_step", 20.0, 0.2, "New food per step"),
@@ -86,6 +86,7 @@ RULES = (
     Rule("baby_share", "costs", "Having a baby: the share of its energy given to the baby", 0.4, 0.05, 0.9),
     Rule("planet_radius", "world", "A new planet's radius", 37.0, 5.0, 2000.0),
     Rule("room", "world", "Room for this many creatures (births pause when full)", 600.0, 10.0, 600.0),
+    Rule("patch", "world", "A patch of ground: grass is counted within this distance", 3.0, 0.5, 10.0),
     Rule("soup", "world", "Random newcomers appear while fewer than this many live", 80.0, 0.0, 600.0),
     Rule("soup_species", "world", "Random newcomers also arrive while fewer than this many species live", 10.0, 0.0,
          100.0),
@@ -292,6 +293,8 @@ MEANS = {
     "planet_radius": "How big a new world's planet is: its radius. Walking all the way round takes 2π × this "
                      "(37: about 232). A running world keeps its own.",
     "room": "The most creatures that can live at once. While it is full, nobody has a baby.",
+    "patch": "Grass grows on a spot only while fewer than \"Grass per patch\" pieces lie within this distance of "
+             "it, so grass nobody reaches never stops it growing where creatures graze.",
     "soup": "While fewer than this many are alive, random new creatures appear, so the world never dies out.",
     "soup_species": "While fewer than this many species are alive (counted at each chart point) and there is room, "
                     "a random new creature arrives now and then, to seed new species (the owner, 2026-11-28).",

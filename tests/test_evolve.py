@@ -180,9 +180,9 @@ class TestEvolve(unittest.TestCase):
             rows = by_step(read_rows(quiet_run(["--seed", "1", "--steps", "300", "--species", "instinct",
                                                 "--out", folder])))
         self.assertEqual(levels(rows.values()), [0, 0, 1, 1, 2, 2])  # one nudge at each look (100, 200)
-        self.assertLess(float(rows[150]["max_food"]), float(rows[100]["max_food"]))  # first: less food at once
+        self.assertLess(float(rows[150]["grass_per_patch"]), float(rows[100]["grass_per_patch"]))  # first: less grass a patch
         self.assertLess(float(rows[250]["food_energy"]), float(rows[200]["food_energy"]))  # then: less per food
-        self.assertEqual(rows[250]["max_food"], rows[200]["max_food"])  # one knob at a time
+        self.assertEqual(rows[250]["grass_per_patch"], rows[200]["grass_per_patch"])  # one knob at a time
 
     def test_dial_takes_nudges_back_when_life_is_hard(self):
         with tempfile.TemporaryDirectory() as folder, reviewing_as_if("hard"):
@@ -212,17 +212,17 @@ class TestEvolve(unittest.TestCase):
         self.assertEqual({row["manual"] for row in rows}, {"1"})
 
     def test_back_to_auto_goes_on_from_the_owner_s_settings(self):
-        mine = with_value(START, "max_food", 100)
+        mine = with_value(START, "grass_per_patch", 5)
         with tempfile.TemporaryDirectory() as folder, reviewing_as_if("easy"):
             write_control(Path(folder), Control("manual", mine, False))
             with owner_writes_at(300, Control("auto", None, False)):
                 rows = read_rows(quiet_run(["--seed", "1", "--steps", "600", "--species", "instinct",
                                             "--out", folder]))
         rows = by_step(rows)
-        self.assertEqual(float(rows[200]["max_food"]), 100)  # Manual: the owner's, untouched by Auto
+        self.assertEqual(float(rows[200]["grass_per_patch"]), 5)  # Manual: the owner's, untouched by Auto
         self.assertEqual(rows[300]["manual"], "0")
-        nudged = next(r for r in rows.values() if int(r["step"]) > 300 and float(r["max_food"]) != 100)
-        self.assertAlmostEqual(float(nudged["max_food"]), 92.2)  # Auto's first nudge from the owner's 100: 1 % of the range (7.8) beats 5 % (5)
+        nudged = next(r for r in rows.values() if int(r["step"]) > 300 and float(r["grass_per_patch"]) != 5)
+        self.assertAlmostEqual(float(nudged["grass_per_patch"]), 4.75)  # Auto's first nudge from the owner's 5: 5 % (0.25) beats 1 % of the range (0.09)
         self.assertEqual(nudged["food_energy"], rows[200]["food_energy"])  # one knob at a time
 
     def test_a_rule_change_reaches_the_running_world(self):

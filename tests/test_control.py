@@ -24,6 +24,17 @@ class TestControl(unittest.TestCase):
         self.assertEqual(stopped, Control("auto", None, True))
         self.assertEqual(leftovers, ["control.json"])  # the temporary file was renamed into place
 
+    def test_a_control_file_from_before_patches_reads(self):
+        """A control file written when the grass cap was a knob (before 2026-11-28) reads without it."""
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            write_control(Path(tmp), Control("manual", START, False))
+            raw = json.loads((Path(tmp) / "control.json").read_text())
+            raw["settings"] = {"max_food": 200.0, "food_energy": 30.0}  # as a page from before wrote it
+            (Path(tmp) / "control.json").write_text(json.dumps(raw))
+            back = read_control(Path(tmp))
+        self.assertEqual((back.settings.max_food, back.settings.grass_per_patch), (START.max_food, START.grass_per_patch))
+
     def test_a_gene_change_round_trips(self):
         change = {"seq": 7, "id": 42, "genes": {"size": 1.2, "layers": 2, "neurons": [8, 4]}}
         with tempfile.TemporaryDirectory() as tmp:

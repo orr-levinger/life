@@ -79,6 +79,7 @@ class TestWorldOnSphere(unittest.TestCase):
     def test_food_spreads_evenly_over_the_planet(self):
         w = make_world(replace(NO_FOOD, food_per_step=20.0, max_food=10 ** 7, grass_per_patch=10 ** 7))  # no limits
         w.rules["planet_radius"] = 37.0
+        w.rules["day_share"] = 0.5  # no difference by the light: the spread alone
         with unittest.mock.patch.object(type(w), "_fits", return_value=True):
             for _ in range(100):
                 w.spawn_food()

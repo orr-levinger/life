@@ -170,6 +170,12 @@ def _no_algae_before(about: Dict[str, Any]) -> None:
         saved.setdefault("algae", False)
 
 
+def _no_year(about: Dict[str, Any]) -> None:
+    """A save of when food rose and fell over a year (before 2026-11-28): day and night replace the year."""
+    for name in ("season_depth", "year_steps"):
+        about["rules"].pop(name, None)
+
+
 def _grass_by_patch(about: Dict[str, Any]) -> None:
     """A save of when grass had one planet-wide cap as its knob (before 2026-11-28): its world grows grass by the patch
     (the knob at its start, 3) and its planet-wide cap is today's fixed 5,000, in its settings, Auto's and every nudge
@@ -239,6 +245,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
     _fruit_room(about)
     _grass_by_patch(about)
     _no_algae_before(about)
+    _no_year(about)
     rules = {**starting_rules(), **about["rules"]}  # a rule born after the save starts at its start value
     if "step_cost" not in about["rules"]:  # saved before the costs were rules (2026-11-27): it keeps the costs it paid
         for name in COST_NAMES:

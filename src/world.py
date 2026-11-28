@@ -243,27 +243,26 @@ class World:
 
     def spawn_food(self) -> None:
         """The same number of candidates every step, so two worlds with the same food seed draw the same food."""
-        season = self.season()
-        per_step = self.settings.food_per_step * season
+        per_step = self.settings.food_per_step
         whole = int(per_step)  # e.g. 2.4 per step: 2 every step and a third 40 % of the time
         extra = self.food_rng.random() < per_step - whole
         ponds = self.terrain.has_water()
         fruit = sum(f.fruit for f in self.foods)  # fruit has its own room (the max_fruit knob); the rest share max_food
         algae = sum(f.algae for f in self.foods)  # algae has a room of the same size, its own
         for _ in range(whole + extra):
-            p = self._land_spot() if ponds else random_point(self.food_rng)
+            p = self._in_the_light(lambda: self._land_spot() if ponds else random_point(self.food_rng))
             energy = self.food_rng.uniform(*self.settings.food_energy)
             wet = ponds and self.food_rng.random() < self.rules["pond_food_share"]  # some grows in a pond
             if wet:
-                p = self.terrain.pond_spot(self.food_rng)
+                p = self._in_the_light(lambda: self.terrain.pond_spot(self.food_rng))
             if len(self.foods) - fruit - algae >= int(self.settings.max_food) or not self.grass_room(p):
                 continue
             food = Food(p, remaining_duration=-1, energy=energy)
             if self._fits(food, wet):
                 self.foods.append(food)
                 self.foods_created_this_step.add(id(food))
-        for tree in self.terrain.trees:  # each tree drops a fruit now and then, near its trunk
-            if self.food_rng.random() >= self.settings.fruit_rate * season:
+        for tree in self.terrain.trees:  # each tree drops a fruit now and then, near its trunk; more in the light
+            if self.food_rng.random() >= self.settings.fruit_rate * self._light(np.array(tree.p)):
                 continue
             angle, away = self.food_rng.uniform(0.0, 2.0 * math.pi), self.food_rng.uniform(0.0, self.rules["fruit_spread"])
             trunk = np.array(tree.p)
@@ -274,8 +273,8 @@ class World:
                 self.foods.append(dropped)
                 self.foods_created_this_step.add(id(dropped))
                 fruit += 1
-        for bed in self.terrain.beds:  # each algae bed grows algae now and then, near it, in the water
-            if self.food_rng.random() >= self.settings.fruit_rate * season:
+        for bed in self.terrain.beds:  # each algae bed grows algae now and then, near it, in the water; more in the light
+            if self.food_rng.random() >= self.settings.fruit_rate * self._light(np.array(bed.p)):
                 continue
             angle, away = self.food_rng.uniform(0.0, 2.0 * math.pi), self.food_rng.uniform(0.0, bed.spread)
             middle = np.array(bed.p)
@@ -309,12 +308,35 @@ class World:
                 return p
         return p
 
-    def season(self) -> float:
-        """How much food and fruit grow now, against the year's middle: 1 + depth × sin(2π step ÷ year). An exam world
-        has no seasons."""
+    def sun(self) -> np.ndarray:
+        """Where the sun stands: a point on the planet's equator, going round once every `day_steps` (the owner,
+        2026-11-28: "imagine the earth is spinning. Half of it is facing the sun, half of it is night")."""
+        turned = 2.0 * math.pi * self.step_count / self.rules["day_steps"]
+        return np.array([math.cos(turned), math.sin(turned), 0.0])
+
+    def _lit(self, p: np.ndarray) -> bool:
+        return float(np.dot(p, self.sun())) > 0.0
+
+    def _light(self, p: np.ndarray) -> float:
+        """How much more a tree or bed grows here: 2 × `day_share` in the light, 2 × (1 − it) in the dark, the same
+        in all (an exam world: 1, it has no day and night)."""
         if not self.evolving:
             return 1.0
-        return 1.0 + self.rules["season_depth"] * math.sin(2.0 * math.pi * self.step_count / self.rules["year_steps"])
+        share = self.rules["day_share"]
+        return 2.0 * share if self._lit(p) else 2.0 * (1.0 - share)
+
+    def _in_the_light(self, pick: Callable[[], np.ndarray]) -> np.ndarray:
+        """A spot for new grass, `day_share` of them on the lit half: a dark spot is kept (1 − share) ÷ share of the
+        time, else the next spot is tried, so the same amount grows (an exam world: the first spot)."""
+        p = pick()
+        if not self.evolving:
+            return p
+        share = self.rules["day_share"]
+        for _ in range(FOOD_SPOT_TRIES):
+            if self._lit(p) or self.food_rng.random() < (1.0 - share) / share:
+                return p
+            p = pick()
+        return p
 
     def prefill_food(self) -> None:
         for _ in range(self.PREFILL_STEPS):

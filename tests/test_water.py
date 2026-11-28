@@ -49,7 +49,7 @@ class TestAlgae(unittest.TestCase):
     def test_a_bed_grows_algae_up_to_its_cap(self):
         from src.terrain import Bed
         w = sea_world(replace(NO_FOOD, fruit_rate=1.0, max_fruit=3.0))
-        w.rules.update(season_depth=0.0)
+        w.rules.update(day_share=0.5)  # no difference by the light
         w.terrain.beds = [Bed(tuple(at(-20.0, 0.0, SEA_R)), 3.0)]  # well inside the sea, room for a few
         for _ in range(200):
             w.spawn_food()
@@ -173,7 +173,7 @@ class TestWater(unittest.TestCase):
 
     def test_food_grows_in_the_sea(self):
         w = sea_world(replace(NO_FOOD, food_per_step=5.0, max_food=10 ** 6, grass_per_patch=10 ** 6, fruit_rate=0.0))
-        w.rules.update({"pond_food_share": 0.3, "pond_edge_food": 1.0, "season_depth": 0.0})
+        w.rules.update({"pond_food_share": 0.3, "pond_edge_food": 1.0, "day_share": 0.5})
         self.assertTrue(w.terrain.has_water())
         for _ in range(300):
             w.spawn_food()

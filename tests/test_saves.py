@@ -90,6 +90,13 @@ class TestSaves(unittest.TestCase):
             for gene in ("grass_gut", "meat_gut", "gills", "lungs"):
                 self.assertTrue(0.0 <= getattr(c, gene) <= 1.0, gene)
 
+    def test_a_save_from_before_has_no_year(self):
+        """Day and night replace the year's seasons (2026-11-28): a save from before loses its year."""
+        world, _, _ = load_world(Path(__file__).parent / "data" / "before_guts" / "save.npz", learner_seed=0)
+        self.assertNotIn("season_depth", world.rules)
+        self.assertNotIn("year_steps", world.rules)
+        self.assertEqual(world.rules["day_steps"], 10000.0)
+
     def test_a_save_from_before_gets_patches(self):
         """A world saved before grass grew by the patch: the patch knob at its start, the planet-wide cap 5,000."""
         world, dial, _ = load_world(Path(__file__).parent / "data" / "before_guts" / "save.npz", learner_seed=0)

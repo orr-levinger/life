@@ -92,15 +92,25 @@ view's sun; grass pieces green or yellowed the same way), `src/viewer.html` (the
 any, says day and night). Tests: `tests/test_seasons.py` (rewritten for day and night), `tests/test_saves.py`,
 `tests/test_viewer.py`.
 
-- [ ] Step 1: tests first: `test_the_sun_turns` (90° after 2,500 steps); `test_the_lit_half_grows_three_quarters`
+- [x] Step 1: tests first: `test_the_sun_turns` (90° after 2,500 steps); `test_the_lit_half_grows_three_quarters`
   (2,000 grass spots with the sun fixed: 0.75 ± 0.03 on the lit half); `test_a_tree_in_the_dark_grows_a_third`
   (fruit over 2,000 steps: dark ÷ lit ≈ 1/3); `test_a_save_from_before_has_no_year` (test_saves);
   `test_the_rich_half_is_green` (test_viewer: `planet.js` colours the ground and the grass by the view's `sun`). Run → FAIL.
-- [ ] Step 2: the changes. Run `tests.test_seasons tests.test_saves tests.test_viewer tests.test_terrain
-  tests.test_world_rules` → OK; `grep -rn "season_depth\|year_steps" src tests` → nothing.
-- [ ] Step 3: on a half-size check world: grass on the plains, algae in a sea, the green half and the yellow half moving;
+- [x] Step 2: the changes. Run `tests.test_seasons tests.test_saves tests.test_viewer tests.test_terrain
+  tests.test_world_rules` → OK (274 tests with `test_water`, `test_rules`; `test_evolve_runs` 21 OK). `grep -rn
+  "season_depth\|year_steps" src tests` → only the saves converter that drops them and its test. Also fixed: the
+  pond-edge test given no patch limit (it measures the edge, not patches); the view test's terrain keys with `beds`
+  (Task 2's, found here).
+- [x] Step 3: on a half-size check world: grass on the plains, algae in a sea, the green half and the yellow half moving;
   screenshots to the owner; stop the world and its viewer; close the browser pane.
-- [ ] Step 4: `python scripts/run_tests.py` → OK under 300 s; commit "Day and night"; push to `evolve-from-scratch`.
+  Done 2026-11-28 on a new half-size world (seed 3) at step 54: "154 grass · 84 fruit · 47 algae · 0 corpses"; weed beds
+  and green algae in the sea; the land green on one side of the sun's line and yellowish on the other, grass pieces
+  green or yellow the same way; screenshots sent. The halves' moving was not watched (a turn takes 10,000 steps).
+- [x] Step 4: `python scripts/run_tests.py` → OK under 300 s; commit "Day and night"; push to `evolve-from-scratch`.
+  Not passed as a whole: over 300 s (2026-11-28, the owner's world running here). Its first run found
+  `test_on_sphere`'s even-spread test needing no day difference (fixed: `day_share` 0.5 there). Alone, the slow
+  files pass: `test_evolve`, `test_evolve_runs`, `test_viewer`, `test_world_rules` with `test_water_map`, all OK.
+  Committed; the push waits for the owner's word.
 
 ## Must be completed to mark this as done
 

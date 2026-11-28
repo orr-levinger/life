@@ -63,17 +63,36 @@ function bladeTexture(renderer) {
 function makeGround(R, renderer) {
   const geometry = new THREE.SphereGeometry(R, 96, 64);  // light enough to draw without a graphics card (192 x 128 cost 10 ms a frame)
   const pos = geometry.attributes.position, colours = new Float32Array(pos.count * 3), c = new THREE.Color();
+  const patches = new Float32Array(pos.count), broads = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i) / R, y = pos.getY(i) / R, z = pos.getZ(i) / R;
-    const patch = noise3(x * 5, y * 5, z * 5, 3.1), broad = noise3(x * 2, y * 2, z * 2, 1.7);  // smooth: the fine look is the blades
-    c.setHSL(0.27 + 0.025 * patch, 0.42 + 0.05 * broad, 0.27 + 0.05 * patch + 0.02 * broad);
+    patches[i] = noise3(x * 5, y * 5, z * 5, 3.1); broads[i] = noise3(x * 2, y * 2, z * 2, 1.7);  // smooth: the fine look is the blades
+    c.setHSL(0.27 + 0.025 * patches[i], 0.42 + 0.05 * broads[i], 0.27 + 0.05 * patches[i] + 0.02 * broads[i]);
     colours.set([c.r, c.g, c.b], i * 3);
   }
   geometry.setAttribute("color", new THREE.BufferAttribute(colours, 3));
+  geometry.userData = { patches, broads };  // for tintGround
   const blades = bladeTexture(renderer);
   blades.repeat.set(Math.round(R * 4.4), Math.round(R * 2.2));  // about two tiles per unit of ground
   return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, map: blades }));
 }
+
+// The half facing the sun green, the other yellowish (the owner, 2026-11-28: "the half where it's double the food should
+// be like green ... the half where it's quarter the food should be yellowish"), with a narrow blend at the edge.
+function tintGround(ground, sun) {
+  const geometry = ground.geometry, pos = geometry.attributes.position, colours = geometry.attributes.color;
+  const { patches, broads } = geometry.userData, c = new THREE.Color(), d = new THREE.Color(), w = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    w.fromBufferAttribute(pos, i).normalize();
+    const t = Math.min(1, Math.max(0, (w.dot(sun) + 0.04) / 0.08)), p = patches[i], b = broads[i];  // 1 lit, 0 dark
+    c.setHSL(0.27 + 0.025 * p, 0.42 + 0.05 * b, 0.27 + 0.05 * p + 0.02 * b);
+    d.setHSL(0.13 + 0.02 * p, 0.48 + 0.05 * b, 0.34 + 0.05 * p + 0.02 * b);
+    d.lerp(c, t);
+    colours.setXYZ(i, d.r, d.g, d.b);
+  }
+  colours.needsUpdate = true;
+}
+const GRASS_LIT = new THREE.Color(0x7cc94f), GRASS_DARK = new THREE.Color(0xd8c060);  // green grass; yellowed grass
 
 // ---------- rocks rising out of the grass, ponds a little sunk, trees in their forests
 function rockGeometry(seed) {
@@ -154,7 +173,7 @@ const corpseGeometry = (() => {
 })();
 
 const FOOD_KINDS = {
-  plant: { geometry: new THREE.OctahedronGeometry(1, 0), material: new THREE.MeshStandardMaterial({ color: 0xc9a46a, flatShading: true }) },
+  plant: { geometry: new THREE.OctahedronGeometry(1, 0), material: new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true }) },  // green or yellowed by the sun
   fruit: { geometry: new THREE.IcosahedronGeometry(1, 1), material: new THREE.MeshStandardMaterial({ color: 0xe0483b, roughness: 0.4 }) },
   algae: { geometry: new THREE.IcosahedronGeometry(1, 0), material: new THREE.MeshStandardMaterial({ color: 0x3fae4a, flatShading: true }) },
   meat: { geometry: corpseGeometry, material: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8 }) },
@@ -210,10 +229,14 @@ export function updatePlanet(picture, before, t, options) {
   showWater(options && options.run, R);
   if (state.R !== R) {  // a new planet: its ground, and the camera out where the whole ball shows
     if (state.ground) state.scene.remove(state.ground);
-    state.ground = makeGround(R, state.renderer); state.scene.add(state.ground);
+    state.ground = makeGround(R, state.renderer); state.scene.add(state.ground); state.sunAt = null;
     state.R = R;
     state.controls.minDistance = R + 2.5; state.controls.maxDistance = R * 7;  // closest: 2.5 above the ground
     state.camera.position.set(0, R * 0.6, R * 3.0); state.controls.target.set(0, 0, 0);
+  }
+  if (picture.sun) {  // the green half follows the sun: the ground repainted when it has moved a little
+    const sun = v3(picture.sun).normalize();
+    if (!state.sunAt || state.sunAt.angleTo(sun) > 0.005) { tintGround(state.ground, sun); state.sunAt = sun.clone(); }
   }
   const terrainKey = JSON.stringify((picture.terrain || {}).obstacles || []).length + ":" + ((picture.terrain || {}).trees || []).length +
     ":" + ((picture.terrain || {}).beds || []).length;
@@ -255,7 +278,7 @@ function showWater(run, R) {
 function drawFood(picture, R, sensed) {
   const lists = { plant: [], fruit: [], meat: [], algae: [] };
   picture.foods.forEach((f, i) => { if (!sensed || sensed.foods.has(i)) lists[foodKind(f)].push(f); });
-  const o = new THREE.Object3D();
+  const o = new THREE.Object3D(), sun = picture.sun ? v3(picture.sun) : null;
   for (const [kind, list] of Object.entries(lists)) {
     let mesh = state.food[kind];
     if (!mesh || mesh.count < list.length || mesh.instanceMatrix.count < list.length) {
@@ -266,8 +289,10 @@ function drawFood(picture, R, sensed) {
     list.forEach((f, i) => {
       const s = Math.max(0.12, f.radius * Math.sqrt(f.left ?? 1)) * (kind === "plant" || kind === "meat" ? 1.4 : 1.0);  // smaller as it is eaten
       standOn(o, v3(f.p), R, s * 0.6); o.scale.setScalar(s); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
+      if (kind === "plant") mesh.setColorAt(i, sun && v3(f.p).dot(sun) < 0 ? GRASS_DARK : GRASS_LIT);  // the sun's half: green
     });
     mesh.count = list.length; mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 }
 

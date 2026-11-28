@@ -123,6 +123,8 @@ RULES = (
     Rule("obstacle_size_low", "world", "An obstacle's size: at least", 1.0, 0.3, 10.0),
     Rule("obstacle_size_high", "world", "An obstacle's size: at most", 4.0, 0.3, 10.0),
     Rule("trees", "world", "Trees a new world gets", 92.0, 0.0, 400.0),
+    Rule("day_steps", "world", "The planet turns once in this many steps", 10000.0, 100.0, 1000000.0),
+    Rule("day_share", "world", "Share of new food that grows on the half facing the sun", 0.75, 0.5, 1.0),
     Rule("algae_beds", "world", "Algae beds a new world gets in its water", 100.0, 0.0, 400.0),
     Rule("lone_trees", "world", "Lone trees a new world gets anywhere on its land, besides its forests", 40.0, 0.0, 200.0),
     Rule("armour_strength", "body", "A hit takes × (1 - armour × this) from an armoured body", 0.7, 0.0, 1.0),
@@ -132,8 +134,6 @@ RULES = (
     Rule("swim_saving", "body", "In water gills pay less to move and live: × (1 - gills × this)", 0.5, 0.0, 1.0),
     Rule("land_cost", "body", "Without full lungs it pays more on land: × (1 + (1 - lungs) × this)", 0.5, 0.0, 2.0),
     Rule("pond_food_share", "world", "Share of new food that grows in ponds", 0.2, 0.0, 1.0),
-    Rule("year_steps", "world", "A year lasts this many steps (food rises and falls over it)", 20000.0, 1000.0, 200000.0),
-    Rule("season_depth", "world", "Seasons: food and fruit × (1 ± this) at the year's best and worst", 0.5, 0.0, 1.0),
     Rule("forests", "world", "Trees of a new world grow in this many forests (0: anywhere)", 4.0, 0.0, 20.0),
     Rule("forest_spread", "world", "A forest's trees stand within this of its centre", 12.0, 1.0, 40.0),
     Rule("pond_edge_food", "world", "Food grows this many times as thick near a pond's edge", 2.0, 1.0, 10.0),
@@ -276,10 +276,10 @@ MEANS = {
     "river_width": "How wide a river is.",
     "exam_radius": "How big the exam's own planet is (10.9: the ground of the old 50 × 30 exam; a new world's "
                    "size never changes the exam).",
-    "year_steps": "How many steps a year lasts: food and fruit grow most a quarter into it and least three "
-                  "quarters into it.",
-    "season_depth": "How strong the seasons are: food and fruit grow × (1 + this × sin(2π × step ÷ year)). 0.5: "
-                    "half again as much in the best season, half as much in the worst; 0: no seasons.",
+    "day_steps": "The planet turns once in this many steps: the half facing the sun moves all the way round (the "
+                 "owner, 2026-11-28: \"a full rotation every 10,000 steps\").",
+    "day_share": "The share of new food that grows on the half facing the sun (0.75: three quarters there, a quarter "
+                 "on the other half; 0.5: no difference).",
     "swim_saving": "How much less a creature with gills pays in water: its moving and living cost × (1 - its gills × "
                    "this). 0.5: full gills pay half in water.",
     "land_cost": "How much more a creature without full lungs pays on land: its moving and living cost × (1 + (1 - its "

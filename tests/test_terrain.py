@@ -59,7 +59,7 @@ class TestMakingTerrain(unittest.TestCase):
         """Room for 5 plants, 5 new ones a step; a tree dropping fruit every step; fruit's own room `max_fruit`."""
         w = make_world(replace(NO_FOOD, max_food=5, food_per_step=5.0, fruit_rate=1.0, max_fruit=max_fruit))
         w.terrain = Terrain([], [tree(0.0, 0.0, 3.0)], w.radius)
-        w.rules.update({"season_depth": 0.0, "fruit_spread": 4.0})
+        w.rules.update({"day_share": 0.5, "fruit_spread": 4.0})  # no difference by the light
         for _ in range(40):
             w.spawn_food()
         return sum(not f.fruit for f in w.foods), sum(f.fruit for f in w.foods)
@@ -96,9 +96,9 @@ class TestMakingTerrain(unittest.TestCase):
         self.assertEqual((plants, fruit), (5, 3))
 
     def test_pond_edges_grow_more_food_than_open_ground(self):
-        w = make_world(replace(NO_FOOD, max_food=10 ** 7, food_per_step=6.0, fruit_rate=0.0))
+        w = make_world(replace(NO_FOOD, max_food=10 ** 7, grass_per_patch=10 ** 7, food_per_step=6.0, fruit_rate=0.0))
         w.rules.update({"planet_radius": 12.0, "pond_food_share": 0.0, "pond_edge_food": 2.0, "pond_edge_width": 2.0,
-                        "season_depth": 0.0})
+                        "day_share": 0.5})
         centre = at(0.0, 0.0, 12.0)
         w.terrain = Terrain([Obstacle("pond", ((tuple(centre), 4.0),))], [], 12.0)
         with mock.patch.object(type(w), "_fits", lambda self, food, wet=False: not self.terrain.blocked(food.p, 0.0)):

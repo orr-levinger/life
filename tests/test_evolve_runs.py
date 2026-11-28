@@ -77,7 +77,7 @@ class TestEvolveRuns(unittest.TestCase):
         self.assertTrue(0.0 <= creature["energy"] <= 1.0)
         self.assertAlmostEqual(sum(v * v for v in creature["p"]), 1.0, places=4)  # a point on the planet
         self.assertEqual(set(view["foods"][0]), {"p", "radius", "fruit", "meat", "algae", "left"})
-        self.assertEqual(set(view["terrain"]), {"radius", "obstacles", "trees"})
+        self.assertEqual(set(view["terrain"]), {"radius", "obstacles", "trees", "beds"})
         self.assertEqual(view["radius"], 10.9)  # the small test planet
 
     def test_watching_never_changes_the_world(self):
@@ -163,7 +163,7 @@ class TestEvolveRuns(unittest.TestCase):
             rows = read_rows(quiet_run(["--seed", "1", "--steps", "200", "--species", "instinct", "--out", folder]))
             now = json.loads((Path(folder) / "now.json").read_text())
         self.assertEqual(set(now), {"step", "alive", "energy", "food", "grass", "fruit", "births", "deaths", "time", "rules",
-                                    "season", "genes", "placed"})  # placed: the owner's last creature to place, for the page
+                                    "sun", "genes", "placed"})  # placed: the owner's last creature to place, for the page
         low, mean, high = now["genes"]["size"]
         self.assertTrue(low <= mean <= high)
         self.assertEqual((now["step"], now["alive"]), (200, int(rows[-1]["population"])))

@@ -673,7 +673,7 @@ class TestControlRoom(unittest.TestCase):
     def test_page_shows_the_season(self):
         with urllib.request.urlopen(self.server.base + "/") as response:
             page = response.read().decode("utf-8")
-        self.assertIn('["season", "Season"]', page)  # a tile: how much food grows now against the year's middle
+        self.assertIn('["sun", "Sun"]', page)  # a tile: where the sun stands (day and night replaced the year)
 
     def test_page_shows_the_calls(self):
         with urllib.request.urlopen(self.server.base + "/") as response:
@@ -1049,6 +1049,15 @@ class TestControlRoom(unittest.TestCase):
         self.assertIn("algae:", planet.split("const FOOD_KINDS", 1)[1].split("};", 1)[0])
         self.assertIn("algae", self.function_of(planet, "function drawFood("))
         self.assertIn(" algae", page)  # the world's line counts it
+
+    def test_the_rich_half_is_green(self):
+        """The owner, 2026-11-28: "the half where it's double the food should be like green, and the grass there should
+        look green, and the half where it's quarter the food should be yellowish"."""
+        page, planet = self.page_files()
+        self.assertIn("function tintGround(", planet)
+        self.assertIn("picture.sun", planet)
+        self.assertIn("sun", self.function_of(planet, "function drawFood("))  # each grass piece green or yellowed
+        self.assertIn('["sun", "Sun"]', page)  # a tile: where the sun stands
 
     def test_make_shows_the_body_big(self):
         """The owner, 2026-11-28: "the Make screen the view of the animal is too smal screen!", then, after the mockup,

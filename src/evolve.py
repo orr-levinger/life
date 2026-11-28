@@ -15,6 +15,7 @@ the intelligence exam as a measurement, writes the scoreboard, and saves the who
 """
 from __future__ import annotations
 
+import math
 import argparse
 import csv
 import itertools
@@ -103,7 +104,7 @@ def world_view(world: World, follow: Optional[int] = None) -> Dict[str, Any]:
     """Where everything is, for the page's picture of a watched world; and what the followed one sees (its pixels and
     its ears, as its brain gets them), for the Pixels view."""
     view = {
-        "step": world.step_count, "radius": world.radius,
+        "step": world.step_count, "radius": world.radius, "sun": [round(float(v), 6) for v in world.sun()],
         "creatures": [{"id": c.id, "p": [round(float(v), 6) for v in c.p], "radius": round(c.radius, 3), "size": round(c.size, 3),
                        "energy": round(max(c.energy, 0.0) / c.max_energy, 3),
                        "heading": [round(v, 3) for v in c.intended_vector], "did": c.last_action, "intent": c.intent,
@@ -142,7 +143,8 @@ def world_now(world: World) -> Dict[str, Any]:
         "energy": sum(max(c.energy, 0.0) / c.max_energy for c in alive) / len(alive) if alive else None,
         "food": len(world.foods), "grass": sum(not (f.fruit or f.meat or f.algae) for f in world.foods),
         "fruit": sum(f.fruit for f in world.foods), "births": world.births, "deaths": sum(world.deaths.values()), "time": time.time(),
-        "rules": dict(world.rules), "season": world.season(),
+        "rules": dict(world.rules),
+        "sun": math.degrees(2.0 * math.pi * world.step_count / world.rules["day_steps"]) % 360.0,  # where the sun stands
         "genes": {key: _spread([getattr(c, key) for c in alive if key != "neurons" or c.layers]) for key in GENE_TILES},
         "placed": world.placed,  # the owner's last creature to place: {seq, id} or {seq, why}
     }

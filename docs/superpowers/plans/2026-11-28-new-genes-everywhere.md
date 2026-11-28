@@ -14,7 +14,8 @@ place, in `src/creature.py`), and the split compares the seen genes and those fo
 
 **Tech Stack:** Python 3.12 (unittest), JavaScript.
 
-**Spec:** `docs/superpowers/specs/2026-11-28-new-genes-everywhere-design.md`.
+**Spec:** `docs/superpowers/specs/2026-11-28-new-genes-everywhere-design.md`. Approved by the owner, 2026-11-28:
+"Approve" (with the species split by the four genes).
 
 ## Global Constraints
 
@@ -30,13 +31,18 @@ place, in `src/creature.py`), and the split compares the seen genes and those fo
 
 **Files:** Modify `src/scoreboard.py`, `src/viewer.html` (`updateCard`). Tests: `tests/test_scoreboard.py`.
 
-- [ ] Step 1: tests first: every Auto knob (`src.dial.KNOBS`) is a scoreboard column; a row records `max_critters`
+- [x] Step 1: tests first: every Auto knob (`src.dial.KNOBS`) is a scoreboard column; a row records `max_critters`
   and `max_plankton`; a scoreboard of before (`BEFORE_SMALL_ANIMALS`) is read with them empty. Run `python -m unittest
   tests.test_scoreboard` → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_scoreboard tests.test_viewer tests.test_evolve_runs` → OK.
-- [ ] Step 3: the owner's Mac run (copied from S3) served here: the charts draw, the console has no error, the two
+  Done: FAIL; the every-knob test also found three cost knobs with no column (`pixel_cost`, `gut_cost`,
+  `breath_cost`): the same miss, so they join the scoreboard too (`BEFORE_SMALL_ANIMALS = ROW_KEYS[:-5]`).
+- [x] Step 2: the changes. Run `python -m unittest tests.test_scoreboard tests.test_viewer tests.test_evolve_runs` → OK.
+  Done: `Ran 164 tests … OK`.
+- [x] Step 3: the owner's Mac run (copied from S3) served here: the charts draw, the console has no error, the two
   sliders show "–"; screenshot.
-- [ ] Step 4: commit "The charts back: the small animals' knobs on the scoreboard".
+  Done: 17 charts drawn; `max_critters=–, max_plankton=–`; no page error (only the restart gap's refused
+  connections); screenshot.
+- [x] Step 4: commit "The charts back: the small animals' knobs on the scoreboard".
 
 ### Task 2: The four genes everywhere
 

@@ -731,6 +731,10 @@ function updateCard(state) {
     }
     if (state.dragging === knob.name) return;
     const value = shownValue(knob.name, last ? last[knob.name] : knob.start, (a, b) => Math.abs(a - b) <= knob.step);
+    if (value === null || value === undefined) {  // a row of before this knob had a column: "–" till the next row
+      row.querySelector("output").textContent = "–";
+      return;
+    }
     slider.value = value;
     row.querySelector("output").textContent = knobFmt(value);
   });

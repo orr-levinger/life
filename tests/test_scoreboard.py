@@ -140,6 +140,8 @@ class TestScoreboard(unittest.TestCase):
             "neuron_cost", "stealth_cost", "armour_cost",  # every cost a knob (2026-11-26)
             "max_fruit",  # the fruit cap a knob (2026-11-28)
             "grass_per_patch",  # grass by the patch (2026-11-28)
+            "pixel_cost", "gut_cost", "breath_cost",  # cost knobs that had no column till 2026-11-28
+            "max_critters", "max_plankton",  # the small animals' caps, knobs (2026-11-28)
         ))
         w, me = food_world()
         me.generation = 4
@@ -274,11 +276,27 @@ if __name__ == "__main__":
 
 class TestFruitRoom(unittest.TestCase):
     def test_the_scoreboard_keeps_the_fruit_cap(self):
-        self.assertEqual(ROW_KEYS[-2], "max_fruit")
-        self.assertEqual(BEFORE_FRUIT_ROOM, ROW_KEYS[:-2])  # a scoreboard of before: read with it empty
+        self.assertEqual(ROW_KEYS[-7], "max_fruit")
+        self.assertEqual(BEFORE_FRUIT_ROOM, ROW_KEYS[:-7])  # a scoreboard of before: read with it empty
         self.assertIn(BEFORE_FRUIT_ROOM, OLDER_LAYOUTS)
 
     def test_the_scoreboard_keeps_the_patch(self):
-        self.assertEqual(ROW_KEYS[-1], "grass_per_patch")
-        self.assertEqual(BEFORE_PATCHES, ROW_KEYS[:-1])
+        self.assertEqual(ROW_KEYS[-6], "grass_per_patch")
+        self.assertEqual(BEFORE_PATCHES, ROW_KEYS[:-6])
         self.assertIn(BEFORE_PATCHES, OLDER_LAYOUTS)
+
+
+class TestEveryKnob(unittest.TestCase):  # the owner, 2026-11-28: "why no chatrs!?" (the page read a knob with no column)
+    def test_every_knob_is_a_scoreboard_column(self):
+        from src.dial import KNOBS
+        self.assertEqual([k.name for k in KNOBS if k.name not in ROW_KEYS], [])
+
+    def test_the_small_animals_caps_are_recorded(self):
+        from dataclasses import replace
+        from src.scoreboard import BEFORE_SMALL_ANIMALS
+        w, _ = food_world()
+        w.settings = replace(w.settings, max_critters=120.0, max_plankton=80.0)
+        row = Scoreboard().row(w, None, False)
+        self.assertEqual((row["max_critters"], row["max_plankton"]), (120.0, 80.0))
+        self.assertEqual(BEFORE_SMALL_ANIMALS, ROW_KEYS[:-5])  # a scoreboard of before: read with them empty
+        self.assertIn(BEFORE_SMALL_ANIMALS, OLDER_LAYOUTS)

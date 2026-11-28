@@ -545,6 +545,24 @@ class TestControlRoom(unittest.TestCase):
         self.assertIsNone(self.server.get(f"/now?run={name}"))  # none written yet
         self.assertEqual(self.server.status("/now?run=..%2F..%2Felsewhere"), 404)
 
+    def test_small_animals_are_drawn_half_the_smallest_creature(self):  # the owner, 2026-11-28
+        """A critter and a plankton are drawn as long as the smallest creature's radius: half its length (run in node,
+        three.js and the page's module as the page loads them)."""
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "node is needed to run the page's module")
+        static = (Path(__file__).resolve().parent.parent / "src" / "static").as_uri()
+        hook = ("export async function resolve(s, c, n) { if (s === 'three') return n('%s/three.module.min.js', c); "
+                "if (s.startsWith('/static/')) return n('%s/' + s.slice(8), c); return n(s, c); }" % (static, static))
+        code = ("import { register } from 'node:module';\n"
+                f"register('data:text/javascript,' + encodeURIComponent({json.dumps(hook)}));\n"
+                f"const m = await import('{static}/small_animals.js');\n"
+                "console.log(JSON.stringify(['critter', 'plankton'].map((k) => { const g = m.SMALL_ANIMALS[k];"
+                " g.computeBoundingBox(); return (g.boundingBox.max.x - g.boundingBox.min.x) * m.smallAnimalScale(k, 0.2); })));")
+        out = subprocess.run([node, "--input-type=module", "-e", code], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        for drawn in json.loads(out.stdout):
+            self.assertAlmostEqual(drawn, 0.2, places=9)
+
     def test_the_rules_page_works_out_size_as_the_world_does(self):
         """The Rules page's "holds … energy", "bursts up to …" by size agree with src/body.py (run in node)."""
         from src import body

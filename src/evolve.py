@@ -105,6 +105,7 @@ def world_view(world: World, follow: Optional[int] = None) -> Dict[str, Any]:
     its ears, as its brain gets them), for the Pixels view."""
     view = {
         "step": world.step_count, "radius": world.radius, "sun": [round(float(v), 6) for v in world.sun()],
+        "smallest": world.rules["gene.size.low"] * world.rules["body_radius"],  # the smallest creature's radius
         "creatures": [{"id": c.id, "p": [round(float(v), 6) for v in c.p], "radius": round(c.radius, 3), "size": round(c.size, 3),
                        "energy": round(max(c.energy, 0.0) / c.max_energy, 3),
                        "heading": [round(v, 3) for v in c.intended_vector], "did": c.last_action, "intent": c.intent,

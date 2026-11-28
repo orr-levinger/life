@@ -66,6 +66,7 @@ class TestEvolveRuns(unittest.TestCase):
             rows = read_rows(quiet_run(["--seed", "1", "--steps", "50", "--species", "instinct", "--out", folder]))
             view = json.loads((Path(folder) / "view.json").read_text())
         self.assertEqual(view["step"], 50)
+        self.assertAlmostEqual(view["smallest"], 0.2)  # the smallest creature's radius: size 1 × body radius 0.2
         self.assertEqual(len(view["creatures"]), int(rows[-1]["population"]))
         self.assertGreater(len(view["foods"]), 0)
         creature = view["creatures"][0]

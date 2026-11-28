@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { OrbitControls } from "/static/OrbitControls.js";
 import { mergeGeometries } from "/static/BufferGeometryUtils.js";
 import { BEASTS, NEAR, DOT } from "/static/beasts.js";
+import { SMALL_ANIMALS, smallAnimalScale } from "/static/small_animals.js";
 export { bodyPicture, speciesPicture, genesPicture } from "/static/beasts.js";  // the legend's, the species' and the
 // Make page's bodies (the page has only this module)
 
@@ -172,32 +173,9 @@ const corpseGeometry = (() => {
   return mergeGeometries(parts);
 })();
 
-// A critter: a small brown ball with a snout, two ears and four tiny legs, like a mouse; plankton: a tiny pale ball
-// with a short tail (the owner, 2026-11-28: "a very simple sphere with tiny legs like a mouse or plankton ... Very
-// basic geometry"). Both face their way (+x).
-const colouredPart = (geo, colour, x, y, z, sx = 1, sy = 1, sz = 1) => {
-  const g = geo.toNonIndexed().scale(sx, sy, sz).translate(x, y, z), c = new THREE.Color(colour);
-  g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).map((_, i) => [c.r, c.g, c.b][i % 3]), 3));
-  g.deleteAttribute("uv");
-  return g;
-};
-const critterGeometry = (() => {
-  const parts = [colouredPart(new THREE.IcosahedronGeometry(0.5, 1), 0x8a5a36, 0, 0.55, 0, 1.25, 0.85, 0.9),
-                 colouredPart(new THREE.ConeGeometry(0.16, 0.35, 6).rotateZ(-Math.PI / 2), 0x6e4426, 0.72, 0.55, 0),
-                 colouredPart(new THREE.SphereGeometry(0.12, 6, 4), 0xd9a38a, 0.1, 1.0, 0.22),
-                 colouredPart(new THREE.SphereGeometry(0.12, 6, 4), 0xd9a38a, 0.1, 1.0, -0.22)];
-  for (const [x, z] of [[0.3, 0.25], [0.3, -0.25], [-0.3, 0.25], [-0.3, -0.25]])
-    parts.push(colouredPart(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 5), 0x4a2e1a, x, 0.15, z));
-  return mergeGeometries(parts);
-})();
-const planktonGeometry = (() => mergeGeometries([
-  colouredPart(new THREE.IcosahedronGeometry(0.5, 1), 0xcfe8f0, 0, 0.5, 0),
-  colouredPart(new THREE.ConeGeometry(0.18, 0.6, 6).rotateZ(Math.PI / 2), 0x9cc9d8, -0.7, 0.5, 0),
-]))();
-
 const FOOD_KINDS = {
-  critter: { geometry: critterGeometry, material: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.7 }) },
-  plankton: { geometry: planktonGeometry, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: 0x16323a }) },
+  critter: { geometry: SMALL_ANIMALS.critter, material: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.7 }) },
+  plankton: { geometry: SMALL_ANIMALS.plankton, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: 0x16323a }) },
   plant: { geometry: new THREE.OctahedronGeometry(1, 0), material: new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true }) },  // green or yellowed by the sun
   fruit: { geometry: new THREE.IcosahedronGeometry(1, 1), material: new THREE.MeshStandardMaterial({ color: 0xe0483b, roughness: 0.4 }) },
   algae: { geometry: new THREE.IcosahedronGeometry(1, 0), material: new THREE.MeshStandardMaterial({ color: 0x3fae4a, flatShading: true }) },
@@ -313,8 +291,9 @@ function drawFood(picture, R, sensed) {
       state.food[kind] = mesh; state.scene.add(mesh);
     }
     list.forEach((f, i) => {
-      if (f.critter) {  // a small animal on the move: its size, facing its way, standing on the ground
-        standOn(o, v3(f.p), R, 0, f.heading ? v3(f.heading) : null); o.scale.setScalar(f.radius * 2.6); o.updateMatrix();
+      if (f.critter) {  // a small animal on the move: half the smallest creature's length, facing its way, on the ground
+        standOn(o, v3(f.p), R, 0, f.heading ? v3(f.heading) : null); o.scale.setScalar(smallAnimalScale(kind, picture.smallest));
+        o.updateMatrix();
         mesh.setMatrixAt(i, o.matrix);
         return;
       }

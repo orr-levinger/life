@@ -467,7 +467,8 @@ class TestControlRoom(unittest.TestCase):
     MADE = {"size": 1.2, "grass_gut": 0.3, "meat_gut": 0.9, "gills": 0.0, "lungs": 1.0, "vision_width": 90.0,
             "vision_reach": 5.0, "hearing": 2.0, "fear_of_death": 3.0, "love_of_babies": 20.0,
             "learns_from_others": 0.4, "learning_speed": 0.001, "mutations": 2, "mutation_size": 0.05, "calls": 1,
-            "kin": 0.5, "stealth": 0.2, "armour": 0.6, "layers": 2, "neurons": [12, 7]}
+            "kin": 0.5, "stealth": 0.2, "armour": 0.6, "speed": 0.3, "stamina": 0.4, "reserve": 0.2, "strike": 0.1,
+            "layers": 2, "neurons": [12, 7]}
 
     def test_place_is_written_for_the_world(self):
         """The owner, 2026-11-27: "spawn it if I wish in map where ever I click"."""
@@ -1068,6 +1069,17 @@ class TestControlRoom(unittest.TestCase):
         self.assertIn("picture.sun", planet)
         self.assertIn("sun", self.function_of(planet, "function drawFood("))  # each grass piece green or yellowed
         self.assertIn('["sun", "Sun"]', page)  # a tile: where the sun stands
+
+    def test_the_body_genes_are_drawn(self):
+        """Speed: longer, slimmer legs; stamina: a deeper chest; reserve: a rounder body; strike: bigger jaws."""
+        beasts = self.beasts_file()
+        genes = self.function_of(beasts, "function genesOf(")
+        model = self.function_of(beasts, "export function beastModel(")
+        for gene in ("speed", "stamina", "reserve", "strike"):
+            self.assertIn(f"c.{gene}", genes)
+            self.assertIn(f"g.{gene}", model)
+        page, _ = self.page_files()
+        self.assertIn('["strike", "Strike', page)  # Make and the gene boxes
 
     def test_make_shows_the_body_big(self):
         """The owner, 2026-11-28: "the Make screen the view of the animal is too smal screen!", then, after the mockup,

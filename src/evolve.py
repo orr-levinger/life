@@ -116,7 +116,7 @@ def world_view(world: World, follow: Optional[int] = None) -> Dict[str, Any]:
                        "fear_of_death": round(c.fear_of_death, 2), "love_of_babies": round(c.love_of_babies, 2),
                        "learns_from_others": round(c.learns_from_others, 3), "neurons": c.neurons,
                        "layers": c.layers, "moved": c.moved, "bumped": c.bumped, "mutations": c.mutations,
-                       "mutation_size": round(c.mutation_size, 4), "grass_gut": round(c.grass_gut, 3), "meat_gut": round(c.meat_gut, 3), "calls": c.calls, "kin": round(c.kin, 3), "gills": round(c.gills, 3), "lungs": round(c.lungs, 3), "stealth": round(c.stealth, 3), "armour": round(c.armour, 3),
+                       "mutation_size": round(c.mutation_size, 4), "grass_gut": round(c.grass_gut, 3), "meat_gut": round(c.meat_gut, 3), "calls": c.calls, "kin": round(c.kin, 3), "gills": round(c.gills, 3), "lungs": round(c.lungs, 3), "stealth": round(c.stealth, 3), "armour": round(c.armour, 3), "speed": round(c.speed, 3), "stamina": round(c.stamina, 3), "reserve": round(c.reserve, 3), "strike": round(c.strike, 3),
                        "call": None if c.called is None else [c.called[0], round(c.called[1], 2)],
                        "brain": world.learner.brain_size(c.slot) if c.policy == "learner" else None,
                        "learning_speed": world.learner.lr(c.slot) if c.policy == "learner" else None} for c in world.creatures],

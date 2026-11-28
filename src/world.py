@@ -31,14 +31,15 @@ FOOD_SPOT_TRIES = 50  # tries for a food spot by the pond edges' thickness
 FREE_SPOT_TRIES = 1000  # tries to find a newcomer a spot that no obstacle covers
 BODY_GENES = ("vision_width", "vision_reach", "hearing", "fear_of_death", "love_of_babies", "learns_from_others",
               "grass_gut", "meat_gut", "calls", "kin", "gills", "lungs", "stealth", "armour", "eye_pixels", "mutations",
-              "mutation_size")  # a newcomer's genes besides its size and brain, in the order the soup draws them
+              "mutation_size", "speed", "stamina", "reserve", "strike")  # a newcomer's genes besides its size and
+# brain, in the order the soup draws them
 
 
 class PlaceRefused(Exception):
     """Why the owner's creature cannot be placed there, in plain words."""
 GENES = ("size", "vision_width", "vision_reach", "hearing", "fear", "love", "learns", "learning_speed",
          "layers", "neurons", "weights", "mutations", "mutation_size", "grass_gut", "meat_gut", "calls", "kin", "gills",
-         "lungs", "stealth", "armour",
+         "lungs", "stealth", "armour", "speed", "stamina", "reserve", "strike",
          "eye_pixels")  # a baby changes its parent's `mutations` of them
 
 
@@ -123,9 +124,8 @@ class World:
             elif name in EDITABLE_GENES:
                 setattr(creature, name, float(value))
         if "size" in genes:
-            creature.max_energy = body.tank(creature.size, self.rules)
             creature.radius = creature.size * self.rules["body_radius"]
-            creature.energy = min(creature.energy, creature.max_energy)
+        creature.refresh_body()
         if "layers" in genes and creature.policy == "learner":
             self.learner.reshape(creature.slot, int(genes["layers"]), [int(n) for n in genes["neurons"]])
             self._brain_size(creature)
@@ -170,7 +170,8 @@ class World:
             "grass_gut": drawn("grass_gut"), "meat_gut": drawn("meat_gut"), "calls": whole("calls"),
             "kin": drawn("kin"), "gills": drawn("gills"), "lungs": drawn("lungs"), "stealth": drawn("stealth"),
             "armour": drawn("armour"), "eye_pixels": whole("eye_pixels"), "mutations": whole("mutations"),
-            "mutation_size": drawn("mutation_size")})
+            "mutation_size": drawn("mutation_size"), "speed": drawn("speed"), "stamina": drawn("stamina"),
+            "reserve": drawn("reserve"), "strike": drawn("strike")})
         if counted:
             self.newcomers += 1
         else:
@@ -190,6 +191,7 @@ class World:
         """Its genes (`BODY_GENES`) and brain size; then it is in the world."""
         for gene in BODY_GENES:
             setattr(creature, gene, int(genes[gene]) if gene in ("calls", "eye_pixels", "mutations") else float(genes[gene]))
+        creature.refresh_body()
         self._brain_size(creature)
         self.creatures.append(creature)
 
@@ -513,6 +515,9 @@ class World:
         baby.lungs = self._inherited(parent.lungs, "lungs", picked, change)
         baby.stealth = self._inherited(parent.stealth, "stealth", picked, change)
         baby.armour = self._inherited(parent.armour, "armour", picked, change)
+        for gene in ("speed", "stamina", "reserve", "strike"):
+            setattr(baby, gene, self._inherited(getattr(parent, gene), gene, picked, change))
+        baby.refresh_body()
         low, high = gene_limits(self.rules, "mutations")
         step = self.rng.choice((-1, 1)) if "mutations" in picked else 0  # a count: one more or one fewer
         baby.mutations = int(min(max(parent.mutations + step, low), high))

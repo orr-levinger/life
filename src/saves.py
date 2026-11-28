@@ -90,7 +90,8 @@ def save_world(path: Path, world: World, dial: Dial, extra: Dict[str, Any]) -> N
                        "learns_from_others": c.learns_from_others, "mutations": c.mutations,
                        "mutation_size": c.mutation_size, "grass_gut": c.grass_gut, "meat_gut": c.meat_gut, "calls": c.calls,
                        "kin": c.kin, "gills": c.gills, "lungs": c.lungs, "moved": c.moved, "stealth": c.stealth,
-                       "armour": c.armour,
+                       "armour": c.armour, "speed": c.speed, "stamina": c.stamina, "reserve": c.reserve,
+                       "strike": c.strike, "sprinted": c.sprinted, "tired": c.tired, "strike_rest": c.strike_rest,
                        "eye_pixels": c.eye_pixels, "species": c.species,
                        "hurt": None if c.hurt is None else list(c.hurt)}
                       for c, brain in zip(world.creatures, brain_of)],
@@ -149,6 +150,14 @@ def save_header(path: Path) -> Dict[str, Any]:
     """The step a save is of, and the seed and kind of the run that made it."""
     about = _read(path)["about"]
     return {"step": about["step"], "seed": about["extra"]["seed"], "kind": about["extra"]["kind"]}
+
+
+def _no_body_genes(about: Dict[str, Any]) -> None:
+    """A save of before the four body genes (2026-11-28): each of its creatures has none of them, and no sprint or
+    strike behind it."""
+    for saved in about["creatures"]:
+        for name in ("speed", "stamina", "reserve", "strike", "sprinted", "tired", "strike_rest"):
+            saved.setdefault(name, 0)
 
 
 def _water_steps(about: Dict[str, Any]) -> None:
@@ -251,6 +260,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
         learner.load_state({key[len(LEARNER):]: value for key, value in arrays.items() if key.startswith(LEARNER)})
     _two_guts(about)
     _water_steps(about)
+    _no_body_genes(about)
     _meat_and_corpses(about)
     _fruit_room(about)
     _grass_by_patch(about)
@@ -299,6 +309,11 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
         creature.gills, creature.lungs = saved["gills"], saved["lungs"]
         creature.moved = saved["moved"]  # a mover is heard next step
         creature.stealth, creature.armour = saved["stealth"], saved["armour"]
+        for name in ("speed", "stamina", "reserve", "strike", "sprinted", "tired", "strike_rest"):
+            setattr(creature, name, saved[name])
+        energy = creature.energy
+        creature.refresh_body()  # its tank by its reserve
+        creature.energy = energy
         creature.hurt = None if saved["hurt"] is None else tuple(saved["hurt"])
         world.add_creature(creature)
     world.foods = [_food(f) for f in about["foods"]]

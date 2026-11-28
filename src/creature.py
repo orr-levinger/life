@@ -141,6 +141,13 @@ class Creature:
         self.kin = HAND_MADE["kin"]  # how much what happens to those like it counts as its own: a gene
         self.stealth = HAND_MADE["stealth"]  # how hard it is to notice: a gene
         self.armour = HAND_MADE["armour"]  # how well it takes a hit, slower and dearer to keep: a gene
+        self.speed = HAND_MADE["speed"]  # fast muscles: top speed × (1 + this); a light body (armour ≤ 1 − this): a gene
+        self.stamina = HAND_MADE["stamina"]  # sprint steps in a row 3 + 27 × this; living × (1 + this): a gene
+        self.reserve = HAND_MADE["reserve"]  # fat: tank × (1 + this); moving × (1 + this ÷ 2): a gene
+        self.strike = HAND_MADE["strike"]  # a lunge and a hard bite, then a rest; living × (1 + 0.3 × this): a gene
+        self.sprinted = 0  # sprint steps lately (a cruising step takes one back)
+        self.tired = 0  # steps left of its rest after its sprints ran out: it can only cruise
+        self.strike_rest = 0  # steps left before it can strike again
         self.species = 1  # its species in the world's tree (src/species.py): its parent's, or 1, first life
         self.eye_pixels = HAND_MADE["eye_pixels"]  # how sharp its eye is (real pixels, 1-16), dearer when sharper: a gene
         self.gills = HAND_MADE["gills"]  # 0 cannot enter a pond; above 0 it swims at this share of its speed: a gene
@@ -172,7 +179,18 @@ class Creature:
     @property
     def top_speed(self) -> float:
         """Sprinting: by the animals' running curve for its weight (src/body.py); never below cruising."""
-        return max(self.velocity, body.top_speed(self.size, self.rules) * self._armoured())
+        return max(self.velocity, body.top_speed(self.size, self.rules) * self._armoured() * (1.0 + self.speed))
+
+    def sprint_steps(self) -> int:
+        """How many sprint steps it can take before it must cruise to rest: 3 to 30 by its stamina."""
+        return round(3 + 27 * self.stamina)
+
+    def refresh_body(self) -> None:
+        """Its body after its genes are set: a fast body is light (armour at most 1 − speed); its tank by its size and
+        its reserve."""
+        self.armour = min(self.armour, 1.0 - self.speed)
+        self.max_energy = body.tank(self.size, self.rules) * (1.0 + self.reserve)
+        self.energy = min(self.energy, self.max_energy)
 
     def _armoured(self) -> float:
         """Its speed's share for its armour: 1 - armour × the armour slowness."""
@@ -214,6 +232,7 @@ class Creature:
         self.target = param.id if kind == "ATTACK" and param is not None else None  # whom it went for (display only)
         self.moved = self.bumped = False
         self.called = None
+        self.tired, self.strike_rest = max(0, self.tired - 1), max(0, self.strike_rest - 1)  # resting, a step at a time
         if kind == "MOVE":
             self._move(param, world)
         elif kind == "EAT":
@@ -226,6 +245,7 @@ class Creature:
             raise ValueError(f"unknown action {kind!r}")
         cost = world.cost
         living = (cost("step_cost") * body.living_scale(self.size)  # weight^0.75: a bigger body pays more, less than its weight
+                  * (1.0 + self.stamina) * (1.0 + 0.3 * self.strike)  # endurance and jaw muscles to keep
                   * (1.0 + self.stealth * cost("stealth_cost"))  # and stealth costs
                   * (1.0 + self.armour * cost("armour_cost"))  # and armour costs
                   * (1.0 + (self.grass_gut + self.meat_gut) * cost("gut_cost"))  # and its guts
@@ -284,6 +304,8 @@ class Creature:
         pace = self._pace(world)  # in water × its gills, on land slower by the lungs it lacks
         home = self._home_factor(world)  # a move is priced where it starts
         top, cruise = self.top_speed * pace, self.velocity * pace
+        if self.tired:  # its sprints ran out: it cruises till rested
+            top = cruise
         if distance > top:
             dx, dy = dx * top / distance, dy * top / distance
             distance = top
@@ -299,7 +321,14 @@ class Creature:
         self.p = to
         self.moved = distance > 0  # a step that went somewhere makes a sound
         sprint = max(1.0, distance / max(cruise, 1e-9)) ** world.cost("sprint_power")  # faster than cruising costs more
-        cost = distance * world.cost("move_cost") * body.moving_scale(self.size) * sprint * home  # weight^0.68
+        cost = (distance * world.cost("move_cost") * body.moving_scale(self.size) * sprint * home  # weight^0.68
+                * (1.0 + 0.5 * self.reserve))  # its fat to carry
+        if distance > cruise + 1e-12:
+            self.sprinted += 1
+            if self.sprinted >= self.sprint_steps():
+                self.sprinted, self.tired = 0, self.sprint_steps()
+        else:
+            self.sprinted = max(0, self.sprinted - 1)
         self.energy -= cost
         self._spend(cost, world)
         self.last_action = "MOVE"
@@ -311,11 +340,20 @@ class Creature:
         self.energy -= self.attack_cost(world)
         self._spend(self.attack_cost(world), world)
         reach = (self.radius + target.radius) * self.rules["reach"]
-        if (target not in world.creatures or target.energy <= 0
-                or float(arc(self.p, target.p, world.radius)) > reach):
+        striking = self.strike > 0 and not self.strike_rest
+        lunge = 3.0 * self.strike * 2.0 * self.radius if striking else 0.0  # up to 3 body lengths, in the same step
+        away = float(arc(self.p, target.p, world.radius))
+        if target not in world.creatures or target.energy <= 0 or away > reach + lunge:
             self.last_action = "ATTACK_MISS"
             return
-        taken = min(target.energy, self.attack_damage(world) * (1.0 - target.armour * self.rules["armour_strength"]))
+        if away > reach:  # the lunge: it ends within reach of its prey
+            share = (away - 0.95 * reach) / away  # just inside reach
+            p = (1.0 - share) * self.p + share * target.p
+            self.p = p / np.linalg.norm(p)
+        damage = self.attack_damage(world) * ((1.0 + 2.0 * self.strike) if striking else 1.0)
+        if striking:
+            self.strike_rest = round(self.rules["strike_rest"])
+        taken = min(target.energy, damage * (1.0 - target.armour * self.rules["armour_strength"]))
         target.energy -= taken
         ahead, left = bearing(target.p, target.facing, self.p)  # in the one hit's own view: where the hitter stands
         target.hurt = (taken / target.max_energy, float(ahead), float(left),  # how much, and where the hitter stands

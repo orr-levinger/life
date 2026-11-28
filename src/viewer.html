@@ -1147,7 +1147,8 @@ const GENE_BOXES = [["size", "Size", 2], ["vision_width", "Vision width (degrees
   ["mutations", "Genes a baby changes", 0], ["mutation_size", "How much each changes (share)", 3],
   ["grass_gut", "Grass gut (0-1)", 2], ["meat_gut", "Meat gut (0-1)", 2], ["calls", "Calls it can make (0-10)", 0],
   ["kin", "Care for kin (0-1)", 2], ["gills", "Gills (0-1)", 2], ["lungs", "Lungs (0-1)", 2],
-  ["stealth", "Stealth (0-1)", 2], ["armour", "Armour (0-1)", 2]];
+  ["stealth", "Stealth (0-1)", 2], ["armour", "Armour (0-1)", 2], ["speed", "Speed: fast muscles (0-1)", 2],
+  ["stamina", "Stamina: long sprints (0-1)", 2], ["reserve", "Reserve: fat (0-1)", 2], ["strike", "Strike: lunge and bite (0-1)", 2]];
 
 function drawGenes(c) {  // the followed creature's genes as boxes, filled once when the panel opens
   const box = document.querySelector("#genes-panel .gene-boxes");

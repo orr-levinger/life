@@ -497,7 +497,7 @@ class TestLifeAndDeath(unittest.TestCase):
         self.assertTrue(all(within(c) for c in w.creatures))  # its own, drawn for its size
         self.assertGreater(len(set(spans)), 20)
         for creature in w.creatures:
-            creature.energy = 90.0
+            creature.energy = 0.9 * creature.max_energy  # enough for a baby, whatever its reserve
         w.step()
         babies = [c for c in w.creatures if c.generation == 1]
         self.assertTrue(babies)

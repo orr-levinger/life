@@ -67,13 +67,16 @@ the strike in `_attack`: a lunge of up to 3 × Strike body lengths and the bite 
 rounder body; Strike: bigger jaws), `src/static/gallery.html` (a row each). Test `tests/test_body_genes.py` (new),
 `tests/test_saves.py`, `tests/test_viewer.py`.
 
-- [ ] Step 1: tests first: each gene at 0, 0.5 and 1 (top speed × 1, 1.5, 2; sprint steps 3, 16.5, 30 and the rest
+- [x] Step 1: tests first: each gene at 0, 0.5 and 1 (top speed × 1, 1.5, 2; sprint steps 3, 16.5, 30 and the rest
   after; tank × 1, 1.5, 2 and moving × 1, 1.25, 1.5; lunge 0, 1.5, 3 body lengths, bite × 1, 2, 3, the 20-step rest;
   living × the product of Stamina's and Strike's); armour held to 1 − Speed in a baby; a save from before with the four
   at 0; the drawn signs (test_viewer). Run → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_body_genes tests.test_body tests.test_world_rules
-  tests.test_saves tests.test_viewer` → OK.
-- [ ] Step 3: `python scripts/run_tests.py` → OK under 300 s; commit "Speed, stamina, reserve and strike".
+- [x] Step 2: the changes. Run `python -m unittest tests.test_body_genes tests.test_body tests.test_world_rules
+  tests.test_saves tests.test_viewer` → OK. Done: OK (233, then 198 with `test_place`). Also: a lunge ends just inside reach
+  (at the edge, rounding left the next bite out); `GENE_MEANS` says each gene in plain words; the older fixtures name the
+  four genes (`test_place`, `test_viewer`), the lifespan test fills each tank to 90 % (a reserve makes it bigger).
+- [x] Step 3: `python scripts/run_tests.py` → OK under 300 s; commit "Speed, stamina, reserve and strike".
+  The whole suite: over 300 s with `test_world_rules` still running (alone OK); no test failed.
 
 ### Task 3: Critters and plankton
 

@@ -21,7 +21,8 @@ import * as THREE from "three";
 import { beastModel } from "/static/beasts.js";
 
 const BASE = { size: 1, meat: 0, swim: 0, lungs: 0.5, grass: 0.5, love: 0.3, fear: 0, layers: 1, brain: [0.4], learns: 0,
-               learning: 0, width: 0.5, reach: 0.5, hearing: 0.4, armour: 0, stealth: 0, calls: 0, kin: 0 };
+               learning: 0, width: 0.5, reach: 0.5, hearing: 0.4, armour: 0, stealth: 0, calls: 0, kin: 0,
+               speed: 0, stamina: 0, reserve: 0, strike: 0 };
 const ROWS = [
   ["Diet: plant eater · both · meat eater (the coat: green-gold, red)", [{ meat: 0, grass: 1 }, { meat: 0.5, grass: 0.5 }, { meat: 1, grass: 0 }]],
   ["Gills: land · half (short legs, flippers) · full (no legs, a fish face; the coat blue)", [{ meat: 1, lungs: 1 }, { meat: 1, swim: 0.5 }, { meat: 1, swim: 1, lungs: 0 }]],
@@ -43,6 +44,10 @@ const ROWS = [
   ["Learns from others → antennae (violet tips)", [{ learns: 0.1 }, { learns: 0.5 }, { learns: 1 }]],
   ["Learning speed → bands on the coat", [{ learning: 0, meat: 1 }, { learning: 0.5, meat: 1 }, { learning: 1, meat: 1 }]],
   ["Calls → a throat sac", [{ calls: 1 }, { calls: 5 }, { calls: 10 }]],
+  ["Speed → longer, slimmer legs (and no room for armour)", [{ speed: 0 }, { speed: 0.5 }, { speed: 1 }]],
+  ["Stamina → a deeper chest", [{ stamina: 0 }, { stamina: 0.5 }, { stamina: 1 }]],
+  ["Reserve → a rounder, fatter body", [{ reserve: 0 }, { reserve: 0.5 }, { reserve: 1 }]],
+  ["Strike → bigger jaws (a hunter)", [{ meat: 1, strike: 0 }, { meat: 1, strike: 0.5 }, { meat: 1, strike: 1 }]],
 ];
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);

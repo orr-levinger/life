@@ -58,6 +58,7 @@ function genesOf(c) {  // every gene the body shows, 0..1 in tenths of its range
     width: step(((c.vision_width ?? 75) - 30) / 90), reach: step(((c.vision_reach ?? 5) - 1) / 29),
     hearing: step((c.hearing ?? 1) / 4), armour: step(c.armour ?? 0), stealth: step(c.stealth ?? 0),
     calls: Math.round(c.calls || 0), kin: step(c.kin ?? 0),
+    speed: step(c.speed ?? 0), stamina: step(c.stamina ?? 0), reserve: step(c.reserve ?? 0), strike: step(c.strike ?? 0),
   };
 }
 const keyOf = (g) => Object.values(g).join(",");
@@ -86,12 +87,15 @@ export function beastModel(g, detail = "near") {
                                           new THREE.Vector3(sx, sy, sz));
     parts[list].push(geo.clone().applyMatrix4(m));
   };
-  const len = mix(1.15, 1.5, p) * mix(1, 1.25, w), tall = mix(0.72, 0.5, p) * mix(1, 0.8, w), wide = mix(0.68, 0.48, p) * mix(1, 0.85, w);
-  const legLen = mix(0.62, 0.42, p) * Math.max(0, 1 - 1.1 * w);  // gills 1: no legs, a fish
+  const fat = 1 + 0.4 * g.reserve;  // reserve: a rounder body
+  const len = mix(1.15, 1.5, p) * mix(1, 1.25, w), tall = mix(0.72, 0.5, p) * mix(1, 0.8, w) * (1 + 0.15 * g.reserve),
+        wide = mix(0.68, 0.48, p) * mix(1, 0.85, w) * fat;
+  const legLen = mix(0.62, 0.42, p) * Math.max(0, 1 - 1.1 * w) * (1 + 0.5 * g.speed);  // gills 1: no legs; speed: longer legs
+  const thin = 1 - 0.4 * g.speed;  // speed: slimmer legs
   const bodyY = legLen + tall * 0.42, round = g.love;
   const near = detail === "near", dot = detail === "dot";
   const ball = (d) => new THREE.IcosahedronGeometry(0.5, near ? d : 0);
-  const chest = mix(0.7, 1.6, g.lungs);  // lungs: a deep, round chest
+  const chest = mix(0.7, 1.6, g.lungs) * (1 + 0.3 * g.stamina);  // lungs and stamina: a deep, round chest
   put("skin", ball(1), len * 0.18, bodyY + tall * 0.05 * h, 0, 0, 0, 0, len * 0.62, tall * mix(1, 1.15, p) * chest, wide * (1 + 0.45 * round) * chest);
   put("skin", ball(1), -len * 0.22, bodyY, 0, 0, 0, 0, len * 0.6, tall * mix(1.05, 0.85, p), wide * (0.95 + 0.45 * round));
   if (!dot && g.grass > 0.1) put("mark", ball(1), -len * 0.05, bodyY - tall * 0.3, 0, 0, 0, 0, len * (0.4 + 0.6 * g.grass), tall * (0.3 + 0.85 * g.grass), wide * (0.6 + 0.85 * g.grass));  // grass gut: a big pale belly
@@ -105,7 +109,7 @@ export function beastModel(g, detail = "near") {
   // legs: a grazer's straight with hooves, a hunter's crouched and clawed, a swimmer's short and webbed
   if (!dot && legLen > 0.05) for (const [fx, s] of [[0.32, 1], [0.32, -1], [-0.32, 1], [-0.32, -1]]) {
     const lx = fx * len, lz = s * wide * 0.32;
-    if (p < 0.5 || !near) put("skin", new THREE.CylinderGeometry(0.075, 0.06, legLen, near ? 6 : 3), lx, legLen / 2, lz);
+    if (p < 0.5 || !near) put("skin", new THREE.CylinderGeometry(0.075 * thin, 0.06 * thin, legLen, near ? 6 : 3), lx, legLen / 2, lz);
     else {
       const up = legLen * 0.55, low = legLen * 0.55, bend = fx > 0 ? 0.35 : -0.45;
       put("skin", new THREE.CylinderGeometry(0.08, 0.06, up, 6), lx - Math.sin(bend) * up * 0.5, legLen - up * 0.45, lz, 0, 0, bend);
@@ -118,11 +122,13 @@ export function beastModel(g, detail = "near") {
       put("dark", new THREE.BoxGeometry(headR * 0.9, 0.035, headR * 1.1), hx + headR * 1.1, hy - headR * 0.3, 0, 0, 0, -0.1);
       put("sac", new THREE.IcosahedronGeometry(headR * 0.28, 1), hx + headR * 1.55, hy - headR * 0.25, 0, 0, 0, 0, 0.6, 0.7, 1.3);
     } else if (p < 0.5) {  // a grazer's long muzzle and pale nose
-      put("skin", new THREE.CylinderGeometry(headR * 0.55, headR * 0.75, headR * 1.3, 7), hx + headR * 1.05, hy - headR * 0.25, 0, 0, 0, Math.PI / 2 + 0.35);
+      const jaw = 1 + 0.6 * g.strike;  // strike: bigger jaws
+      put("skin", new THREE.CylinderGeometry(headR * 0.55 * jaw, headR * 0.75 * jaw, headR * 1.3 * jaw, 7), hx + headR * 1.05, hy - headR * 0.25, 0, 0, 0, Math.PI / 2 + 0.35);
       put("dark", new THREE.IcosahedronGeometry(headR * 0.42, 0), hx + headR * 1.7, hy - headR * 0.45, 0, 0, 0, 0, 1, 0.8, 1.2);
     } else {  // a hunter's jaws, slightly open, fangs between, and a brow ridge
-      put("skin", new THREE.ConeGeometry(headR * 0.62, headR * 1.6, 5), hx + headR * 1.25, hy + headR * 0.05, 0, 0, 0, -Math.PI / 2, 1, 1, 0.8);
-      put("dark", new THREE.ConeGeometry(headR * 0.45, headR * 1.3, 5), hx + headR * 1.1, hy - headR * 0.42, 0, 0, 0, -Math.PI / 2 - 0.25, 1, 1, 0.75);
+      const jaw = 1 + 0.6 * g.strike;  // strike: bigger jaws
+      put("skin", new THREE.ConeGeometry(headR * 0.62 * jaw, headR * 1.6 * jaw, 5), hx + headR * 1.25, hy + headR * 0.05, 0, 0, 0, -Math.PI / 2, 1, 1, 0.8);
+      put("dark", new THREE.ConeGeometry(headR * 0.45 * jaw, headR * 1.3 * jaw, 5), hx + headR * 1.1, hy - headR * 0.42, 0, 0, 0, -Math.PI / 2 - 0.25, 1, 1, 0.75);
       for (const s of [1, -1]) {
         put("white", new THREE.ConeGeometry(0.035 + 0.02 * p, 0.12 + 0.12 * p, 4), hx + headR * 1.45, hy - headR * 0.2, s * headR * 0.22, Math.PI);
         put("white", new THREE.ConeGeometry(0.03, 0.09 + 0.08 * p, 4), hx + headR * 1.25, hy - headR * 0.32, s * headR * 0.18, 0);
@@ -215,7 +221,7 @@ export function beastModel(g, detail = "near") {
 // its plan (meat gut and gills in quarters) drawn in one batch per plan, coloured by its coat; every hunger ring in one batch
 const models = new Map(), farModels = new Map();
 const PLAIN = { size: 1, lungs: 0.5, grass: 1, love: 0.3, fear: 0, layers: 1, brain: [0.5], learns: 0, learning: 0, width: 0.5, reach: 0.5,
-                hearing: 0.4, armour: 0, stealth: 0, calls: 0, kin: 0 };
+                hearing: 0.4, armour: 0, stealth: 0, calls: 0, kin: 0, speed: 0, stamina: 0, reserve: 0, strike: 0 };
 const ringColours = [...Array(11).keys()].map((k) => new THREE.Color().setHSL(0.033 * k, 0.85, 0.5));
 function ringColour(energy) { return ringColours[Math.round(clamp01(energy) * 10)]; }  // green full, yellow half, red hungry
 function farGeometry(key) {

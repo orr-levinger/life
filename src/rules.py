@@ -70,7 +70,8 @@ class Rule:
 HAND_MADE = {"fear": 10.0, "love": 10.0, "learns": 0.5, "learning_speed": 3e-4, "mutations": 1.0, "mutation_size": 0.05,
              "neurons": 32.0, "layers": 1.0, "grass_gut": 1.0, "meat_gut": 0.0, "calls": 0.0, "kin": 0.0,
              "gills": 0.0, "lungs": 1.0, "stealth": 0.0, "armour": 0.0,
-             "eye_pixels": 16}  # one made by hand eats plants, never calls, cares for nobody, cannot swim
+             "eye_pixels": 16, "speed": 0.0, "stamina": 0.0, "reserve": 0.0,
+             "strike": 0.0}  # one made by hand eats plants, never calls, cares for nobody, cannot swim
 
 
 def _gene(name: str, words: str, low: float, high: float, limits: tuple, new: tuple) -> tuple:
@@ -97,6 +98,7 @@ RULES = (
     Rule("body_radius", "body", "Body radius, × size", 0.2, 0.05, 1.0),
     Rule("cruise_speed", "body", "Cruising speed, ÷ size", 0.25, 0.05, 1.0),
     Rule("sprint_speed", "body", "Sprint top speed, × √size", 0.8, 0.1, 3.0),
+    Rule("strike_rest", "body", "Steps after a strike before the next", 20.0, 1.0, 200.0),
     Rule("size_kg", "body", "A size-1 creature weighs this many kg (its weight is size³ × this)", 10.0, 1.0, 100.0),
     Rule("lifespan_power", "body", "Lifespan grows as size to this power", 0.5, 0.0, 1.5),
     Rule("heard_power", "body", "A mover is heard within the hearing × its size to this power", 1.0, 0.0, 2.0),
@@ -195,6 +197,10 @@ RULES = (
   + _gene("gills", "Gills (at home in water)", 0.0, 1.0, (0.0, 1.0), new=(0.0, 1.0))   + _gene("lungs", "Lungs (at home on land)", 0.0, 1.0, (0.0, 1.0), new=(0.0, 1.0)) \
   + _gene("stealth", "Stealth", 0.0, 1.0, (0.0, 1.0), new=(0.0, 1.0)) \
   + _gene("armour", "Armour", 0.0, 1.0, (0.0, 1.0), new=(0.0, 1.0)) \
+  + _gene("speed", "Speed (fast muscles: top speed × 1 + this; armour at most 1 − this)", 0.0, 1.0, (0.0, 1.0), new=(0.0, 1.0)) \
+  + _gene("stamina", "Stamina (3 + 27 × this sprint steps in a row; living × 1 + this)", 0.0, 1.0, (0.0, 1.0), new=(0.0, 1.0)) \
+  + _gene("reserve", "Reserve (fat: tank × 1 + this; moving × 1 + this ÷ 2)", 0.0, 1.0, (0.0, 1.0), new=(0.0, 1.0)) \
+  + _gene("strike", "Strike (a lunge of 3 × this body lengths and a bite × 1 + 2 × this; living × 1 + 0.3 × this)", 0.0, 1.0, (0.0, 1.0), new=(0.0, 1.0)) \
   + _gene("eye_pixels", "Eye sharpness (pixels)", 1.0, 16.0, (1.0, 16.0), new=(2.0, 8.0))
 
 RULES += tuple(Rule(name, "costs", words, value / 10.0, 0.0, value) for name, value, words in COSTS)
@@ -244,6 +250,7 @@ MEANS = {
     "breath_cost": "What keeping gills and lungs costs: living × (1 + (gills + lungs) × this). 0.15: both full cost "
                    "30 % more living.",
     "baby_share": "When it has a baby, this share of its energy goes into the baby (0.4 = 40 %).",
+    "strike_rest": "After a strike (a lunge and a hard bite) a creature must wait this many steps before the next.",
     "size_kg": "What a size-1 creature weighs; a body weighs size³ × this. Its tank grows with its weight, its living "
                "as weight^0.75, its moving as weight^0.68, its top speed by the running curve of the animals (fastest "
                "near 89 kg), its bite as weight^0.7 (src/body.py: nature's numbers).",
@@ -372,6 +379,15 @@ MEANS = {
 
 # What each gene is, in plain words (the gene table's "What it means" column).
 GENE_MEANS = {
+    "speed": "Fast muscles (the owner, 2026-11-28: rabbits and cheetahs): its top speed × (1 + speed), up to twice; a "
+             "fast body is light, so its armour is at most 1 − speed.",
+    "stamina": "Endurance: how many sprint steps it can take in a row before it must cruise to rest (3 + 27 × stamina: "
+               "3 to 30), as a dog runs long and a cheetah short; endurance muscles cost living × (1 + stamina).",
+    "reserve": "Fat: its tank × (1 + reserve), up to twice, to last through hard times; the fat it carries makes moving "
+               "× (1 + reserve ÷ 2).",
+    "strike": "An ambush strike, as a crocodile's or a snake's: it lunges up to 3 × strike body lengths and bites "
+              "× (1 + 2 × strike) in the same step, then waits the strike rest; its jaw muscles cost living "
+              "× (1 + 0.3 × strike).",
     "size": "How big its body is. Bigger holds more energy, hits harder and sprints faster, but costs more to live and "
             "move.",
     "vision_width": "How wide its vision cone is, in degrees.",
@@ -465,7 +481,8 @@ EDITABLE_GENES = {"size": "size", "vision_width": "vision_width", "vision_reach"
                   "fear_of_death": "fear", "love_of_babies": "love", "learns_from_others": "learns",
                   "learning_speed": "learning_speed", "mutations": "mutations", "mutation_size": "mutation_size",
                   "grass_gut": "grass_gut", "meat_gut": "meat_gut", "calls": "calls", "kin": "kin", "gills": "gills",
-                  "lungs": "lungs", "stealth": "stealth", "armour": "armour"}
+                  "lungs": "lungs", "stealth": "stealth", "armour": "armour", "speed": "speed", "stamina": "stamina",
+                  "reserve": "reserve", "strike": "strike"}
 
 
 def check_genes(rules: Rules, genes: object) -> Optional[str]:

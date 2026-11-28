@@ -1,0 +1,105 @@
+# Bodies by Nature, Four Body Genes, Small Animals Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
+> Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** A body's tank, living, moving, top speed and bite follow nature's size formulas; four new genes (Speed,
+Stamina, Reserve, Strike) each give and cost as the spec says; small brainless animals (critters on land, plankton in
+water) move in packs, flee, and are caught as meat.
+
+**Architecture:** One place for the size formulas: `src/body.py` (new: `weight`, `tank`, `living_scale`,
+`moving_scale`, `top_speed`, `cruise_speed`, `bite`), used by `src/creature.py`. The four genes join the creature's
+genes (`src/rules.py` `_gene`, `src/world.py` newcomers and babies, `src/saves.py`), not the seen genes. Small animals
+live in `src/critters.py` (new): their positions and headings in numpy arrays, one boids step with a `cKDTree`, kept
+by `World` and stepped in `World.step`; a caught one becomes a `Food(meat=True)`. The page draws them and the new
+genes (`src/static/planet.js`, `src/static/beasts.js`).
+
+**Tech Stack:** Python 3.12 (numpy, scipy, unittest), JavaScript (three.js).
+
+**Spec:** `docs/superpowers/specs/2026-11-28-bodies-by-nature-design.md`.
+
+## Global Constraints
+
+- The world rule changes are the owner's (quoted in the spec). Nothing else a creature does changes; brains keep their
+  inputs (the four genes are not seen by others).
+- One place for each formula: `src/body.py`; one place for the small animals: `src/critters.py`.
+- Tests: small hand-made worlds, few steps; the whole suite under 300 s. The check world is half size.
+- One commit per task.
+
+## Review Focus
+
+- A save from before loads: its creatures keep their sizes, the four genes 0, its world gets small animals.
+- The small animals cost under 5 % of a step (measured).
+
+### Task 1: The body by nature's formulas
+
+**Files:** Create `src/body.py`. Modify `src/rules.py` (`gene.size` 1 to 8, newcomers 1 to 2; `Rule("size_kg", "body",
+"A size-1 creature weighs this many kg", 10.0, 1.0, 100.0)`; the old `tank_power`, `living_power`, `speed_power`
+rules removed), `src/creature.py` (tank, living, moving, top speed, cruise and bite from `src/body.py`), `src/saves.py`
+(the removed rules dropped from a save), the tests that hold today's size numbers. Test `tests/test_body.py` (new).
+
+- [ ] Step 1: tests first (`tests/test_body.py`): tank 100, 800, 2,700; living × 1, 4.76, 11.8; moving × 1, 4.11,
+  9.41; top speed 0.80, 1.10, 1.01 and the peak at size 2; bite 1, 4.29, 10.0 (sizes 1, 2, 3); a creature's
+  `max_energy`, `velocity`, `top_speed` from them. Run `python -m unittest tests.test_body` → FAIL.
+- [ ] Step 2: the changes; the older tests holding today's numbers moved to the new formulas. Run `python -m unittest
+  tests.test_body tests.test_world_rules tests.test_saves tests.test_guts tests.test_diet` → OK.
+- [ ] Step 3: `python scripts/run_tests.py` → OK under 300 s; commit "The body by nature's formulas".
+
+### Task 2: Speed, Stamina, Reserve, Strike
+
+**Files:** Modify `src/rules.py` (four `_gene`s, 0 to 1, newcomers 0 to 1; `Rule("strike_rest", "body", "Steps after a
+strike before the next", 20.0, 1.0, 200.0)`), `src/creature.py` (the gifts and costs; `sprinted` and `rest` counters;
+the strike in `_attack`: a lunge of up to 3 × Strike body lengths and the bite × (1 + 2 × Strike)), `src/world.py`
+(newcomers and babies carry them; armour held to 1 − Speed), `src/saves.py` (a save from before: each 0), `src/evolve.py`
+(the view carries them), `src/static/beasts.js` (Speed: longer, slimmer legs; Stamina: a deeper chest; Reserve: a
+rounder body; Strike: bigger jaws), `src/static/gallery.html` (a row each). Test `tests/test_body_genes.py` (new),
+`tests/test_saves.py`, `tests/test_viewer.py`.
+
+- [ ] Step 1: tests first: each gene at 0, 0.5 and 1 (top speed × 1, 1.5, 2; sprint steps 3, 16.5, 30 and the rest
+  after; tank × 1, 1.5, 2 and moving × 1, 1.25, 1.5; lunge 0, 1.5, 3 body lengths, bite × 1, 2, 3, the 20-step rest;
+  living × the product of Stamina's and Strike's); armour held to 1 − Speed in a baby; a save from before with the four
+  at 0; the drawn signs (test_viewer). Run → FAIL.
+- [ ] Step 2: the changes. Run `python -m unittest tests.test_body_genes tests.test_body tests.test_world_rules
+  tests.test_saves tests.test_viewer` → OK.
+- [ ] Step 3: `python scripts/run_tests.py` → OK under 300 s; commit "Speed, stamina, reserve and strike".
+
+### Task 3: Critters and plankton
+
+**Files:** Create `src/critters.py` (`Critters`: positions, headings, kind (land or water); `step(world)`: boids with a
+`cKDTree`, flee from creatures within 4, constant speed, kept to their ground; `replenish`; `catch(i)` → `Food`).
+Modify `src/rules.py` (`critters` 150, `plankton` 150, `critter_energy` 50, `critter_speed` 0.5, `plankton_speed` 0.3),
+`src/world.py` (`self.critters`, stepped each step; eating one within reach catches it), `src/senses.py` (they are seen
+as meat food), `src/saves.py` (kept in a save; a save from before gets them), `src/evolve.py` (the view carries them),
+`src/static/planet.js` (critters as small dark-brown bodies, plankton as tiny pale specks, one instanced mesh each),
+`src/viewer.html` (the world's line: "N critters · N plankton"). Test `tests/test_critters.py` (new).
+
+- [ ] Step 1: tests first: critters stay on land and plankton in water over 200 steps; a pack keeps together (mean
+  distance to the pack's middle stays under 3); one flees a creature 2 units away (its distance grows); a caught one
+  becomes a still `Food` of 50 meat; they refill to their number; not counted among the alive; a save round-trips them.
+  Run → FAIL.
+- [ ] Step 2: the changes. Run `python -m unittest tests.test_critters tests.test_world_rules tests.test_saves
+  tests.test_senses tests.test_viewer` → OK.
+- [ ] Step 3: the cost, measured: a half-size world with 100 creatures and the small animals, 200 steps, a step's time
+  with and without them; the numbers written here; under 5 %, or the work stops and goes to the owner.
+- [ ] Step 4: `python scripts/run_tests.py` → OK under 300 s; commit "Critters and plankton".
+
+### Task 4: Check and push
+
+- [ ] Step 1: on a half-size check world: packs of critters and shoals of plankton moving; a hunter catching one;
+  bodies showing the four genes in the gallery; screenshots to the owner; stop the world and its viewer; close the
+  browser pane.
+- [ ] Step 2: push to `evolve-from-scratch`.
+
+## Must be completed to mark this as done
+
+| # | Item | Command or check | What it must show |
+|---|------|------------------|-------------------|
+| 1 | The formulas | Task 1 Step 2's command | `OK` |
+| 2 | The four genes | Task 2 Step 2's command | `OK` |
+| 3 | The small animals | Task 3 Step 2's command | `OK` |
+| 4 | They cost little | Task 3 Step 3's numbers | under 5 % of a step |
+| 5 | The owner sees it | Task 4 Step 1's screenshots | packs, shoals, a catch, the genes drawn |
+| 6 | Everything else works | `python scripts/run_tests.py` | `OK in … s (limit 300 s)` |
+| 7 | Pushed | `git ls-remote origin evolve-from-scratch` | the last commit's hash |
+
+Anything not done or not proven is reported as such, first.

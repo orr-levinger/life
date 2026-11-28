@@ -16,7 +16,8 @@ positions once and passes them to `_fits`.
 
 **Tech Stack:** Python 3.12 (numpy, scipy `cKDTree`, unittest).
 
-**Spec:** `docs/superpowers/specs/2026-11-28-no-whole-world-tables-design.md`.
+**Spec:** `docs/superpowers/specs/2026-11-28-no-whole-world-tables-design.md`. The spec and this plan approved by the
+owner, 2026-11-28: "Yes".
 
 ## Global Constraints
 
@@ -38,9 +39,10 @@ positions once and passes them to `_fits`.
 **Files:** Create `tests/same_world.py` (the fixed world and a stand-in learner that writes down `record` and `watch`),
 `scripts/record_same_world.py` (writes `tests/data/same_world/recording.npz`), `tests/test_same_world.py`.
 
-- [ ] Step 1: commit the critters work as it is: `python -m unittest tests.test_critters tests.test_world_rules
+- [x] Step 1: commit the critters work as it is: `python -m unittest tests.test_critters tests.test_world_rules
   tests.test_saves tests.test_senses tests.test_viewer` → OK; commit "Critters and plankton" (bodies plan Task 3 Step
   4 marked: cost over 5 % on the half-size world, measured again in this plan's Task 4).
+  Done: `Ran 243 tests … OK`; the whole suite: no failure, over 300 s (four files each OK alone).
 - [ ] Step 2: write `tests/same_world.py`: a radius-12 planet with 6 rocks, water, 8 trees, grass, fruit, algae,
   20 critters and 20 plankton, 40 instinct creatures (seed 3); `run(steps)` returns per step every creature's senses
   vector, the `perceived` table of who sees whom after moving, `_kin_shares` and the `watch` calls of `_show` (each

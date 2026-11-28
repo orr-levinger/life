@@ -288,6 +288,9 @@ class Creature:
             return
         amount = min(body.bite(self.size, self.rules), food.energy)  # a bigger mouth takes more
         food.energy -= amount
+        if food.critter:  # caught: it lies still as a corpse (src/critters.py)
+            food.critter, food.heading = None, None
+            food.remaining_duration = round(self.rules["corpse_steps"] * 0.5)
         gained = amount * (self.meat_gut * self.rules["meat_value"] if food.meat else self.grass_gut)  # its gut for that food; meat richer
         self.energy += gained
         self.food_eaten += gained

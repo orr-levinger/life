@@ -1,6 +1,6 @@
 # src/food.py
 
-from typing import Tuple
+from typing import Optional, Tuple
 import math
 
 import numpy as np
@@ -25,7 +25,7 @@ class Food:
     """
 
     def __init__(self, p: np.ndarray, remaining_duration: int, energy: float, fruit: bool = False,
-                 meat: bool = False, algae: bool = False):
+                 meat: bool = False, algae: bool = False, critter: Optional[str] = None):
         """
         Initialize a new Food object.
 
@@ -40,6 +40,9 @@ class Food:
         self.fruit = fruit  # dropped by a tree (it looks different; a plant all the same)
         self.meat = meat  # a corpse: it feeds by the eater's diet, plants by the rest
         self.algae = algae  # grown by an algae bed, in the water (a plant all the same)
+        self.critter = critter  # a small animal on the move ("land" or "water", src/critters.py); None once caught
+        self.heading: Optional[np.ndarray] = None  # the way a small animal goes (flat to the ground)
+        self.full = energy  # the energy it was made with
 
         self.radius = RADIUS_PER_ENERGY * self.energy  # as made: it keeps this radius as it is eaten
 
@@ -47,8 +50,8 @@ class Food:
 
     @property
     def left(self) -> float:
-        """The share of its energy left, against what it was made with (its radius says how much that was)."""
-        return self.energy * RADIUS_PER_ENERGY / self.radius if self.radius > 0 else 0.0
+        """The share of its energy left, against what it was made with."""
+        return self.energy / self.full if self.full > 0 else 0.0
 
     def decay(self) -> None:
         """

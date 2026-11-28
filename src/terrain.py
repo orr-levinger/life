@@ -107,6 +107,42 @@ class Terrain:
         overlap = self._arcs(self._c[k], p)[0] < self._cr[k] + radius
         return bool(np.any(overlap & ~self.pond_circles[k]) if swims else np.any(overlap))
 
+    def _caps_near(self, points: np.ndarray, reach: float) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Each (point, cap) pair whose centre is within `reach` (the k-d tree's find, as `_near`), and the arc between."""
+        if EVERY_CAP:
+            i, k = np.divmod(np.arange(len(points) * len(self._c)), len(self._c))
+        else:
+            found = self._tree.query_ball_point(points, float(chord(reach, self.radius)) * (1.0 + 1e-9) + 1e-12)
+            i = np.repeat(np.arange(len(points)), [len(f) for f in found])
+            k = np.fromiter((c for f in found for c in f), dtype=int, count=len(i))
+        return i, k, arc(points[i], self._c[k], self.radius)
+
+    def blocked_all(self, points: np.ndarray, radius: float, swims: bool = False) -> np.ndarray:
+        """`blocked` for many points at once (the small animals, src/critters.py)."""
+        points = np.atleast_2d(points)
+        out = np.zeros(len(points), dtype=bool)
+        if self.water is not None and not swims:
+            d = self.water.distance_to_water(points)
+            out |= (d == 0.0) | (d < radius)
+        if self._cr.size and len(points):
+            i, k, away = self._caps_near(points, self._cr.max() + radius)
+            hit = away < self._cr[k] + radius
+            if swims:
+                hit &= ~self.pond_circles[k]
+            out[i[hit]] = True
+        return out
+
+    def in_pond_all(self, points: np.ndarray) -> np.ndarray:
+        """`in_pond` for many points at once."""
+        points = np.atleast_2d(points)
+        out = np.zeros(len(points), dtype=bool)
+        if self.water is not None:
+            out |= self.water.distance_to_water(points) == 0.0
+        if self.pond_circles.any() and len(points):
+            i, k, away = self._caps_near(points, self._cr.max())
+            out[i[(away < self._cr[k]) & self.pond_circles[k]]] = True
+        return out
+
     def in_pond(self, p: np.ndarray) -> bool:
         """Whether the point p is in a pond or the water."""
         if self.water is not None and self.water.distance_at(p) == 0.0:

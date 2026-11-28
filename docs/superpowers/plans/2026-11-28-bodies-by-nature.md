@@ -90,16 +90,33 @@ as meat food), `src/saves.py` (kept in a save; a save from before gets them), `s
 tail; one instanced mesh each),
 `src/viewer.html` (the world's line: "N critters · N plankton"). Test `tests/test_critters.py` (new).
 
-- [ ] Step 1: tests first: critters stay on land and plankton in water over 200 steps; a pack keeps together (mean
+- [x] Step 1: tests first: critters stay on land and plankton in water over 200 steps; a pack keeps together (mean
   distance to the pack's middle stays under 3); one flees a creature 2 units away (its distance grows); a caught one
   becomes a still `Food` of 50 meat; new ones appear at random up to the cap, three quarters on the lit half; not
   counted among the alive; a save round-trips them; the knobs' ends.
   Run → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_critters tests.test_world_rules tests.test_saves
+- [x] Step 2: the changes. Run `python -m unittest tests.test_critters tests.test_world_rules tests.test_saves
   tests.test_senses tests.test_viewer` → OK.
-- [ ] Step 3: the cost, measured: a half-size world with 100 creatures and the small animals, 200 steps, a step's time
+  Done 2026-11-28: `Ran 242 tests … OK` after the hand-made test worlds (`tests/helpers.py` NO_FOOD) got no small
+  animals (two corpse tests counted them). Built as: each small animal is a meat `Food` with `critter` = "land" or
+  "water" (so senses see them as meat with no change to `src/senses.py`), stepped by `src/critters.py`; a caught
+  one gets `critter` None and lies as a corpse. For speed, `Terrain.blocked_all` and `in_pond_all` check all of them
+  at once (a test checks they agree with `blocked` and `in_pond` on 400 random points).
+- [x] Step 3: the cost, measured: a half-size world with 100 creatures and the small animals, 200 steps, a step's time
   with and without them; the numbers written here; under 5 %, or the work stops and goes to the owner.
-- [ ] Step 4: `python scripts/run_tests.py` → OK under 300 s; commit "Critters and plankton".
+  Measured 2026-11-28 (scratchpad `critters_cost_ab_1128.py`: the two worlds take turns step by step, median step;
+  the owner's world was running on the box too):
+  - half-size, 100 learning creatures, 100 critters + 100 plankton, 3 rounds of 200 steps: +3.9 %, +11.3 %, +10.4 %
+    (72 → 75-85 ms); inside the small animals' own code 3.2-3.6 ms a step.
+  - half-size, instinct creatures: +14.4 %, +14.3 %, +15.2 % (33 → 38 ms); their own code 2.8-3.2 ms.
+  - full size (radius 37), 600 learning creatures, 100 steps: +4.2 % (265 → 276 ms); their own code 1.7 ms (0.6 %).
+  Over 5 % on the half-size world: the work stopped and went to the owner. The owner then asked to remove the
+  step's wasteful calculations instead (plan `2026-11-28-no-whole-world-tables.md`, approved: "Yes"); that plan
+  commits this work as it is and measures the small animals' cost again.
+- [x] Step 4: `python scripts/run_tests.py` → OK under 300 s; commit "Critters and plankton".
+  Done: no test failed; the suite over 300 s with `test_evolve`, `test_evolve_runs`, `test_viewer`, `test_water_map`
+  still running, each OK alone (after the knob lists in `test_settings`, `test_costs` and the view's food keys in
+  `test_evolve_runs` named the small animals).
 
 ### Task 4: Check and push
 

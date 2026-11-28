@@ -560,7 +560,7 @@ function message(title, detail) {
 
 // The world card's sliders in groups: each of Auto's knobs named in exactly one (every cost is a knob, 2026-11-26).
 const KNOB_GROUPS = [
-  ["Food", ["grass_per_patch", "max_fruit", "food_energy", "food_per_step", "fruit_rate"]],
+  ["Food", ["grass_per_patch", "max_fruit", "food_energy", "food_per_step", "fruit_rate", "max_critters", "max_plankton"]],
   ["Life", ["lifespan"]],
 ];
 
@@ -1055,7 +1055,9 @@ async function fetchView() {
     `step ${picture.step.toLocaleString()} · ${picture.creatures.length} alive · ` +  // what lies on the ground, apart
     `${picture.foods.filter((f) => !f.fruit && !f.meat && !f.algae).length} grass · ${picture.foods.filter((f) => f.fruit).length} fruit · ` +
     `${picture.foods.filter((f) => f.algae).length} algae · ` +
-    `${picture.foods.filter((f) => f.meat).length} corpses`;
+    `${picture.foods.filter((f) => f.meat && !f.critter).length} corpses · ` +
+    `${picture.foods.filter((f) => f.critter === "land").length} critters · ` +
+    `${picture.foods.filter((f) => f.critter === "water").length} plankton`;
 }
 
 // Hunger as a colour: red when empty, yellow at half, green from 70 % of a full tank (enough for a baby).

@@ -24,7 +24,7 @@ import numpy as np
 from .brain import Brain
 from .creature import FIRST_SEEN, Creature
 from .dial import Dial, settings_from_state, settings_state
-from .food import Food
+from .food import RADIUS_PER_ENERGY, Food
 from .rules import COST_NAMES, ROOM_SLOTS, TODAY_COSTS, starting_rules
 from .species import SpeciesBook
 from .terrain import Terrain, place_beds
@@ -96,7 +96,8 @@ def save_world(path: Path, world: World, dial: Dial, extra: Dict[str, Any]) -> N
                        "hurt": None if c.hurt is None else list(c.hurt)}
                       for c, brain in zip(world.creatures, brain_of)],
         "foods": [{"p": list(map(float, f.p)), "energy": f.energy, "remaining_duration": f.remaining_duration, "fruit": f.fruit,
-                   "algae": f.algae,
+                   "algae": f.algae, "critter": f.critter, "full": f.full,
+                   "heading": None if f.heading is None else list(map(float, f.heading)),
                    "meat": f.meat, "radius": f.radius} for f in world.foods],  # a food keeps the radius it was made with as it is eaten
         "calls": [{"id": c.id, "p": list(map(float, c.p)), "size": c.size, "meat_gut": c.meat_gut, "gills": c.gills,
                    "stealth": c.stealth,
@@ -132,8 +133,9 @@ def _read(path: Path) -> Dict[str, np.ndarray]:
 
 def _food(saved: Dict[str, Any]) -> Food:
     food = Food(np.array(saved["p"]), saved["remaining_duration"], saved["energy"], fruit=saved["fruit"], meat=saved["meat"],
-                algae=saved["algae"])
-    food.radius = saved["radius"]
+                algae=saved["algae"], critter=saved["critter"])
+    food.radius, food.full = saved["radius"], saved["full"]
+    food.heading = None if saved["heading"] is None else np.array(saved["heading"])
     return food
 
 
@@ -171,6 +173,21 @@ def _algae_beds(world: Any, about: Dict[str, Any]) -> None:
     by the step it was saved at (the same beds each time it is loaded)."""
     if "beds" not in about["terrain"]:
         world.terrain.beds = place_beds(world.terrain, world.rules, random.Random(about["step"]))
+
+
+def _no_critters_before(about: Dict[str, Any]) -> None:
+    """A save of before the small animals (2026-11-28): none of its food moves, each knew its full energy by its
+    radius; its world gets the small animals' caps at their start (100 each), in its settings, Auto's and every nudge
+    Auto can take back."""
+    for saved in about["foods"]:
+        saved.setdefault("critter", None)
+        saved.setdefault("heading", None)
+        saved.setdefault("full", saved["radius"] / RADIUS_PER_ENERGY)
+    dial = about.get("dial") or {}
+    for settings in (about["settings"], dial.get("settings"), *dial.get("taken", [])):
+        if settings is not None:
+            settings.setdefault("max_critters", 100.0)
+            settings.setdefault("max_plankton", 100.0)
 
 
 def _no_algae_before(about: Dict[str, Any]) -> None:
@@ -265,6 +282,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
     _fruit_room(about)
     _grass_by_patch(about)
     _no_algae_before(about)
+    _no_critters_before(about)
     _no_year(about)
     _bodies_by_nature(about)
     rules = {**starting_rules(), **about["rules"]}  # a rule born after the save starts at its start value

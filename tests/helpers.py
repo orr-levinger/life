@@ -46,7 +46,7 @@ def face(creature: Creature, fx: float, fy: float) -> None:
     creature.facing = d / np.linalg.norm(d)
 
 
-NO_FOOD = replace(START, max_food=0, food_per_step=0)  # hand-made worlds: nothing to eat (and today's costs: make_world)
+NO_FOOD = replace(START, max_food=0, food_per_step=0, max_critters=0, max_plankton=0)  # hand-made worlds: nothing to eat (and today's costs: make_world)
 NO_FOOD_ATTACKS = replace(NO_FOOD, attacks=True)
 WIDTH, REACH, HEARING = TODAY_SENSES
 SENSES = (TODAY_COSTS["vision_cost"] * WIDTH / 360.0 * math.pi * REACH ** 2  # today's senses at today's costs

@@ -21,11 +21,13 @@ class Settings:
     fruit_rate: float  # fruit each tree drops per step, on average
     grass_per_patch: float  # grass pieces at most within a patch of ground (the knob: the owner, 2026-11-28)
     max_fruit: float  # fruit pieces at most at once: the trees' own room (the owner, 2026-11-28: "total fruts should also be nobed")
+    max_critters: float  # small animals on the land at most at once (src/critters.py; the owner, 2026-11-28)
+    max_plankton: float  # small animals in the water at most at once
     # what everything costs is not here: the world's rules (src/rules.py, COSTS), the owner's to turn, never Auto's
 
 
 # Starting values from the design; the plan tunes them by measurement.
 START = Settings(max_food=5000, food_energy=(20, 40), food_per_step=6.0, lifespan=(4000, 6000), attacks=False,
-                 fruit_rate=0.02, grass_per_patch=3.0, max_fruit=300.0)  # the costs are the world's rules (src/rules.py, COSTS)
+                 fruit_rate=0.02, grass_per_patch=3.0, max_fruit=300.0, max_critters=100.0, max_plankton=100.0)  # the costs are the world's rules (src/rules.py, COSTS)
 
 TODAY_SENSES = (360.0, 3.0, 1.5)  # width, reach, hearing of a creature no world gave senses to (the exam's; older saves)

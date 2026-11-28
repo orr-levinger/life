@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Set, Tupl
 import numpy as np
 
 from .brain import Brain
-from . import body
+from . import body, critters
 from .creature import Creature, alike, kin_genes, similarity
 from .sphere import arc, exp_map, local_frame, random_point, walk
 from .food import Food
@@ -251,6 +251,7 @@ class World:
         extra = self.food_rng.random() < per_step - whole
         ponds = self.terrain.has_water()
         fruit = sum(f.fruit for f in self.foods)  # fruit has its own room (the max_fruit knob); the rest share max_food
+        small = sum(f.critter is not None for f in self.foods)  # the small animals have their own rooms (src/critters.py)
         algae = sum(f.algae for f in self.foods)  # algae has a room of the same size, its own
         for _ in range(whole + extra):
             p = self._in_the_light(lambda: self._land_spot() if ponds else random_point(self.food_rng))
@@ -258,7 +259,7 @@ class World:
             wet = ponds and self.food_rng.random() < self.rules["pond_food_share"]  # some grows in a pond
             if wet:
                 p = self._in_the_light(lambda: self.terrain.pond_spot(self.food_rng))
-            if len(self.foods) - fruit - algae >= int(self.settings.max_food) or not self.grass_room(p):
+            if len(self.foods) - fruit - algae - small >= int(self.settings.max_food) or not self.grass_room(p):
                 continue
             food = Food(p, remaining_duration=-1, energy=energy)
             if self._fits(food, wet):
@@ -361,6 +362,9 @@ class World:
         self.foods_created_this_step.clear()
         self.dead_this_step = []
         self.spawn_food()
+        if self.evolving:  # the small animals: no brain, no lifespan; meat on the move (src/critters.py)
+            critters.step(self)
+            critters.replenish(self)
 
         acting = list(self.creatures)
         senses = sense_all(self, acting)

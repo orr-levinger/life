@@ -24,6 +24,8 @@ KNOB_ENDS = (
     ("food_per_step", 20.0, 0.2, "New food per step"),
     ("fruit_rate", 1.0, 0.002, "Fruit a tree drops per step"),
     ("max_fruit", 800.0, 20.0, "Fruit pieces at most"),
+    ("max_critters", 300.0, 10.0, "Critters at most"),
+    ("max_plankton", 300.0, 10.0, "Plankton at most"),
 )
 
 # What everything costs in nature (the owner, 2026-11-27): one anchor (a full size-1 creature standing still lasts about
@@ -126,6 +128,10 @@ RULES = (
     Rule("day_steps", "world", "The planet turns once in this many steps", 10000.0, 100.0, 1000000.0),
     Rule("day_share", "world", "Share of new food that grows on the half facing the sun", 0.75, 0.5, 1.0),
     Rule("algae_beds", "world", "Algae beds a new world gets in its water", 100.0, 0.0, 400.0),
+    Rule("critters_per_step", "world", "New small animals tried a step, of each kind", 2.0, 0.0, 50.0),
+    Rule("critter_energy", "world", "A small animal's meat", 50.0, 1.0, 500.0),
+    Rule("critter_speed", "world", "How far a critter goes a step", 0.5, 0.0, 3.0),
+    Rule("plankton_speed", "world", "How far a plankton goes a step", 0.3, 0.0, 3.0),
     Rule("lone_trees", "world", "Lone trees a new world gets anywhere on its land, besides its forests", 40.0, 0.0, 200.0),
     Rule("armour_strength", "body", "A hit takes × (1 - armour × this) from an armoured body", 0.7, 0.0, 1.0),
     Rule("armour_slow", "body", "Armour slows: speed × (1 - armour × this)", 0.3, 0.0, 1.0),
@@ -323,6 +329,15 @@ MEANS = {
                  "through them.",
     "obstacle_size_low": "The smallest an obstacle can be (about its radius). Each gets a random size and shape.",
     "obstacle_size_high": "The biggest an obstacle can be (about its radius).",
+    "critters_per_step": "Small animals come back at random as grass does: this many new critters, and as many "
+                         "plankton, are tried each step while fewer than their caps live, three quarters on the lit "
+                         "half.",
+    "critter_energy": "A critter or a plankton is a piece of meat of this much energy; a caught one lies still as a "
+                      "corpse.",
+    "critter_speed": "Critters keep together, run from the nearest creature, and go this far every step, never into "
+                     "the water or a rock.",
+    "plankton_speed": "Plankton keep together, run from the nearest creature, and go this far every step, never out "
+                      "of the water.",
     "algae_beds": "How many beds of algae a new world gets in its seas, lakes and rivers. Each grows algae near it "
                   "as a tree drops fruit (the same rate, and the same cap counted on its own): food for swimmers.",
     "lone_trees": "How many single trees a new world gets at random places anywhere on its land (never in water), "

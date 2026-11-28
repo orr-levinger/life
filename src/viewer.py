@@ -45,6 +45,8 @@ HANDOVER_LOOK = 0.2
 KNOB_LABELS = {  # what the page calls each knob, and how far one notch of its slider moves it
     "grass_per_patch": ("Grass per patch", 0.1),
     "max_fruit": ("Fruit pieces at most", 1.0),
+    "max_critters": ("Critters at most", 1.0),
+    "max_plankton": ("Plankton at most", 1.0),
     "food_energy": ("Energy per food", 0.5),
     "food_per_step": ("New food per step", 0.05),
     "fruit_rate": ("Fruit a tree drops per step", 0.002),

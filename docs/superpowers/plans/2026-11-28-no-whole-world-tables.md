@@ -1,0 +1,96 @@
+# A Faster Step: No Whole-World Tables, Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
+> Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** The same world, faster: the senses keep only nearby pairs, who-sees-whom after moving is worked out once,
+trees and rocks are found by k-d trees built once, new food gathers positions once.
+
+**Architecture:** `src/senses.py`: `_Eyes.distance` (a whole-world sheet) becomes `_Eyes.pairs(points, reach)` →
+`(i, j, d)` arrays of the nearby pairs only (from `sphere.neighbours`); `cone`, `_in_sight`, `sense_all`,
+`perceived`, `_eye_pixels`, `_ears`, `_calls_heard` work on those arrays (nearest per creature with `np.lexsort`, as
+`_nearest_per_slice` already does). `perceived` returns the pairs; `src/world.py` `_teach` calls it once and gives it
+to `_kin_shares` and `_show`. `src/terrain.py`: a k-d tree of the tree crowns made in `__init__` for `under_tree`;
+`nearest_edges` uses the terrain's own rock tree (`self._tree`) and returns pairs. `src/world.py` `spawn_food` gathers
+positions once and passes them to `_fits`.
+
+**Tech Stack:** Python 3.12 (numpy, scipy `cKDTree`, unittest).
+
+**Spec:** `docs/superpowers/specs/2026-11-28-no-whole-world-tables-design.md`.
+
+## Global Constraints
+
+- Nothing a creature senses, decides or does changes: the recording of today's world must match exactly (1e-9).
+- No whole-world sheet is left in the step: no `np.full((len(...), len(...)), np.inf)` of lookers × things.
+- Tests: the recording world is small (40 creatures, 30 steps); the whole suite under 300 s.
+- One commit per task.
+- It starts on top of the critters and plankton work (bodies-by-nature plan, Task 3), which is in the folder but not
+  committed: Task 1 Step 1 commits it as it is, its cost noted as over 5 % on the half-size world and measured again
+  in Task 4 here.
+
+## Review Focus
+
+- The recording matches before and after every task.
+- The critters' cost after this work.
+
+### Task 1: The recording of today's world
+
+**Files:** Create `tests/same_world.py` (the fixed world and a stand-in learner that writes down `record` and `watch`),
+`scripts/record_same_world.py` (writes `tests/data/same_world/recording.npz`), `tests/test_same_world.py`.
+
+- [ ] Step 1: commit the critters work as it is: `python -m unittest tests.test_critters tests.test_world_rules
+  tests.test_saves tests.test_senses tests.test_viewer` → OK; commit "Critters and plankton" (bodies plan Task 3 Step
+  4 marked: cost over 5 % on the half-size world, measured again in this plan's Task 4).
+- [ ] Step 2: write `tests/same_world.py`: a radius-12 planet with 6 rocks, water, 8 trees, grass, fruit, algae,
+  20 critters and 20 plankton, 40 instinct creatures (seed 3); `run(steps)` returns per step every creature's senses
+  vector, the `perceived` table of who sees whom after moving, `_kin_shares` and the `watch` calls of `_show` (each
+  creature taken as a learner for that call only, with the stand-in learner), and at the end every creature's and
+  food's position and energy.
+- [ ] Step 3: `python scripts/record_same_world.py` writes the recording from today's code; `python -m unittest
+  tests.test_same_world` → OK (today's code matches itself), under 20 s.
+- [ ] Step 4: commit "Recording of today's world" (`git show --stat`: the three files and the recording).
+
+### Task 2: The eyes keep only nearby pairs
+
+**Files:** Modify `src/senses.py` (`_Eyes.pairs`, `cone`, `_in_sight`, `sense_all`, `perceived`, `_eye_pixels`,
+`_ears`, `_calls_heard`, `_caps_seen`), `src/terrain.py` (`nearest_edges` returns pairs, by `self._tree`;
+`sight_blocked` takes pairs). Tests: `tests/test_same_world.py`, `tests/test_senses.py`, `tests/test_eyes.py`.
+
+- [ ] Step 1: test first: `tests/test_senses.py` gets a test that `_Eyes` has no `distance` (the sheet maker) and
+  `perceived` returns pairs. Run → FAIL.
+- [ ] Step 2: the changes. Run `python -m unittest tests.test_same_world tests.test_senses tests.test_eyes
+  tests.test_stealth tests.test_call tests.test_kin tests.test_terrain tests.test_water` → OK.
+- [ ] Step 3: `grep -n "np.full((len" src/senses.py src/terrain.py` → nothing.
+- [ ] Step 4: commit "The eyes keep only nearby pairs".
+
+### Task 3: Once, not again
+
+**Files:** Modify `src/world.py` (`_teach` calls `perceived` once for `_kin_shares` and `_show`; `spawn_food` gathers
+positions once for `_fits`), `src/terrain.py` (a crown k-d tree for `under_tree`). Tests: `tests/test_same_world.py`,
+`tests/test_kin.py`, `tests/test_terrain.py`.
+
+- [ ] Step 1: test first: `tests/test_kin.py` gets a test that one step of `_teach` calls `perceived` once (counted by
+  a wrapper). Run → FAIL (2 today).
+- [ ] Step 2: the changes. Run `python -m unittest tests.test_same_world tests.test_kin tests.test_terrain
+  tests.test_world_rules tests.test_seasons tests.test_water tests.test_critters` → OK.
+- [ ] Step 3: commit "Once, not again".
+
+### Task 4: Measured
+
+- [ ] Step 1: measured with the scratchpad scripts `step_parts_1128.py` and `critters_cost_ab_1128.py`: the full-size
+  world (600 learners) and the half-size one (100), a step's time and each part's share, before (the commit of Task
+  1) and after; the critters' cost again on both. The numbers written here.
+- [ ] Step 2: `python scripts/run_tests.py` → OK under 300 s; commit the plan's marks "A faster step: measured".
+
+## Must be completed to mark this as done
+
+| # | Item | Command or check | What it must show |
+|---|------|------------------|-------------------|
+| 1 | The same world | `python -m unittest tests.test_same_world` after Tasks 2 and 3 | `OK` |
+| 2 | No whole-world sheet | `grep -n "np.full((len" src/senses.py src/terrain.py` | nothing |
+| 3 | Who sees whom once | Task 3 Step 1's test | `OK` |
+| 4 | Faster | Task 4 Step 1's numbers | the step faster on both worlds, before and after written here |
+| 5 | Critters measured again | Task 4 Step 1's numbers | their cost written here (under 5 %, or said plainly) |
+| 6 | Everything else works | `python scripts/run_tests.py` | `OK in … s (limit 300 s)` |
+
+Anything not done or not proven is reported as such, first.

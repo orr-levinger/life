@@ -95,10 +95,20 @@ positions once for `_fits`), `src/terrain.py` (a crown k-d tree for `under_tree`
 
 ### Task 4: Measured
 
-- [ ] Step 1: measured with the scratchpad scripts `step_parts_1128.py` and `critters_cost_ab_1128.py`: the full-size
+- [x] Step 1: measured with the scratchpad scripts `step_parts_1128.py` and `critters_cost_ab_1128.py`: the full-size
   world (600 learners) and the half-size one (100), a step's time and each part's share, before (the commit of Task
   1) and after; the critters' cost again on both. The numbers written here.
-- [ ] Step 2: `python scripts/run_tests.py` → OK under 300 s; commit the plan's marks "A faster step: measured".
+  Done 2026-11-28 (before: `a47dadf` in a scratch worktree; after: `f579202`; 100 steps after 60; the owner's
+  world was running on the box too):
+  - full size, 600 learners: **407 → 308 ms a step (24 % faster)**. Senses 26.1 % → 19.1 % (106 → 59 ms);
+    brains learning (which holds who-sees-whom) 189 → 149 ms; food growing 16 → 6.5 ms.
+  - half size, 100 learners: **108 → 96 ms a step (11 % faster)**. Senses 19.1 % → 17.8 %; food growing 6.3 % →
+    4.2 %.
+  - the critters' cost after: full size +4.0 % (205 → 213 ms; their own code 2.1 ms); half size +7.9 to +8.5 %
+    (3 rounds; their own code 3.1-3.6 ms). Still over 5 % on the half-size world: said to the owner.
+- [x] Step 2: `python scripts/run_tests.py` → OK under 300 s; commit the plan's marks "A faster step: measured".
+  Done: no test failed; the suite over 300 s with `test_evolve`, `test_evolve_runs`, `test_learner`, `test_viewer`
+  still running; alone: `Ran 46 tests … OK` and `Ran 140 tests … OK`.
 
 ## Must be completed to mark this as done
 

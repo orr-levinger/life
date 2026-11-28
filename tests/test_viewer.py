@@ -1043,6 +1043,13 @@ class TestControlRoom(unittest.TestCase):
         meat = kinds.split("meat:", 1)[1]
         self.assertIn("corpseGeometry", meat)  # a lying body, not the plant's or the fruit's shape
 
+    def test_beds_and_algae_are_drawn(self):
+        page, planet = self.page_files()
+        self.assertIn("terrain.beds", planet)  # weed beds under the water
+        self.assertIn("algae:", planet.split("const FOOD_KINDS", 1)[1].split("};", 1)[0])
+        self.assertIn("algae", self.function_of(planet, "function drawFood("))
+        self.assertIn(" algae", page)  # the world's line counts it
+
     def test_make_shows_the_body_big(self):
         """The owner, 2026-11-28: "the Make screen the view of the animal is too smal screen!", then, after the mockup,
         "yes fix the editor"."""

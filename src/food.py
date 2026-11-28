@@ -25,7 +25,7 @@ class Food:
     """
 
     def __init__(self, p: np.ndarray, remaining_duration: int, energy: float, fruit: bool = False,
-                 meat: bool = False):
+                 meat: bool = False, algae: bool = False):
         """
         Initialize a new Food object.
 
@@ -39,6 +39,7 @@ class Food:
         self.energy = energy
         self.fruit = fruit  # dropped by a tree (it looks different; a plant all the same)
         self.meat = meat  # a corpse: it feeds by the eater's diet, plants by the rest
+        self.algae = algae  # grown by an algae bed, in the water (a plant all the same)
 
         self.radius = RADIUS_PER_ENERGY * self.energy  # as made: it keeps this radius as it is eaten
 

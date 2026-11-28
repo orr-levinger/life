@@ -120,6 +120,7 @@ def world_view(world: World, follow: Optional[int] = None) -> Dict[str, Any]:
                        "brain": world.learner.brain_size(c.slot) if c.policy == "learner" else None,
                        "learning_speed": world.learner.lr(c.slot) if c.policy == "learner" else None} for c in world.creatures],
         "foods": [{"p": [round(float(v), 6) for v in f.p], "radius": round(f.radius, 3), "fruit": f.fruit, "meat": f.meat,
+                   "algae": f.algae,
                    "left": round(f.left, 3)}  # the share of it not yet eaten: drawn smaller as it goes
                   for f in world.foods],
         "terrain": world.terrain.state(),
@@ -139,7 +140,7 @@ def world_now(world: World) -> Dict[str, Any]:
     return {
         "step": world.step_count, "alive": len(alive),
         "energy": sum(max(c.energy, 0.0) / c.max_energy for c in alive) / len(alive) if alive else None,
-        "food": len(world.foods), "grass": sum(not f.fruit and not f.meat for f in world.foods),
+        "food": len(world.foods), "grass": sum(not (f.fruit or f.meat or f.algae) for f in world.foods),
         "fruit": sum(f.fruit for f in world.foods), "births": world.births, "deaths": sum(world.deaths.values()), "time": time.time(),
         "rules": dict(world.rules), "season": world.season(),
         "genes": {key: _spread([getattr(c, key) for c in alive if key != "neurons" or c.layers]) for key in GENE_TILES},

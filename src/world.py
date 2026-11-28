@@ -249,13 +249,14 @@ class World:
         extra = self.food_rng.random() < per_step - whole
         ponds = self.terrain.has_water()
         fruit = sum(f.fruit for f in self.foods)  # fruit has its own room (the max_fruit knob); the rest share max_food
+        algae = sum(f.algae for f in self.foods)  # algae has a room of the same size, its own
         for _ in range(whole + extra):
             p = self._land_spot() if ponds else random_point(self.food_rng)
             energy = self.food_rng.uniform(*self.settings.food_energy)
             wet = ponds and self.food_rng.random() < self.rules["pond_food_share"]  # some grows in a pond
             if wet:
                 p = self.terrain.pond_spot(self.food_rng)
-            if len(self.foods) - fruit >= int(self.settings.max_food) or not self.grass_room(p):
+            if len(self.foods) - fruit - algae >= int(self.settings.max_food) or not self.grass_room(p):
                 continue
             food = Food(p, remaining_duration=-1, energy=energy)
             if self._fits(food, wet):
@@ -273,10 +274,22 @@ class World:
                 self.foods.append(dropped)
                 self.foods_created_this_step.add(id(dropped))
                 fruit += 1
+        for bed in self.terrain.beds:  # each algae bed grows algae now and then, near it, in the water
+            if self.food_rng.random() >= self.settings.fruit_rate * season:
+                continue
+            angle, away = self.food_rng.uniform(0.0, 2.0 * math.pi), self.food_rng.uniform(0.0, bed.spread)
+            middle = np.array(bed.p)
+            e1, e2 = local_frame(middle)
+            p = exp_map(middle, e1, e2, away * math.cos(angle), away * math.sin(angle), self.radius)
+            grown = Food(p, remaining_duration=-1, energy=self.food_rng.uniform(*self.settings.food_energy), algae=True)
+            if algae < int(self.settings.max_fruit) and self.terrain.in_pond(p) and self._fits(grown, wet=True):
+                self.foods.append(grown)
+                self.foods_created_this_step.add(id(grown))
+                algae += 1
     def grass_room(self, p: np.ndarray) -> bool:
         """Room for one more grass piece at `p`: fewer than `grass_per_patch` grass pieces lie within `patch` of it
         (the owner, 2026-11-28: grass by the patch, so grass nobody reaches never stops it growing where they graze)."""
-        grass = [f.p for f in self.foods if not (f.fruit or f.meat)]
+        grass = [f.p for f in self.foods if not (f.fruit or f.meat or f.algae)]
         if not grass:
             return True
         chord = np.linalg.norm(np.array(grass) - p, axis=1)

@@ -27,7 +27,7 @@ from .dial import Dial, settings_from_state, settings_state
 from .food import Food
 from .rules import COST_NAMES, ROOM_SLOTS, TODAY_COSTS, starting_rules
 from .species import SpeciesBook
-from .terrain import Terrain
+from .terrain import Terrain, place_beds
 from .water import Water
 from .world import World
 
@@ -95,6 +95,7 @@ def save_world(path: Path, world: World, dial: Dial, extra: Dict[str, Any]) -> N
                        "hurt": None if c.hurt is None else list(c.hurt)}
                       for c, brain in zip(world.creatures, brain_of)],
         "foods": [{"p": list(map(float, f.p)), "energy": f.energy, "remaining_duration": f.remaining_duration, "fruit": f.fruit,
+                   "algae": f.algae,
                    "meat": f.meat, "radius": f.radius} for f in world.foods],  # a food keeps the radius it was made with as it is eaten
         "calls": [{"id": c.id, "p": list(map(float, c.p)), "size": c.size, "meat_gut": c.meat_gut, "gills": c.gills,
                    "stealth": c.stealth,
@@ -129,7 +130,8 @@ def _read(path: Path) -> Dict[str, np.ndarray]:
 
 
 def _food(saved: Dict[str, Any]) -> Food:
-    food = Food(np.array(saved["p"]), saved["remaining_duration"], saved["energy"], fruit=saved["fruit"], meat=saved["meat"])
+    food = Food(np.array(saved["p"]), saved["remaining_duration"], saved["energy"], fruit=saved["fruit"], meat=saved["meat"],
+                algae=saved["algae"])
     food.radius = saved["radius"]
     return food
 
@@ -153,6 +155,19 @@ def _water_steps(about: Dict[str, Any]) -> None:
     """A save of before creatures counted their steps in water (2026-11-28): each counts from its load on."""
     for saved in about["creatures"]:
         saved.setdefault("in_water", 0)
+
+
+def _algae_beds(world: Any, about: Dict[str, Any]) -> None:
+    """A save of before algae beds (2026-11-28): its world gets them now, placed in its own water by its rules, seeded
+    by the step it was saved at (the same beds each time it is loaded)."""
+    if "beds" not in about["terrain"]:
+        world.terrain.beds = place_beds(world.terrain, world.rules, random.Random(about["step"]))
+
+
+def _no_algae_before(about: Dict[str, Any]) -> None:
+    """A save of before algae beds: none of its food is algae."""
+    for saved in about["foods"]:
+        saved.setdefault("algae", False)
 
 
 def _grass_by_patch(about: Dict[str, Any]) -> None:
@@ -223,6 +238,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
     _meat_and_corpses(about)
     _fruit_room(about)
     _grass_by_patch(about)
+    _no_algae_before(about)
     rules = {**starting_rules(), **about["rules"]}  # a rule born after the save starts at its start value
     if "step_cost" not in about["rules"]:  # saved before the costs were rules (2026-11-27): it keeps the costs it paid
         for name in COST_NAMES:
@@ -270,6 +286,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
     world.foods = [_food(f) for f in about["foods"]]
     water = about.get("water")  # none in a format-27 save: its ponds are its water
     world.terrain = Terrain.from_state(about["terrain"], None if water is None else Water.from_state(water))
+    _algae_beds(world, about)
     world.species_book = SpeciesBook.from_state(about.get("species_book"))  # a save of before: everyone first life
     living = {c.id: c for c in world.creatures}
     world.calls = [(living.get(saved["id"]) or SimpleNamespace(p=np.array(saved["p"]), **{k: saved[k] for k in (

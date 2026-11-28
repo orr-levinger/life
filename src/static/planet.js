@@ -125,6 +125,15 @@ function makeTerrain(terrain, R) {
     });
     group.add(trunks, crowns);
   }
+  const beds = terrain.beds || [];  // algae beds: clumps of dark weed under the water
+  if (beds.length) {
+    const weed = mergeGeometries([0, 1, 2, 3, 4].map((k) => new THREE.ConeGeometry(0.18, 0.9, 5).translate(0, 0.35, 0)
+      .rotateZ(0.35 * Math.cos(k * 1.3)).rotateX(0.35 * Math.sin(k * 1.3)).translate(0.35 * Math.cos(k * 1.26), 0, 0.35 * Math.sin(k * 1.26))));
+    const clumps = new THREE.InstancedMesh(weed, new THREE.MeshStandardMaterial({ color: 0x3d5a2a, flatShading: true }), beds.length);
+    const o = new THREE.Object3D();
+    beds.forEach((b, i) => { standOn(o, v3(b.p), R, -0.1); o.rotateY(i * 2.39); o.scale.setScalar(b.spread / 1.5); o.updateMatrix(); clumps.setMatrixAt(i, o.matrix); });
+    group.add(clumps);
+  }
   return group;
 }
 
@@ -147,9 +156,10 @@ const corpseGeometry = (() => {
 const FOOD_KINDS = {
   plant: { geometry: new THREE.OctahedronGeometry(1, 0), material: new THREE.MeshStandardMaterial({ color: 0xc9a46a, flatShading: true }) },
   fruit: { geometry: new THREE.IcosahedronGeometry(1, 1), material: new THREE.MeshStandardMaterial({ color: 0xe0483b, roughness: 0.4 }) },
+  algae: { geometry: new THREE.IcosahedronGeometry(1, 0), material: new THREE.MeshStandardMaterial({ color: 0x3fae4a, flatShading: true }) },
   meat: { geometry: corpseGeometry, material: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8 }) },
 };
-const foodKind = (f) => (f.fruit ? "fruit" : f.meat ? "meat" : "plant");
+const foodKind = (f) => (f.fruit ? "fruit" : f.meat ? "meat" : f.algae ? "algae" : "plant");
 
 // ---------- making the planet
 export function makePlanet(container, { onPick } = {}) {
@@ -205,7 +215,8 @@ export function updatePlanet(picture, before, t, options) {
     state.controls.minDistance = R + 2.5; state.controls.maxDistance = R * 7;  // closest: 2.5 above the ground
     state.camera.position.set(0, R * 0.6, R * 3.0); state.controls.target.set(0, 0, 0);
   }
-  const terrainKey = JSON.stringify((picture.terrain || {}).obstacles || []).length + ":" + ((picture.terrain || {}).trees || []).length;
+  const terrainKey = JSON.stringify((picture.terrain || {}).obstacles || []).length + ":" + ((picture.terrain || {}).trees || []).length +
+    ":" + ((picture.terrain || {}).beds || []).length;
   if (state.terrainKey !== terrainKey) {
     if (state.terrain) state.scene.remove(state.terrain);
     state.terrain = makeTerrain(picture.terrain || { obstacles: [], trees: [] }, R); state.scene.add(state.terrain);
@@ -242,7 +253,7 @@ function showWater(run, R) {
 }
 
 function drawFood(picture, R, sensed) {
-  const lists = { plant: [], fruit: [], meat: [] };
+  const lists = { plant: [], fruit: [], meat: [], algae: [] };
   picture.foods.forEach((f, i) => { if (!sensed || sensed.foods.has(i)) lists[foodKind(f)].push(f); });
   const o = new THREE.Object3D();
   for (const [kind, list] of Object.entries(lists)) {

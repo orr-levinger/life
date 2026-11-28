@@ -1053,7 +1053,8 @@ async function fetchView() {
   watching.curAt = now;
   document.getElementById("watch-where").textContent =
     `step ${picture.step.toLocaleString()} · ${picture.creatures.length} alive · ` +  // what lies on the ground, apart
-    `${picture.foods.filter((f) => !f.fruit && !f.meat).length} grass · ${picture.foods.filter((f) => f.fruit).length} fruit · ` +
+    `${picture.foods.filter((f) => !f.fruit && !f.meat && !f.algae).length} grass · ${picture.foods.filter((f) => f.fruit).length} fruit · ` +
+    `${picture.foods.filter((f) => f.algae).length} algae · ` +
     `${picture.foods.filter((f) => f.meat).length} corpses`;
 }
 

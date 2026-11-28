@@ -35,6 +35,42 @@ def sea_world(settings=NO_FOOD, rocks=()):
     return w
 
 
+class TestAlgae(unittest.TestCase):
+    """The owner, 2026-11-28: "create some kind of [sea] forests, not of trees but of some kind of algae, maybe some
+    random patches of it, which is like the trees"."""
+
+    def test_beds_are_in_water(self):
+        from src.terrain import make_terrain
+        rules = {**starting_rules(), "planet_radius": 18.5, "algae_beds": 20.0}
+        t = make_terrain(rules, random.Random(1), 18.5)
+        self.assertTrue(t.beds)
+        self.assertTrue(all(t.in_pond(np.array(b.p)) for b in t.beds))
+
+    def test_a_bed_grows_algae_up_to_its_cap(self):
+        from src.terrain import Bed
+        w = sea_world(replace(NO_FOOD, fruit_rate=1.0, max_fruit=3.0))
+        w.rules.update(season_depth=0.0)
+        w.terrain.beds = [Bed(tuple(at(-20.0, 0.0, SEA_R)), 3.0)]  # well inside the sea, room for a few
+        for _ in range(200):
+            w.spawn_food()
+        algae = [f for f in w.foods if f.algae]
+        self.assertEqual(len(algae), 3)
+        self.assertTrue(all(w.terrain.in_pond(f.p) for f in algae))
+        self.assertFalse(any(f.fruit or f.meat for f in algae))
+
+    def test_algae_feeds_a_grass_gut(self):
+        from tests.test_guts import bite
+        self.assertAlmostEqual(bite(0.5, 0.0, algae=True), 0.5 * make_world().rules["bite"])
+
+    def test_a_save_from_before_gets_beds(self):
+        from src.saves import _algae_beds
+        w = sea_world()
+        w.rules["algae_beds"] = 10.0
+        _algae_beds(w, {"step": 1000, "terrain": {"radius": SEA_R, "obstacles": [], "trees": []}})  # no beds in it
+        self.assertEqual(len(w.terrain.beds), 10)
+        self.assertTrue(all(w.terrain.in_pond(np.array(b.p)) for b in w.terrain.beds))
+
+
 def moved(w, c, dx):
     """How far a move of dx ahead took it, along the ground."""
     start = c.p.copy()

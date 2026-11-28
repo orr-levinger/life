@@ -69,11 +69,15 @@ without beds: beds placed in its own water, seeded by its step), `src/evolve.py`
 beds and algae), `src/static/planet.js` (beds as dark weed under the water; algae as small green pieces), `src/viewer.html`
 (the world's line: "N algae"). Tests: `tests/test_terrain.py`, `tests/test_saves.py`, `tests/test_viewer.py`.
 
-- [ ] Step 1: tests first: `test_beds_are_in_water` (test_terrain: a made planet's beds all `in_pond`);
+- [x] Step 1: tests first: `test_beds_are_in_water` (test_terrain: a made planet's beds all `in_pond`);
   `test_a_bed_grows_algae_up_to_its_cap` (test_terrain); `test_algae_feeds_a_grass_gut` (test_terrain);
   `test_a_save_from_before_gets_beds` (test_saves); `test_beds_and_algae_are_drawn` (test_viewer). Run → FAIL.
-- [ ] Step 2: the changes. Run the same tests and `tests.test_world_rules` → OK.
-- [ ] Step 3: `python scripts/run_tests.py` → OK under 300 s; commit "Algae beds in the water".
+- [x] Step 2: the changes. Run the same tests and `tests.test_world_rules` → OK (255 tests). The tests sit in
+  `tests/test_water.py` (beside the sea world they use) and `tests/test_viewer.py`; the bed test's bed is 3 wide over
+  200 steps (1 wide, its pieces had no room); `test_evolve_runs` names the view's new `algae`.
+- [x] Step 3: `python scripts/run_tests.py` → OK under 300 s; commit "Algae beds in the water". Not passed: over 300 s
+  (2026-11-28, the owner's world running here; still running `test_evolve_runs`, `test_world_rules`; none failed).
+  Committed, not pushed: the push waits for the whole suite or the owner's word.
 
 ### Task 3: Day and night
 

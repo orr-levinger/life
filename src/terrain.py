@@ -44,6 +44,12 @@ class Obstacle:
 
 
 @dataclass(frozen=True)
+class Bed:
+    p: Point  # its middle, in the water
+    spread: float  # algae grows within this of it
+
+
+@dataclass(frozen=True)
 class Tree:
     p: Point  # its trunk
     canopy: float  # the arc radius of its crown: under it a creature is hidden, near it fruit falls
@@ -55,8 +61,9 @@ def _rows(points: Sequence) -> np.ndarray:
 
 class Terrain:
     def __init__(self, obstacles: Sequence[Obstacle], trees: Sequence[Tree], radius: float = 1.0,
-                 forest_centres: Sequence[Point] = (), water: Optional[Water] = None) -> None:
+                 forest_centres: Sequence[Point] = (), water: Optional[Water] = None, beds: Sequence[Bed] = ()) -> None:
         self.obstacles, self.trees, self.radius = list(obstacles), list(trees), float(radius)
+        self.beds = list(beds)  # algae beds in the water (the owner, 2026-11-28)
         self.water = water  # a planet's seas, islands and rivers (None on a planet of before: its ponds are its water)
         self.forest_centres = list(forest_centres)  # where a new world's forests grew from (not kept in a save)
         caps = [c for o in self.obstacles for c in o.caps]
@@ -245,13 +252,15 @@ class Terrain:
     def state(self) -> Dict:
         return {"radius": self.radius,
                 "obstacles": [{"kind": o.kind, "caps": [list(c[0]) + [c[1]] for c in o.caps]} for o in self.obstacles],
-                "trees": [{"p": list(t.p), "canopy": t.canopy} for t in self.trees]}
+                "trees": [{"p": list(t.p), "canopy": t.canopy} for t in self.trees],
+                "beds": [{"p": list(b.p), "spread": b.spread} for b in self.beds]}
 
     @staticmethod
     def from_state(state: Dict, water: Optional[Water] = None) -> Terrain:
         """The terrain of a save (its water is kept beside it: `Water.state`)."""
         return Terrain([Obstacle(o["kind"], tuple((tuple(c[:3]), c[3]) for c in o["caps"])) for o in state["obstacles"]],
-                       [Tree(tuple(t["p"]), t["canopy"]) for t in state["trees"]], state["radius"], water=water)
+                       [Tree(tuple(t["p"]), t["canopy"]) for t in state["trees"]], state["radius"], water=water,
+                       beds=[Bed(tuple(b["p"]), b["spread"]) for b in state.get("beds", ())])  # before: the loader places them
 
 
 def _angle(p: np.ndarray, q: np.ndarray) -> np.ndarray:
@@ -323,7 +332,24 @@ def make_terrain(rules: Rules, rng: random.Random, radius: float,
             if _room_for_a_tree(p, rocks, trees, canopy, radius):
                 trees.append(Tree(tuple(map(float, p)), canopy))
                 break
-    return Terrain(obstacles, trees, radius, [tuple(map(float, c)) for c in centres], water)
+    ground = Terrain(obstacles, trees, radius, water=water)
+    beds = place_beds(ground, rules, random.Random(hash(rng.getstate())))  # their own random: what follows draws as before
+    return Terrain(obstacles, trees, radius, [tuple(map(float, c)) for c in centres], water, beds)
+
+
+def place_beds(ground: Terrain, rules: Rules, rng: random.Random) -> List[Bed]:
+    """`algae_beds` algae beds anywhere in the water, each two spreads from every other (none on a planet without water)."""
+    beds: List[Bed] = []
+    spread = rules["fruit_spread"]
+    if not ground.has_water():
+        return beds
+    for _ in range(round(rules["algae_beds"])):
+        for _ in range(PLACE_TRIES):
+            p = random_point(rng)
+            if ground.in_pond(p) and all(float(arc(p, np.array(b.p), ground.radius)) > 2 * spread for b in beds):
+                beds.append(Bed(tuple(map(float, p)), spread))
+                break
+    return beds
 
 
 def _room_for_a_tree(p: np.ndarray, ground: Terrain, trees: Sequence[Tree], canopy: float, radius: float) -> bool:

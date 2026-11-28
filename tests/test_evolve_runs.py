@@ -76,7 +76,7 @@ class TestEvolveRuns(unittest.TestCase):
                                          "learning_speed", "intent", "target", "baby"})
         self.assertTrue(0.0 <= creature["energy"] <= 1.0)
         self.assertAlmostEqual(sum(v * v for v in creature["p"]), 1.0, places=4)  # a point on the planet
-        self.assertEqual(set(view["foods"][0]), {"p", "radius", "fruit", "meat", "left"})
+        self.assertEqual(set(view["foods"][0]), {"p", "radius", "fruit", "meat", "algae", "left"})
         self.assertEqual(set(view["terrain"]), {"radius", "obstacles", "trees"})
         self.assertEqual(view["radius"], 10.9)  # the small test planet
 

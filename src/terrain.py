@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 import random
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -107,14 +107,18 @@ class Terrain:
         overlap = self._arcs(self._c[k], p)[0] < self._cr[k] + radius
         return bool(np.any(overlap & ~self.pond_circles[k]) if swims else np.any(overlap))
 
-    def _caps_near(self, points: np.ndarray, reach: float) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Each (point, cap) pair whose centre is within `reach` (the k-d tree's find, as `_near`), and the arc between."""
-        if EVERY_CAP:
+    def _caps_near(self, points: np.ndarray, reach: Any) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Each (point, cap) pair whose centre is within `reach` (one, or each point's; None: every pair), found by the
+        rocks' own k-d tree as `_near` does, and the arc between, by point, then cap."""
+        if EVERY_CAP or reach is None:
             i, k = np.divmod(np.arange(len(points) * len(self._c)), len(self._c))
         else:
-            found = self._tree.query_ball_point(points, float(chord(reach, self.radius)) * (1.0 + 1e-9) + 1e-12)
+            far = np.broadcast_to(np.asarray(reach, dtype=float), (len(points),))
+            found = self._tree.query_ball_point(points, chord(far, self.radius) * (1.0 + 1e-9) + 1e-12)
             i = np.repeat(np.arange(len(points)), [len(f) for f in found])
             k = np.fromiter((c for f in found for c in f), dtype=int, count=len(i))
+        order = np.lexsort((k, i))
+        i, k = i[order], k[order]
         return i, k, arc(points[i], self._c[k], self.radius)
 
     def blocked_all(self, points: np.ndarray, radius: float, swims: bool = False) -> np.ndarray:
@@ -179,19 +183,13 @@ class Terrain:
         e1, e2 = local_frame(self._c[i])
         return exp_map(self._c[i], e1, e2, away * math.cos(angle), away * math.sin(angle), self.radius)
 
-    def sight_blocked(self, a: np.ndarray, b: np.ndarray, only: Optional[np.ndarray] = None) -> np.ndarray:
-        """[looker, thing]: whether a rock stands on the shortest way along the ground from each looker (points `a`)
-        to each thing (points `b`) (a pond hides nothing). With `only` ([looker, thing]), just those pairs are
-        checked (the rest come back False)."""
+    def ways_blocked(self, a: np.ndarray, b: np.ndarray) -> np.ndarray:
+        """For each pair (a[k], b[k]): whether a rock stands on the shortest way along the ground from a to b (a pond
+        hides nothing)."""
         a, b = np.atleast_2d(a), np.atleast_2d(b)
-        out = np.zeros((len(a), len(b)), dtype=bool)
-        if not self._rr.size or not len(a) or not len(b):
-            return out
-        looker, thing = np.nonzero(np.ones(out.shape, dtype=bool) if only is None else only)
-        if len(looker):
-            out[looker, thing] = (_way_crosses(a[looker], b[thing], self._r, self._rr / self.radius) if EVERY_ROCK
-                                  else self._crosses_near(a[looker], b[thing]))
-        return out
+        if not self._rr.size or not len(a):
+            return np.zeros(len(a), dtype=bool)
+        return _way_crosses(a, b, self._r, self._rr / self.radius) if EVERY_ROCK else self._crosses_near(a, b)
 
     def _crosses_near(self, a: np.ndarray, b: np.ndarray) -> np.ndarray:
         """[pair]: whether a rock stands on the way from a to b, trying only the rocks a k-d tree finds near it: every
@@ -273,17 +271,22 @@ class Terrain:
             return np.zeros(len(points), dtype=bool)
         return np.any(self._arcs(self._t, points) < self._tr[None, :], axis=1)
 
-    def nearest_edges(self, points: np.ndarray, reach: Optional[np.ndarray] = None) -> Tuple[np.ndarray, np.ndarray]:
-        """[point, cap]: the arc from each point to each obstacle cap's edge (0 inside it); and the caps' centres. With
-        `reach` (each point's), only the caps whose edge may lie within it are measured (a k-d tree finds them); the
-        rest are inf."""
-        if reach is None or not self._cr.size:
-            return np.maximum(self._arcs(self._c, points) - self._cr[None, :], 0.0), self._c
+    def nearest_edges(self, points: np.ndarray, reach: Optional[np.ndarray] = None
+                      ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """The (point, cap) pairs whose cap's edge may lie within each point's `reach` (every pair without one), by
+        point, then cap, and the arc to that edge (0 inside it); and the caps' centres."""
         points = np.atleast_2d(points)
-        i, j, d = neighbours(points, self._c, np.asarray(reach) + self._cr.max(), self.radius)
-        out = np.full((len(points), len(self._c)), np.inf)
-        out[i, j] = np.maximum(d - self._cr[j], 0.0)
-        return out, self._c
+        if not self._cr.size or not len(points):
+            empty = np.zeros(0, dtype=int)
+            return empty, empty, np.zeros(0), self._c
+        if reach is None:
+            i, k, d = self._caps_near(points, None)
+        else:
+            far = np.asarray(reach, dtype=float) + self._cr.max()
+            i, k, d = self._caps_near(points, far)
+            near = d <= far[i]
+            i, k, d = i[near], k[near], d[near]
+        return i, k, np.maximum(d - self._cr[k], 0.0), self._c
 
     def state(self) -> Dict:
         return {"radius": self.radius,

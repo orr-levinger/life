@@ -6,9 +6,9 @@ from dataclasses import replace
 
 import numpy as np
 
-from src.senses import perceived, sense
+from src.senses import sense
 from src.settings import START
-from tests.helpers import TODAY_COSTS, at, face, NO_FOOD, add, make_world
+from tests.helpers import TODAY_COSTS, at, face, NO_FOOD, add, make_world, perceives
 
 SIZES = (0.5, 1.0, 2.0)
 
@@ -63,9 +63,9 @@ class TestSizeCurves(unittest.TestCase):
         looker.vision_width, looker.vision_reach, looker.hearing = 120.0, 4.0, 0.0
         face(looker, 1.0, 0.0)
         small = add(w, 13.2, 10.0, size=0.5)  # 3.2 away: within 4, beyond 4 × √0.5 ≈ 2.83
-        self.assertFalse(perceived([looker], [small], w)[0, 0])
+        self.assertFalse(perceives(looker, small, w))
         small.p = at(12.5, 10.0)  # 2.5 away
-        self.assertTrue(perceived([looker], [small], w)[0, 0])
+        self.assertTrue(perceives(looker, small, w))
         self.assertAlmostEqual(w.rules["seen_power"], 0.5)
         self.assertAlmostEqual(w.rules["heard_power"], 1.0)
 

@@ -12,7 +12,7 @@ from src.brain import N_SENSES
 from src.rules import starting_rules
 from src.senses import display_intent, perceived, sense
 from src.terrain import Terrain
-from tests.helpers import TEST_RADIUS, at, face
+from tests.helpers import TEST_RADIUS, at, face, perceives
 
 
 def creature(x: float, y: float, size: float = 1.25, id_: int = 1, parent_id: int = 0) -> Creature:
@@ -169,10 +169,10 @@ class TestSenses(unittest.TestCase):
         me = self.eye(10, 10, width=90.0, reach=3.0, hearing=2.0)
         still = creature(9, 10, id_=2)  # behind it, within hearing, but it did not move
         self.assertEqual(sense(me, world([me, still])).vector[12], 0.0)
-        self.assertFalse(perceived([me], [still], world([me, still]))[0, 0])  # nor is it learned from by sound
+        self.assertFalse(perceives(me, still, world([me, still])))  # nor is it learned from by sound
         still.moved = True
         self.assertEqual(sense(me, world([me, still])).vector[12], 1.0)
-        self.assertTrue(perceived([me], [still], world([me, still]))[0, 0])
+        self.assertTrue(perceives(me, still, world([me, still])))
 
     def test_food_is_not_heard(self):
         me = self.eye(10, 10, width=90.0, reach=3.0, hearing=2.0)
@@ -192,6 +192,21 @@ class TestSenses(unittest.TestCase):
         self.assertFalse(is_family(parent, stranger))
         self.assertFalse(is_family(stranger, orphan))
         self.assertTrue(math.isclose(child.radius, 0.25))
+
+
+class TestOnlyNearbyPairs(unittest.TestCase):
+    """The owner, 2026-11-28: a creature gets only the short list of what is near it, never a sheet of the whole
+    world."""
+
+    def test_no_whole_world_sheet(self):
+        from src import senses
+        self.assertFalse(hasattr(senses._Eyes, "distance"))  # it made a [creature, everything] sheet
+
+    def test_who_perceives_whom_is_a_list_of_pairs(self):
+        me, other, far = creature(10, 10, id_=1), creature(11, 10, id_=2), creature(30, 10, id_=3)
+        me.vision_width = other.vision_width = far.vision_width = 360.0
+        actor, watcher = perceived([me, other, far], [me, other, far], world([me, other, far]))
+        self.assertEqual(sorted(zip(actor.tolist(), watcher.tolist())), [(0, 0), (0, 1), (1, 0), (1, 1), (2, 2)])
 
 
 class TestTheTree(unittest.TestCase):
@@ -228,7 +243,8 @@ class TestTheTree(unittest.TestCase):
             self.assertIs(a.other, b.other)
             self.assertIs(a.on_food, b.on_food)
             self.assertIs(a.heard, b.heard)
-        np.testing.assert_array_equal(seen_tree, seen_every)
+        for a, b in zip(seen_tree, seen_every):
+            np.testing.assert_array_equal(a, b)
         self.assertTrue(any(x.other is not None for x in every))  # some do see each other: the test means something
 
 class TestTheOthersGenes(unittest.TestCase):  # the owner, 2026-11-27: "they should see all the DNA of the other creature"

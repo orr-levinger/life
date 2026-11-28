@@ -60,7 +60,7 @@ class TestKin(unittest.TestCase):
         self.assertEqual(similarity(a, b, w.rules), without)  # no division by zero: as if there were no armour
         a.policy = "learner"
         a.kin = 1.0
-        with mock.patch("src.world.perceived", return_value=np.ones((2, 1), dtype=bool)):
+        with mock.patch("src.world.perceived", return_value=(np.array([0, 1]), np.array([0, 0]))):  # a perceives both
             shares = w._kin_shares([a, b], [a.energy, b.energy + 5.0])
         self.assertTrue(np.isfinite(shares[id(a)]))
 

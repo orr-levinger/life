@@ -61,12 +61,21 @@ owner, 2026-11-28: "Yes".
 `_ears`, `_calls_heard`, `_caps_seen`), `src/terrain.py` (`nearest_edges` returns pairs, by `self._tree`;
 `sight_blocked` takes pairs). Tests: `tests/test_same_world.py`, `tests/test_senses.py`, `tests/test_eyes.py`.
 
-- [ ] Step 1: test first: `tests/test_senses.py` gets a test that `_Eyes` has no `distance` (the sheet maker) and
+- [x] Step 1: test first: `tests/test_senses.py` gets a test that `_Eyes` has no `distance` (the sheet maker) and
   `perceived` returns pairs. Run → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_same_world tests.test_senses tests.test_eyes
+  Done: FAIL (`True is not false`; `too many values to unpack`).
+- [x] Step 2: the changes. Run `python -m unittest tests.test_same_world tests.test_senses tests.test_eyes
   tests.test_stealth tests.test_call tests.test_kin tests.test_terrain tests.test_water` → OK.
-- [ ] Step 3: `grep -n "np.full((len" src/senses.py src/terrain.py` → nothing.
-- [ ] Step 4: commit "The eyes keep only nearby pairs".
+  Done: `Ran 106 tests … OK` (with `test_size_curves`, `test_critters`); also `test_world_rules`, `test_learner`,
+  `test_place`, `test_species`: `Ran 113 tests … OK`. The same world matches exactly. `perceived` returning pairs
+  moved its callers with it: `src/world.py` (`_kin_shares`, `_show`, the same order as before), `tests/same_world.py`,
+  a `perceives` helper in `tests/helpers.py` for the tests that asked one pair (`test_senses`, `test_size_curves`,
+  `test_stealth`), the kin test's stand-in answer; `Terrain.sight_blocked` (a sheet) became `ways_blocked` (pairs),
+  its tests with it (`test_terrain`); the unused `_Eyes.toward` (a sheet) removed; `nearest_edges` shares
+  `_caps_near` with `blocked_all` (one place).
+- [x] Step 3: `grep -n "np.full((len" src/senses.py src/terrain.py` → nothing.
+  Done: nothing.
+- [x] Step 4: commit "The eyes keep only nearby pairs".
 
 ### Task 3: Once, not again
 

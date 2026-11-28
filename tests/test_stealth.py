@@ -2,8 +2,8 @@
 import unittest
 from dataclasses import replace
 
-from src.senses import perceived, sense
-from tests.helpers import at, face, NO_FOOD, add, make_world
+from src.senses import sense
+from tests.helpers import at, face, NO_FOOD, add, make_world, perceives
 
 
 class TestStealth(unittest.TestCase):
@@ -14,9 +14,9 @@ class TestStealth(unittest.TestCase):
         face(looker, 1.0, 0.0)
         hidden = add(w, 12.0, 10.0)  # 2 away: within 4, beyond 4 × (1 - 0.7)
         hidden.stealth = 1.0
-        self.assertFalse(perceived([looker], [hidden], w)[0, 0])
+        self.assertFalse(perceives(looker, hidden, w))
         hidden.p = at(11.0, 10.0)  # 1 away: within 1.2
-        self.assertTrue(perceived([looker], [hidden], w)[0, 0])
+        self.assertTrue(perceives(looker, hidden, w))
 
     def test_a_stealthy_mover_is_heard_only_from_closer(self):
         w = make_world(NO_FOOD)

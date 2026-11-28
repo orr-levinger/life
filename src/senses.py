@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, List, Optional, Sequence
+from typing import TYPE_CHECKING, Any, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -47,7 +47,8 @@ class Senses:
 
 
 def sense_all(world: Any, creatures: Optional[Sequence[Creature]] = None) -> List[Senses]:
-    """What each of `creatures` (default: everyone in the world) senses. All distances are computed at once.
+    """What each of `creatures` (default: everyone in the world) senses. Each works only from the short list of what is
+    near it (the pairs within its reach), never a sheet of the whole world.
     Inputs 1-3: energy, size, on food. 4-7: nearest food it sees. 8-12: nearest stranger it sees (with its size). 13-16:
     nearest stranger it hears but does not see, of those that moved last step (where and how far only: a sound tells
     no size). 17-20: pain, for one step
@@ -58,51 +59,59 @@ def sense_all(world: Any, creatures: Optional[Sequence[Creature]] = None) -> Lis
     if not creatures:
         return []
     me = _Eyes(creatures, world)
+    n = len(creatures)
     foods, everyone = world.foods, world.creatures
+    food_seen = None
     if foods:
         food_p = np.stack([f.p for f in foods])
         radii = np.array([f.radius for f in foods])
-        food_d = me.distance(food_p, np.maximum(me.reach, me.radius + radii.max()))  # what it sees or stands on
-        food_edge = food_d - radii[None, :]  # distance to each food's edge
-        food_seen = (food_d <= me.reach[:, None]) & me.cone(food_p, food_d)
-        food_seen &= ~world.terrain.sight_blocked(me.p, food_p, only=food_seen)  # nothing seen through a rock
-        nearest_food = np.argmin(np.where(food_seen, food_d, np.inf), axis=1)
-        touching = np.argmin(food_edge, axis=1)
+        fi, fj, fd = me.pairs(food_p, np.maximum(me.reach, me.radius + radii.max()))  # what it sees or stands on
+        food_edge = fd - radii[fj]  # distance to each food's edge
+        seen_f = (fd <= me.reach[fi]) & me.cone(fi, food_p[fj], fd)
+        look = np.nonzero(seen_f)[0]
+        seen_f[look] = ~world.terrain.ways_blocked(me.p[fi[look]], food_p[fj[look]])  # nothing seen through a rock
+        food_seen = (fi[seen_f], fj[seen_f], fd[seen_f], food_p)
+        nearest_food = _nearest(food_seen[0], food_seen[2], n)
+        touching = _nearest(fi, food_edge, n)
     ids = np.array([c.id for c in everyone])
     moved = np.array([c.moved for c in everyone], dtype=bool)
     other_p = np.stack([c.p for c in everyone])
     seen_from, heard_from = _noticed(everyone, world)
-    other_d = me.distance(other_p, me.noticing(seen_from, heard_from))
-    stranger = me.ids[:, None] != ids[None, :]  # anyone but itself: family is seen like anyone
-    seen = stranger & _in_sight(me, world, other_p, other_d, seen_from)
-    heard = stranger & ~seen & moved[None, :] & (other_d <= me.hearing[:, None] * heard_from[None, :])  # only movers sound
-    nearest_seen = np.argmin(np.where(seen, other_d, np.inf), axis=1)
-    nearest_heard = np.argmin(np.where(heard, other_d, np.inf), axis=1)
+    oi, oj, od = me.pairs(other_p, me.noticing(seen_from, heard_from))
+    stranger = me.ids[oi] != ids[oj]  # anyone but itself: family is seen like anyone
+    oi, oj, od = oi[stranger], oj[stranger], od[stranger]
+    seen = _in_sight(me, world, oi, oj, od, other_p, seen_from)
+    heard = ~seen & moved[oj] & (od <= me.hearing[oi] * heard_from[oj])  # only movers sound
+    nearest_seen, seen_j = _nearest(oi[seen], od[seen], n), oj[seen]
+    nearest_heard, heard_j = _nearest(oi[heard], od[heard], n), oj[heard]
     sheltered = world.terrain.under_tree(me.p)
     walls, water_ahead = _obstacles_seen(me, world)
     calls = _calls_heard(me, world)
-    eyes = _eye_pixels(me, world, creatures, everyone, seen, other_d,
-                       (food_seen, food_d, food_p) if foods else None)
-    ears = _ears(me, world, everyone, stranger, moved, other_d, other_p, heard_from)
-    shown = np.nonzero(seen.any(axis=1))[0]  # the genes of every one that is someone's nearest seen, worked out once
-    seen_ones = sorted(set(nearest_seen[shown].tolist()))
-    genes = dict(zip(seen_ones, genes_table([everyone[j] for j in seen_ones], world)))
+    eyes = _eye_pixels(me, world, creatures, everyone, (oi[seen], seen_j, od[seen]), food_seen)
+    ears = _ears(me, world, moved, (oi, oj, od), other_p, heard_from)
+    seen_ones = sorted(set(seen_j[nearest_seen[nearest_seen >= 0]].tolist()))  # every one that is someone's nearest
+    genes = dict(zip(seen_ones, genes_table([everyone[j] for j in seen_ones], world)))  # seen: its genes, worked out once
 
     sensed = []
     for i, creature in enumerate(creatures):
         food = on_food = None
         if foods:
-            food = foods[nearest_food[i]] if food_seen[i].any() else None
-            on_food = foods[touching[i]] if food_edge[i, touching[i]] <= creature.radius else None
-        other = everyone[nearest_seen[i]] if seen[i].any() else None
-        sound = everyone[nearest_heard[i]] if heard[i].any() else None
+            k = nearest_food[i]
+            food = foods[food_seen[1][k]] if k >= 0 else None
+            k = touching[i]
+            on_food = foods[fj[k]] if k >= 0 and food_edge[k] <= creature.radius else None
+        k = nearest_seen[i]
+        other = everyone[seen_j[k]] if k >= 0 else None
+        k = nearest_heard[i]
+        sound = everyone[heard_j[k]] if k >= 0 else None
         vector = _vector(creature, food, other, on_food, sound, walls[i], sheltered[i], me.R)
         vector[CALL_INPUTS:CALL_INPUTS + N_CALLS + 7] = calls[i]
         vector[IN_WATER] = 1.0 if world.terrain.in_pond(creature.p) else 0.0
         vector[WATER_SEEN] = water_ahead[i]
         if other is not None:
-            vector[GENES_AT:GENES_AT + FIRST_SEEN] = genes[nearest_seen[i]][:FIRST_SEEN]
-            vector[LATE_SEEN_AT:LATE_SEEN_AT + LATE_GENES] = genes[nearest_seen[i]][FIRST_SEEN:]
+            shown = genes[seen_j[nearest_seen[i]]]
+            vector[GENES_AT:GENES_AT + FIRST_SEEN] = shown[:FIRST_SEEN]
+            vector[LATE_SEEN_AT:LATE_SEEN_AT + LATE_GENES] = shown[FIRST_SEEN:]
         vector[EYE_AT:EARS_AT] = eyes[i].ravel()
         vector[EARS_AT:EARS_AT + EAR_DIRECTIONS * 2] = ears[i].ravel()
         if creature.hurt is not None and len(creature.hurt) > 3:  # who hit it, and how far (a save of before: unknown)
@@ -111,6 +120,18 @@ def sense_all(world: Any, creatures: Optional[Sequence[Creature]] = None) -> Lis
             vector[LATE_HITTER_AT:LATE_HITTER_AT + LATE_GENES] = creature.hurt[4 + FIRST_SEEN:]
         sensed.append(Senses(vector=vector, food=food, other=other, on_food=on_food, heard=sound))
     return sensed
+
+
+def _nearest(rows: np.ndarray, key: np.ndarray, n: int) -> np.ndarray:
+    """For each of `n` lookers, the position of its pair with the smallest key, -1 when it has none; of equal keys the
+    first pair (pairs come by looker, then thing: the lowest thing, as an argmin over a whole row gave)."""
+    out = np.full(n, -1)
+    if len(rows):
+        order = np.lexsort((key, rows))  # stable: equal keys keep their order
+        first = np.ones(len(order), dtype=bool)
+        first[1:] = rows[order][1:] != rows[order][:-1]
+        out[rows[order][first]] = order[first]
+    return out
 
 
 def voice(caller: Creature, rules: Any) -> np.ndarray:
@@ -130,16 +151,18 @@ def _calls_heard(me: '_Eyes', world: Any) -> np.ndarray:
         return out
     where = np.stack([np.asarray(c.p, dtype=float) for c, _, _ in calls])
     carries = np.array([volume for _, _, volume in calls]) * world.rules["call_reach"]
-    distance = me.distance(where, np.full(len(me.p), carries.max()))
-    loud = np.where((distance <= carries[None, :]) & (me.ids[:, None] != np.array([c.id for c, _, _ in calls])[None, :]),
-                    1.0 - distance / np.maximum(carries[None, :], 1e-9), -1.0)
-    for i in np.nonzero(loud.max(axis=1) >= 0.0)[0]:
-        j = int(np.argmax(loud[i]))
-        caller, kind, _ = calls[j]
-        out[i, kind] = 1.0
-        out[i, N_CALLS] = loud[i, j]
-        out[i, N_CALLS + 1:N_CALLS + 3] = bearing(me.p[i], me.f[i], where[j])
-        out[i, N_CALLS + 3:] = voice(caller, world.rules)
+    i, j, d = me.pairs(where, np.full(len(me.p), carries.max()))
+    heard = (d <= carries[j]) & (me.ids[i] != np.array([c.id for c, _, _ in calls])[j])
+    i, j, d = i[heard], j[heard], d[heard]
+    loud = 1.0 - d / np.maximum(carries[j], 1e-9)
+    loudest = _nearest(i, -loud, len(me.p))
+    for row in np.nonzero(loudest >= 0)[0]:
+        k = loudest[row]
+        caller, kind, _ = calls[j[k]]
+        out[row, kind] = 1.0
+        out[row, N_CALLS] = loud[k]
+        out[row, N_CALLS + 1:N_CALLS + 3] = bearing(me.p[row], me.f[row], where[j[k]])
+        out[row, N_CALLS + 3:] = voice(caller, world.rules)
     return out
 
 
@@ -160,9 +183,10 @@ def _nearest_per_slice(rows: np.ndarray, slices: np.ndarray, distance: np.ndarra
 
 
 def _eye_pixels(me: '_Eyes', world: Any, creatures: Sequence[Creature], everyone: Sequence[Creature],
-                seen: np.ndarray, other_d: np.ndarray, food: Optional[tuple]) -> np.ndarray:
+                seen: tuple, food: Optional[tuple]) -> np.ndarray:
     """[looker, pixel, channel]: what each looker's eye shows (see EYE_PIXELS). Its field of vision is cut into its
-    `eye_pixels` slices; each slice shows the nearest of each kind of thing in it and fills its share of the 16 pixels."""
+    `eye_pixels` slices; each slice shows the nearest of each kind of thing in it and fills its share of the 16 pixels.
+    `seen` and `food` are the (looker, thing, distance) pairs it sees (food: and the foods' points)."""
     n = len(creatures)
     sharp = np.clip(np.array([c.eye_pixels for c in creatures], dtype=int), 1, EYE_PIXELS)
     half = np.where(me.all_around, math.pi, np.arccos(np.clip(me.half, -1.0, 1.0)))
@@ -175,35 +199,34 @@ def _eye_pixels(me: '_Eyes', world: Any, creatures: Sequence[Creature], everyone
     def closeness(distance: np.ndarray, rows: np.ndarray) -> np.ndarray:
         return np.clip(1.0 - distance / np.maximum(me.reach[rows], 1e-9), 0.0, 1.0)
 
-    rows, cols = np.nonzero(seen)  # creatures: the nearest of each slice, with its size, meat gut and likeness
+    rows, cols, distance = seen  # creatures: the nearest of each slice, with its size, meat gut and likeness
     if len(rows):
         where = np.stack([everyone[j].p for j in cols])
         cut = slice_of(rows, _angles(me, rows, where))
-        pick = _nearest_per_slice(rows, cut, other_d[rows, cols])
+        pick = _nearest_per_slice(rows, cut, distance)
         r, s, j = rows[pick], cut[pick], cols[pick]
         sizes = np.array([c.size for c in everyone])
         mine = np.array([c.size for c in creatures])
-        slices[r, s, 0] = closeness(other_d[r, j], r)
+        slices[r, s, 0] = closeness(distance[pick], r)
         slices[r, s, 1] = (np.clip(np.log2(sizes[j] / mine[r]), -1.0, 1.0) + 1.0) / 2.0
         slices[r, s, 2] = np.array([c.meat_gut for c in everyone])[j]  # how much of a hunter
         slices[r, s, 3] = _alike(creatures, everyone, r, j, world.rules)
     if food is not None:  # food: the nearest of each slice
-        food_seen, food_d, food_p = food
-        rows, cols = np.nonzero(food_seen)
+        rows, cols, distance, food_p = food
         if len(rows):
             cut = slice_of(rows, _angles(me, rows, food_p[cols]))
-            pick = _nearest_per_slice(rows, cut, food_d[rows, cols])
-            slices[rows[pick], cut[pick], 4] = closeness(food_d[rows[pick], cols[pick]], rows[pick])
+            pick = _nearest_per_slice(rows, cut, distance)
+            slices[rows[pick], cut[pick], 4] = closeness(distance[pick], rows[pick])
     near = np.full((n, EYE_PIXELS), np.inf)  # rocks and water: the nearest edge in each slice
     if world.terrain.obstacles:
-        edge, centres = world.terrain.nearest_edges(me.p, me.reach)
-        rows, cols = np.nonzero(edge <= me.reach[:, None])
+        rows, cols, edge, centres = world.terrain.nearest_edges(me.p, me.reach)
+        close = edge <= me.reach[rows]
+        rows, cols, edge = rows[close], cols[close], edge[close]
         if len(rows):
-            cut = slice_of(rows, _angles(me, rows, centres[cols]))
-            inside = edge[rows, cols] == 0.0
-            angle_ok = me.all_around[rows] | inside | (np.abs(_angles(me, rows, centres[cols])) <= half[rows])
-            rows, cols, cut = rows[angle_ok], cols[angle_ok], cut[angle_ok]
-            np.minimum.at(near, (rows, cut), edge[rows, cols])
+            angle = _angles(me, rows, centres[cols])
+            cut = slice_of(rows, angle)
+            angle_ok = me.all_around[rows] | (edge == 0.0) | (np.abs(angle) <= half[rows])
+            np.minimum.at(near, (rows[angle_ok], cut[angle_ok]), edge[angle_ok])
     if world.terrain.water is not None:  # one sight line through the middle of each real slice
         k = np.arange(EYE_PIXELS)[None, :]
         middles = half[:, None] - (k + 0.5) / sharp[:, None] * 2.0 * half[:, None]
@@ -226,30 +249,31 @@ def _alike(creatures: Sequence[Creature], everyone: Sequence[Creature], rows: np
     return alike(a / span, b / span, genes)
 
 
-def _ears(me: '_Eyes', world: Any, everyone: Sequence[Creature], stranger: np.ndarray, moved: np.ndarray,
-          other_d: np.ndarray, other_p: np.ndarray, heard_from: np.ndarray) -> np.ndarray:
+def _ears(me: '_Eyes', world: Any, moved: np.ndarray, strangers: tuple, other_p: np.ndarray,
+          heard_from: np.ndarray) -> np.ndarray:
     """[listener, direction, 2]: how loud the movers and the calls are from each of its 8 directions (the loudest:
-    1 at it, 0 where it stops being heard)."""
+    1 at it, 0 where it stops being heard). `strangers`: the (listener, creature, distance) pairs near it, never itself."""
     out = np.zeros((len(me.p), EAR_DIRECTIONS, 2))
 
     def direction(rows: np.ndarray, points: np.ndarray) -> np.ndarray:
         return np.round(_angles(me, rows, points) / (2.0 * math.pi / EAR_DIRECTIONS)).astype(int) % EAR_DIRECTIONS
 
-    carry = me.hearing[:, None] * heard_from[None, :]
-    rows, cols = np.nonzero(stranger & moved[None, :] & (other_d <= carry) & (carry > 0))
-    if len(rows):
-        loud = 1.0 - other_d[rows, cols] / carry[rows, cols]
-        np.maximum.at(out[:, :, 0], (rows, direction(rows, other_p[cols])), loud)
+    i, j, d = strangers
+    carry = me.hearing[i] * heard_from[j]
+    sounds = moved[j] & (d <= carry) & (carry > 0)
+    if sounds.any():
+        loud = 1.0 - d[sounds] / carry[sounds]
+        np.maximum.at(out[:, :, 0], (i[sounds], direction(i[sounds], other_p[j[sounds]])), loud)
     calls = getattr(world, "calls", [])
     if calls:
         where = np.stack([np.asarray(c.p, dtype=float) for c, _, _ in calls])
         carries = np.array([volume for _, _, volume in calls]) * world.rules["call_reach"]
-        distance = me.distance(where, np.full(len(me.p), carries.max()))
-        own = me.ids[:, None] == np.array([c.id for c, _, _ in calls])[None, :]
-        rows, cols = np.nonzero((distance <= carries[None, :]) & ~own & (carries[None, :] > 0))
-        if len(rows):
-            loud = 1.0 - distance[rows, cols] / carries[cols]
-            np.maximum.at(out[:, :, 1], (rows, direction(rows, where[cols])), loud)
+        i, j, d = me.pairs(where, np.full(len(me.p), carries.max()))
+        own = me.ids[i] == np.array([c.id for c, _, _ in calls])[j]
+        heard = (d <= carries[j]) & ~own & (carries[j] > 0)
+        if heard.any():
+            loud = 1.0 - d[heard] / carries[j[heard]]
+            np.maximum.at(out[:, :, 1], (i[heard], direction(i[heard], where[j[heard]])), loud)
     return out
 
 
@@ -267,32 +291,32 @@ class _Eyes:
         width = np.array([c.vision_width for c in creatures])
         self.all_around = width >= 360.0
         self.half = np.cos(np.radians(width / 2.0))
-    def distance(self, points: np.ndarray, reach: Optional[np.ndarray] = None) -> np.ndarray:
-        """[creature, point]: how far along the ground. With `reach` (each creature's farthest sense), a k-d tree finds
-        the points within it and only those are measured; the rest are inf (too far for anything it does)."""
-        if reach is None or EVERY_PAIR:
-            return arc(self.p[:, None, :], points[None, :, :], self.R)
-        i, j, d = neighbours(self.p, points, reach, self.R)
-        out = np.full((len(self.p), len(points)), np.inf)
-        out[i, j] = d
-        return out
+    def pairs(self, points: np.ndarray, reach: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """The (creature, point) pairs within each creature's `reach` along the ground, and how far, by creature, then
+        point: only those, found by a k-d tree (every pair measured for EVERY_PAIR)."""
+        reach = np.broadcast_to(np.asarray(reach, dtype=float), (len(self.p),))
+        if EVERY_PAIR:
+            i, j = np.divmod(np.arange(len(self.p) * len(points)), len(points))
+            d = arc(self.p[i], points[j], self.R)
+            near = d <= reach[i]
+            i, j, d = i[near], j[near], d[near]
+        else:
+            i, j, d = neighbours(self.p, points, reach, self.R)
+        order = np.lexsort((j, i))
+        return i[order], j[order], d[order]
 
     def noticing(self, seen_from: np.ndarray, heard_from: np.ndarray) -> np.ndarray:
         """Each creature's farthest sense of a body: its vision reach or its hearing, × the most noticeable body's."""
         return np.maximum(self.reach * seen_from.max(initial=0.0), self.hearing * heard_from.max(initial=0.0))
 
-    def toward(self, points: np.ndarray) -> tuple:
-        """[creature, point]: where each point is in each creature's own view, (ahead, left)."""
-        return bearing(self.p[:, None, :], self.f[:, None, :], points[None, :, :])
-
-    def cone(self, points: np.ndarray, distance: np.ndarray) -> np.ndarray:
-        """[creature, point]: whether each point lies inside each creature's vision cone (at distance 0: inside); only
-        the measured points (a finite distance) are looked at, the others are never in sight anyway."""
-        out = np.broadcast_to(self.all_around[:, None] | (distance == 0), distance.shape).copy()
-        i, j = np.nonzero(np.isfinite(distance) & ~out)
-        if len(i):
-            ahead, _ = bearing(self.p[i], self.f[i], points[j])
-            out[i, j] = ahead >= self.half[i]
+    def cone(self, rows: np.ndarray, points: np.ndarray, distance: np.ndarray) -> np.ndarray:
+        """For each pair (creature `rows`, its point): whether the point lies inside the creature's vision cone (at
+        distance 0: inside)."""
+        out = self.all_around[rows] | (distance == 0)
+        rest = np.nonzero(~out)[0]
+        if len(rest):
+            ahead, _ = bearing(self.p[rows[rest]], self.f[rows[rest]], points[rest])
+            out[rest] = ahead >= self.half[rows[rest]]
         return out
 
 
@@ -300,15 +324,19 @@ def sense(creature: Creature, world: Any) -> Senses:
     return sense_all(world, [creature])[0]
 
 
-def perceived(watchers: Sequence[Creature], actors: Sequence[Creature], world: Any) -> np.ndarray:
-    """[actor, watcher]: whether the watcher sees the actor or hears it move (family included)."""
+def perceived(watchers: Sequence[Creature], actors: Sequence[Creature], world: Any) -> Tuple[np.ndarray, np.ndarray]:
+    """The (actor, watcher) pairs where the watcher sees the actor or hears it move (family and itself included), as
+    positions in `actors` and `watchers`, by actor, then watcher."""
     me = _Eyes(watchers, world)
     moved = np.array([c.moved for c in actors], dtype=bool)
     where = np.stack([c.p for c in actors])
     seen_from, heard_from = _noticed(actors, world)
-    distance = me.distance(where, me.noticing(seen_from, heard_from))
-    hears = (distance <= me.hearing[:, None] * heard_from[None, :]) & moved[None, :]  # sound goes around obstacles
-    return (hears | _in_sight(me, world, where, distance, seen_from)).T
+    i, j, d = me.pairs(where, me.noticing(seen_from, heard_from))
+    hears = (d <= me.hearing[i] * heard_from[j]) & moved[j]  # sound goes around obstacles
+    keep = hears | _in_sight(me, world, i, j, d, where, seen_from)
+    actor, watcher = j[keep], i[keep]
+    order = np.lexsort((watcher, actor))
+    return actor[order], watcher[order]
 
 
 def _noticed(bodies: Sequence[Creature], world: Any) -> tuple:
@@ -319,12 +347,15 @@ def _noticed(bodies: Sequence[Creature], world: Any) -> tuple:
     return sizes ** world.rules["seen_power"] * hidden, sizes ** world.rules["heard_power"] * hidden
 
 
-def _in_sight(me: '_Eyes', world: Any, where: np.ndarray, distance: np.ndarray, seen_from: np.ndarray) -> np.ndarray:
-    """[looker, creature]: within its vision reach (× the creature's size to the seen power) and cone, no obstacle between, and not hidden under a tree's crown
-    (one under a crown is seen only from within the hide reach)."""
-    sees = (distance <= me.reach[:, None] * seen_from[None, :]) & me.cone(where, distance)
-    sees &= ~world.terrain.sight_blocked(me.p, where, only=sees)
-    hidden = world.terrain.under_tree(where)[None, :] & (distance > world.rules["hide_reach"])
+def _in_sight(me: '_Eyes', world: Any, rows: np.ndarray, cols: np.ndarray, distance: np.ndarray, where: np.ndarray,
+              seen_from: np.ndarray) -> np.ndarray:
+    """For each (looker `rows`, creature `cols`) pair: within its vision reach (× the creature's size to the seen
+    power) and cone, no obstacle between, and not hidden under a tree's crown (one under a crown is seen only from
+    within the hide reach)."""
+    sees = (distance <= me.reach[rows] * seen_from[cols]) & me.cone(rows, where[cols], distance)
+    look = np.nonzero(sees)[0]
+    sees[look] = ~world.terrain.ways_blocked(me.p[rows[look]], where[cols[look]])
+    hidden = world.terrain.under_tree(where)[cols] & (distance > world.rules["hide_reach"])
     return sees & ~hidden
 
 
@@ -346,18 +377,19 @@ def _obstacles_seen(me: '_Eyes', world: Any) -> np.ndarray:
 
 def _caps_seen(me: '_Eyes', terrain: Any, out: np.ndarray, wet: np.ndarray) -> None:
     """`_obstacles_seen` of the obstacles (rocks and ponds), written into `out` and `wet`."""
-    edge, centres = terrain.nearest_edges(me.p, None if EVERY_PAIR else me.reach)
-    near = edge <= me.reach[:, None]
-    ahead, left = np.full(edge.shape, -np.inf), np.zeros(edge.shape)
-    i, j = np.nonzero(near)
-    if len(i):
-        ahead[i, j], left[i, j] = bearing(me.p[i], me.f[i], centres[j])
-    visible = near & (me.all_around[:, None] | (ahead >= me.half[:, None]) | (edge == 0))
-    nearest = np.argmin(np.where(visible, edge, np.inf), axis=1)
-    for i in np.nonzero(visible.any(axis=1))[0]:
-        j = nearest[i]
-        out[i] = (1.0, edge[i, j] / me.reach[i], ahead[i, j], left[i, j])
-        wet[i] = 1.0 if terrain.pond_circles[j] else 0.0
+    i, k, edge, centres = terrain.nearest_edges(me.p, None if EVERY_PAIR else me.reach)
+    near = edge <= me.reach[i]
+    i, k, edge = i[near], k[near], edge[near]
+    if not len(i):
+        return
+    ahead, left = bearing(me.p[i], me.f[i], centres[k])
+    visible = me.all_around[i] | (ahead >= me.half[i]) | (edge == 0)
+    i, k, edge, ahead, left = i[visible], k[visible], edge[visible], ahead[visible], left[visible]
+    nearest = _nearest(i, edge, len(me.p))
+    for row in np.nonzero(nearest >= 0)[0]:
+        q = nearest[row]
+        out[row] = (1.0, edge[q] / me.reach[row], ahead[q], left[q])
+        wet[row] = 1.0 if terrain.pond_circles[k[q]] else 0.0
 
 
 def _sighting(creature: Creature, target: Any, reach: float, R: float) -> tuple:

@@ -437,9 +437,11 @@ class World:
         if not carers:
             return {}
         changes = np.array([c.energy - before for c, before in zip(acting, energy_before)])
-        sees = perceived(carers, acting, self).T & (np.array([id(c) for c in carers])[:, None]
-                                                    != np.array([id(c) for c in acting])[None, :])
-        carer, actor = np.nonzero(sees)  # only the pairs that perceive each other: how alike is asked of those alone
+        actor, carer = perceived(carers, acting, self)
+        others = np.array([id(c) for c in carers])[carer] != np.array([id(c) for c in acting])[actor]  # never itself
+        order = np.lexsort((actor[others], carer[others]))
+        carer, actor = carer[others][order], actor[others][order]  # only the pairs that perceive each other: how
+        # alike is asked of those alone
         how_alike = np.ones(len(carer))
         genes = kin_genes(self.rules)  # with no gene to tell them apart, all are alike
         if genes and len(carer):
@@ -463,8 +465,7 @@ class World:
         watchers = [c for c in self.creatures if c.policy == "learner"]
         if not actors or not watchers:
             return
-        seen = perceived(watchers, actors, self)
-        for i, j in zip(*np.nonzero(seen)):
+        for i, j in zip(*perceived(watchers, actors, self)):
             watcher, actor = watchers[j], actors[i]
             if watcher is not actor:
                 reward = self._valued(watcher, *events[id(actor)])

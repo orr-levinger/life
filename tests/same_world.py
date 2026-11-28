@@ -76,8 +76,7 @@ def run(steps: int = STEPS) -> Dict[str, np.ndarray]:
         world.step()
         everyone = list(world.creatures)
         if everyone:
-            seen = perceived(everyone, everyone, world)
-            actor, watcher = np.nonzero(seen)
+            actor, watcher = perceived(everyone, everyone, world)
             out[f"perceived_{step}"] = np.array(sorted(zip(np.array([c.id for c in everyone])[actor].tolist(),
                                                            np.array([c.id for c in everyone])[watcher].tolist())))
         out[f"taught_{step}"] = _taught(world, acting, energy_before)

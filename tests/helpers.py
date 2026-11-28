@@ -100,3 +100,10 @@ def small_world():
     for where in ("src.evolve", "src.world", "src.dial"):
         stack.enter_context(mock.patch(f"{where}.starting_rules", small))
     return stack
+
+
+def perceives(watcher: Creature, actor: Creature, world: World) -> bool:
+    """Whether `watcher` sees `actor` or hears it move (src/senses.py, `perceived`)."""
+    from src.senses import perceived
+    actors, _ = perceived([watcher], [actor], world)
+    return bool(len(actors))

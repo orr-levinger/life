@@ -157,22 +157,21 @@ class TestObstacles(unittest.TestCase):
             a = exp_map(centre, e1, e2, -6.0, 0.3, 37.0)
             b = exp_map(centre, e1, e2, 6.0, -0.3, 37.0)
             aside = exp_map(centre, e1, e2, 6.0, 5.0, 37.0)
-            self.assertTrue(t.sight_blocked(a, b)[0, 0])
-            self.assertFalse(t.sight_blocked(a, aside)[0, 0])
+            self.assertTrue(t.ways_blocked(a, b)[0])
+            self.assertFalse(t.ways_blocked(a, aside)[0])
         opposite = -at(0.0, 0.0, 37.0)  # the point opposite the map's centre
         e1, e2 = local_frame(opposite)
         t = Terrain([Obstacle("rock", ((tuple(opposite), 2.0),))], [], 37.0)
-        self.assertTrue(t.sight_blocked(exp_map(opposite, e1, e2, 0.0, -5.0, 37.0), exp_map(opposite, e1, e2, 0.0, 5.0, 37.0))[0, 0])
+        self.assertTrue(t.ways_blocked(exp_map(opposite, e1, e2, 0.0, -5.0, 37.0), exp_map(opposite, e1, e2, 0.0, 5.0, 37.0))[0])
 
-    def test_checking_only_the_pairs_asked_gives_the_same_answer(self):
+    def test_ways_checked_together_are_each_checked_alone(self):
         rng = random.Random(5)
         terrain = make_terrain(starting_rules(), rng, 37.0)
-        a = np.stack([random_point(rng) for _ in range(40)])
-        b = np.stack([random_point(rng) for _ in range(70)])
-        mask = np.random.default_rng(5).random((40, 70)) < 0.2
-        full = terrain.sight_blocked(a, b)
-        self.assertTrue(full.any() and (~full).any())  # some ways blocked, some open
-        np.testing.assert_array_equal(terrain.sight_blocked(a, b, only=mask), full & mask)
+        a = np.stack([random_point(rng) for _ in range(300)])
+        b = np.stack([random_point(rng) for _ in range(300)])
+        together = terrain.ways_blocked(a, b)
+        self.assertTrue(together.any() and (~together).any())  # some ways blocked, some open
+        self.assertEqual(together.tolist(), [bool(terrain.ways_blocked(p, q)[0]) for p, q in zip(a, b)])
 
     def test_an_obstacle_in_its_field_of_vision_is_sensed(self):
         w = walled(make_world())
@@ -214,7 +213,7 @@ class TestTrees(unittest.TestCase):
 
 
 class TestRockTree(unittest.TestCase):
-    def test_sight_blocked_same_with_the_rock_tree(self):  # only the rocks near a sight line are tried: the same answer
+    def test_ways_blocked_same_with_the_rock_tree(self):  # only the rocks near a sight line are tried: the same answer
         from src import terrain as module
         rng = random.Random(9)
         R = 20.0
@@ -223,12 +222,12 @@ class TestRockTree(unittest.TestCase):
         ground = Terrain(rocks + ponds, [], R)
         lookers = np.array([random_point(rng) for _ in range(60)])
         things = np.array([random_point(rng) for _ in range(90)])
-        only = arc(lookers[:, None, :], things[None, :, :], R) <= 18.0
-        with_tree = ground.sight_blocked(lookers, things, only=only)
+        i, j = np.nonzero(arc(lookers[:, None, :], things[None, :, :], R) <= 18.0)
+        with_tree = ground.ways_blocked(lookers[i], things[j])
         with mock.patch.object(module, "EVERY_ROCK", True):
-            every = ground.sight_blocked(lookers, things, only=only)
+            every = ground.ways_blocked(lookers[i], things[j])
         np.testing.assert_array_equal(with_tree, every)
-        self.assertTrue(every.any() and (only & ~every).any())  # some lines blocked, some clear
+        self.assertTrue(every.any() and (~every).any())  # some lines blocked, some clear
 
     def test_in_pond_same_with_the_tree(self):  # in a pond, or blocked: only the caps near the point are tried
         from src import terrain as module

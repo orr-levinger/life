@@ -16,7 +16,8 @@ genes (`src/static/planet.js`, `src/static/beasts.js`).
 
 **Tech Stack:** Python 3.12 (numpy, scipy, unittest), JavaScript (three.js).
 
-**Spec:** `docs/superpowers/specs/2026-11-28-bodies-by-nature-design.md`.
+**Spec:** `docs/superpowers/specs/2026-11-28-bodies-by-nature-design.md`. The spec (with the critters' count and
+spawning like food, no size limit, their look) and this plan approved by the owner, 2026-11-28: "Yeah, let's build all of it".
 
 ## Global Constraints
 
@@ -67,15 +68,18 @@ rounder body; Strike: bigger jaws), `src/static/gallery.html` (a row each). Test
 
 **Files:** Create `src/critters.py` (`Critters`: positions, headings, kind (land or water); `step(world)`: boids with a
 `cKDTree`, flee from creatures within 4, constant speed, kept to their ground; `replenish`; `catch(i)` → `Food`).
-Modify `src/rules.py` (`critters` 150, `plankton` 150, `critter_energy` 50, `critter_speed` 0.5, `plankton_speed` 0.3),
+Modify `src/settings.py` and `src/rules.py` (knobs `max_critters` and `max_plankton`, 300 to 10, a new world 100;
+`critters_per_step` 2; rules `critter_energy` 50, `critter_speed` 0.5, `plankton_speed` 0.3),
 `src/world.py` (`self.critters`, stepped each step; eating one within reach catches it), `src/senses.py` (they are seen
 as meat food), `src/saves.py` (kept in a save; a save from before gets them), `src/evolve.py` (the view carries them),
-`src/static/planet.js` (critters as small dark-brown bodies, plankton as tiny pale specks, one instanced mesh each),
+`src/static/planet.js` (a critter a small brown sphere on four tiny legs; plankton a tiny pale sphere with a short
+tail; one instanced mesh each),
 `src/viewer.html` (the world's line: "N critters · N plankton"). Test `tests/test_critters.py` (new).
 
 - [ ] Step 1: tests first: critters stay on land and plankton in water over 200 steps; a pack keeps together (mean
   distance to the pack's middle stays under 3); one flees a creature 2 units away (its distance grows); a caught one
-  becomes a still `Food` of 50 meat; they refill to their number; not counted among the alive; a save round-trips them.
+  becomes a still `Food` of 50 meat; new ones appear at random up to the cap, three quarters on the lit half; not
+  counted among the alive; a save round-trips them; the knobs' ends.
   Run → FAIL.
 - [ ] Step 2: the changes. Run `python -m unittest tests.test_critters tests.test_world_rules tests.test_saves
   tests.test_senses tests.test_viewer` → OK.

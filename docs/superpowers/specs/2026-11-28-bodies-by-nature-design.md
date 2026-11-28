@@ -15,6 +15,10 @@ Asked by the owner on 2026-11-28, step by step:
   don't have brains ... they just move based on some known algorithm of squads of fish ... And same we need for the
   ground ... like nature's insects and mouse ... run away from predators at constant speed, just try to be in packs
   like nature. It should add very, very little latency to the game."
+- Then: "their number count should be very similar to how fruits and grasses, like max, and they should spawn randomly
+  across the map ... Maybe a bit less count"; told that nature's costs already keep big hunters off them (and a hard
+  size limit would starve the whale): "Yeah, let's build all of it ... Make sure this [critters] has some look to it.
+  Like it could be a very simple sphere with tiny legs like a mouse or plankton in [the sea]. Very basic geometry."
 
 **World rule changes (the owner's, quoted above):** the body follows nature's size formulas; four new genes (Speed,
 Stamina, Reserve, Strike); a bite grows with the body; small brainless animals on land and in the water.
@@ -62,9 +66,14 @@ a deeper chest; Reserve: a rounder body; Strike: bigger jaws).
   shore).
 - **Caught:** a creature that eats one within reach catches it: it stops and lies as meat, eaten by bites as a corpse
   is (the bite grows with the eater: a whale takes a shoal fast, a size-1 hunter takes 50 bites).
-- **How many:** a world keeps "Critters" (150) on land and "Plankton" (150) in water; when there are fewer, one new
-  one appears each step beside a random one of its kind (so they come in packs), or anywhere of its kind when none is
-  left.
+- **How many and where:** like grass and fruit: two knobs, "Critters at most" and "Plankton at most" (from 300 easiest
+  to 10 hardest, a new world at 100 each), turned by Auto; "New critters per step" new ones appear at random spots on
+  land (critters) or in water (plankton) while below the cap, the lit half getting three quarters of them as all food;
+  once out, they gather into packs by the flocking rule.
+- **No size limit:** any creature may eat them; nature's cost of chasing keeps big hunters off them (a 6-step sprint
+  costs a size-1 hunter about 6, a size-3 about 73, for 50 of food), and a whale cruising through a shoal takes many.
+- **How they look** (very basic): a critter a small brown sphere on four tiny legs, like a mouse; plankton a tiny pale
+  sphere with a short tail; each kind one instanced mesh.
 - **Cost on the step:** one tree of their positions and a few array sums each step, measured on a half-size world:
   under 5 % of a step.
 

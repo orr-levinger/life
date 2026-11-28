@@ -50,15 +50,23 @@ place, in `src/creature.py`), and the split compares the seen genes and those fo
 (`GENE_TILES`), `src/viewer.html` (`TILES`, `geneTile`, Species facts, `GENE_NOW`, `NAME_GENES`, Legend). Tests:
 `tests/test_species.py`, `tests/test_viewer.py`.
 
-- [ ] Step 1: tests first: every gene of the rules has a Live tile (`GENE_TILES` and the page's `geneTile`), a value
+- [x] Step 1: tests first: every gene of the rules has a Live tile (`GENE_TILES` and the page's `geneTile`), a value
   in `typical`, a Species fact and a `GENE_NOW` entry; a species whose members differ only in Speed splits. Run
   `python -m unittest tests.test_species tests.test_viewer` → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_species tests.test_viewer tests.test_evolve_runs
+  Done: FAIL (`['speed', 'stamina', 'reserve', 'strike']` missing from `typical`; no split; no `GENE_ATTRS`). Speed
+  alone moves a species 1/24 apart, under the 10 % that splits it, so the split test moves all four. The every-gene
+  test also needs tiles for three older genes that had none (brain layers, eye sharpness, learning speed): added.
+- [x] Step 2: the changes. Run `python -m unittest tests.test_species tests.test_viewer tests.test_evolve_runs
   tests.test_same_world tests.test_senses` → OK.
-- [ ] Step 3: a half-size check world (its own viewer, port 8777): screenshots of the four tiles, Make "Start from"
+  Done: `Ran 174 tests … OK` (the Latin names test now counts 20 genes).
+- [x] Step 3: a half-size check world (its own viewer, port 8777): screenshots of the four tiles, Make "Start from"
   with real values, a species' page and the Legend; sent to the owner; the world, its viewer and the pane stopped.
-- [ ] Step 4: `python scripts/run_tests.py` → OK under 300 s (or each file still running OK alone, said plainly);
+  Done: Live tiles Speed 0.53, Stamina 0.51, Reserve 0.48, Strike 0.47 (and layers, eye sharpness, learning speed);
+  Make from a species 0.52 / 0.51 / 0.48 / 0.47; the species card's body line; the Legend's row; screenshots sent.
+- [x] Step 4: `python scripts/run_tests.py` → OK under 300 s (or each file still running OK alone, said plainly);
   commit "The four new genes everywhere"; push to `evolve-from-scratch`.
+  Done: no failure; over 300 s with `test_evolve_runs`, `test_viewer`, `test_water_map`, `test_world_rules` still
+  running; alone: the first two in Step 2 (OK), the other two `Ran 83 tests … OK`.
 
 ## Must be completed to mark this as done
 

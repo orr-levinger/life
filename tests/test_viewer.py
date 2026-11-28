@@ -1,4 +1,5 @@
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -545,6 +546,23 @@ class TestControlRoom(unittest.TestCase):
         self.assertIsNone(self.server.get(f"/now?run={name}"))  # none written yet
         self.assertEqual(self.server.status("/now?run=..%2F..%2Felsewhere"), 404)
 
+    def test_every_gene_shows_on_every_screen(self):  # the owner, 2026-11-28: "where are all the new genes?!"
+        """Each gene of the world's rules: a Live tile (sent by the world and drawn by the page), a line in a species'
+        facts and the Rules page's "Now" example."""
+        from src.evolve import GENE_TILES
+        from src.rules import starting_rules
+        from src.creature import GENE_ATTRS as ATTRS
+        page, _ = self.page_files()
+        facts = self.function_of(page, "function speciesCard(")
+        genes = [k[5:-4] for k in starting_rules() if k.startswith("gene.") and k.endswith(".low")]
+        attr = lambda g: ATTRS.get(g, g)  # noqa: E731 (fear is fear_of_death on a creature)
+        self.assertEqual([g for g in genes if attr(g) not in GENE_TILES], [])
+        self.assertEqual([g for g in genes if not re.search(rf'geneTile\("[a-z_]+", "{attr(g)}", ', page)], [])
+        self.assertEqual([g for g in genes if f"g.{g})" not in facts and f"g.{g} " not in facts
+                          and f"f.{g}" not in facts and f"g.{g}," not in facts], [])
+        gene_now = page.split("const GENE_NOW = {", 1)[1].split("};", 1)[0]
+        self.assertEqual([g for g in genes if f"{g}:" not in gene_now], [])
+
     def test_small_animals_are_drawn_half_the_smallest_creature(self):  # the owner, 2026-11-28
         """A critter and a plankton are drawn as long as the smallest creature's radius: half its length (run in node,
         three.js and the page's module as the page loads them)."""
@@ -962,7 +980,7 @@ class TestControlRoom(unittest.TestCase):
         for words in ("Phyto", "Sarco", "Panto", "mys", "therium", "saurus", "ichthys", "cetus", "batrachus", "eats(", "lives("):
             self.assertIn(words, naming)
         table = page.split("const NAME_GENES = [", 1)[1].split("];\n", 1)[0]
-        self.assertEqual(table.count("\n  ["), 16)  # one row per gene of the spec's table
+        self.assertEqual(table.count("\n  ["), 20)  # one row per gene of the spec's table, and the four body genes
         self.assertNotIn("`species ${", page)
         self.assertNotIn('"first life"', page)
         self.assertIn("number ${", self.function_of(page, "function speciesCard("))

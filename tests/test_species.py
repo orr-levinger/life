@@ -18,6 +18,29 @@ def drift(creatures):
         c.meat_gut, c.grass_gut, c.armour = 1.0, 0.0, 1.0
 
 
+def world_genes():
+    """Every gene the world's rules have (`gene.<name>.low`)."""
+    from src.rules import starting_rules
+    return [k[5:-4] for k in starting_rules() if k.startswith("gene.") and k.endswith(".low")]
+
+
+class TestEveryGene(unittest.TestCase):  # the owner, 2026-11-28: "where are all the new genes?!"
+    def test_a_species_typical_member_has_every_gene(self):
+        w = make_world(NO_FOOD)
+        herd(w, 4)
+        w.species_book.look(w, 250)
+        self.assertEqual([g for g in world_genes() if g not in w.species_book.species[1]["now"]], [])
+
+    def test_a_species_splits_by_the_body_genes_too(self):
+        w = make_world(NO_FOOD)
+        everyone = herd(w)
+        for c in everyone[:6]:  # fast, long sprints, fat, a hard strike: nothing else apart
+            c.speed = c.stamina = c.reserve = c.strike = 1.0
+        w.species_book.look(w, 250)
+        self.assertEqual({c.species for c in everyone[:6]}, {2})
+        self.assertEqual({c.species for c in everyone[6:]}, {1})
+
+
 class TestSpecies(unittest.TestCase):
     def test_the_book_counts_species_alive(self):
         from src.species import SpeciesBook

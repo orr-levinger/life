@@ -771,7 +771,8 @@ const TILES = [
   ["mutation_size", "How much each changes"], ["grass_gut", "Grass gut"], ["meat_gut", "Meat gut"],
   ["calls", "Calls it can make"], ["kin", "Care for kin"],
   ["gills", "Gills"], ["lungs", "Lungs"], ["stealth", "Stealth"],
-  ["armour", "Armour"],
+  ["armour", "Armour"], ["speed", "Speed"], ["stamina", "Stamina"], ["reserve", "Reserve"], ["strike", "Strike"],
+  ["layers", "Brain layers"], ["eye_pixels", "Eye sharpness"], ["learning_speed", "Learning speed"],
 ];
 
 function makeTiles(state) {
@@ -900,6 +901,13 @@ function updateTiles(state) {
   geneTile("lungs", "lungs", 2, "", "Lungs: 1 walks at full speed on land, less walks slower; they cost upkeep");
   geneTile("kin", "kin", 2, "", "Care for kin: the share of what happens to one like it that it feels as its own");
   geneTile("calls", "calls", 1, "", "Calls it can make (0 to 10 kinds; what each means is up to evolution)");
+  geneTile("speed", "speed", 2, "", "Speed: fast muscles, top speed × (1 + this); armour at most 1 − this");
+  geneTile("stamina", "stamina", 2, "", "Stamina: 3 + 27 × this sprint steps in a row; living × (1 + this)");
+  geneTile("reserve", "reserve", 2, "", "Reserve: fat, a tank × (1 + this); moving × (1 + this ÷ 2)");
+  geneTile("strike", "strike", 2, "", "Strike: a lunge and a bite × (1 + 2 × this), then a rest; living × (1 + 0.3 × this)");
+  geneTile("layers", "layers", 1, "", "Brain layers (a learner's brain)");
+  geneTile("eye_pixels", "eye_pixels", 0, "", "Eye sharpness: pixels across its field of vision (each costs energy)");
+  geneTile("learning_speed", "learning_speed", 5, "", "Learning speed: how fast its brain learns from each step");
   const points = state.samples.filter((x) => x.energy !== null);
   const svg = state.tiles.querySelector("svg");
   if (points.length > 1) {
@@ -971,6 +979,8 @@ const INDEX = [
         ["coat bands:, learns fast", { body: { learning: 1, meat: 1 } }], ["eyes to the sides:, wide vision", { body: { width: 1 } }],
         ["big eyes:, sees far", { body: { reach: 1 } }], ["ears:, hears far", { body: { hearing: 1 } }],
         ["bone plates:, armour", { body: { meat: 1, armour: 1 } }]]],
+  ["", [["long, thin legs:, speed", { body: { speed: 1 } }], ["deep chest:, stamina", { body: { stamina: 1 } }],
+        ["round, fat body:, reserve", { body: { reserve: 1 } }], ["big jaws:, strike", { body: { meat: 1, strike: 1 } }]]],
   ["", [["duller coat:, stealth", { body: { meat: 1, stealth: 1 } }], ["throat sac:, calls", { body: { calls: 6 } }],
         ["pale blaze:, cares for kin", { body: { kin: 1 } }],
         ["cone:, what it sees", { ...PLAIN, vision_width: 110, vision_reach: 1.5, hearing: 0, senses: true }],
@@ -1571,7 +1581,9 @@ const WORKS_OUT = {
 };
 const GENE_NOW = { size: "size", vision_width: "vision_width", vision_reach: "vision_reach", hearing: "hearing",
                    fear: "fear_of_death", love: "love_of_babies", learns: "learns_from_others", neurons: "neurons", grass_gut: "grass_gut", meat_gut: "meat_gut", calls: "calls", kin: "kin", gills: "gills",
-                   lungs: "lungs", stealth: "stealth", armour: "armour",
+                   lungs: "lungs", stealth: "stealth", armour: "armour", speed: "speed", stamina: "stamina",
+                   reserve: "reserve", strike: "strike", layers: "layers", eye_pixels: "eye_pixels",
+                   learning_speed: "learning_speed",
                    mutations: "mutations", mutation_size: "mutation_size" };
 let ruleNow = { sizes: null, genes: null, values: {} };  // the creatures alive now and the rules' values, for the examples
 
@@ -1885,6 +1897,10 @@ const NAME_GENES = [  // gene, its range, the root and word when it went up, the
   ["size", 0.5, 2, "gigant", "giganteus", "pumil", "pumilus"],
   ["stealth", 0, 1, "occult", "occultus", "conspic", "conspicuus"],
   ["armour", 0, 1, "loric", "loricatus", "nud", "nudus"],
+  ["speed", 0, 1, "celer", "celer", "tard", "tardus"],
+  ["stamina", 0, 1, "dur", "durus", "fragil", "fragilis"],
+  ["reserve", 0, 1, "pingu", "pinguis", "macr", "macer"],
+  ["strike", 0, 1, "mord", "mordax", "mit", "mitis"],
   ["vision_width", 30, 120, "circum", "circumspectus", "angust", "angustus"],
   ["vision_reach", 1, 30, "ocul", "oculatus", "myop", "myops"],
   ["hearing", 0, 4, "aur", "auritus", "surd", "surdus"],
@@ -2028,7 +2044,8 @@ function speciesCard(id) {
     ["gave rise to", daughters.length ? daughters.join(", ") : "none yet"],
     ["what it is", `${eats(g)} (grass gut ${n(g.grass_gut)}, meat gut ${n(g.meat_gut)}); ${lives(g) === "both" ? "lives on land and in water" : `a ${lives(g)}`} (gills ${n(g.gills)}, lungs ${n(g.lungs)})${inWater(f) ? `; ${inWater(f)}` : ""}`],
     ["how smart", `earns ${n(f.smart)} energy for each 1 it spends; steers to food it sees ${f.to_food === null || f.to_food === undefined ? "-" : Math.round(f.to_food * 100) + " %"} of its moves`],
-    ["brain", `${range(f.layers, 1)} layers, ${range(f.neurons, 0)} neurons (smallest · typical · largest)`],
+    ["brain", `${range(f.layers, 1)} layers, ${range(f.neurons, 0)} neurons (smallest · typical · largest); learns at ${(g.learning_speed || 0).toPrecision(2)}`],
+    ["body", `speed ${n(g.speed)}, stamina ${n(g.stamina)}, reserve ${n(g.reserve)}, strike ${n(g.strike)}`],
     ["size", `${range(f.size)} (smallest · typical · largest); tank ${n(f.tank, 0)}; runs ${n(f.speed)} a step`],
     ["armour, stealth", `armour ${n(g.armour)}, stealth ${n(g.stealth)}`],
     ["eyesight", `${Math.round(g.eye_pixels || 0)} pixels sharp, ${n(g.vision_width, 0)}° wide, sees ${n(g.vision_reach, 1)} far`],

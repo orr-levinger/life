@@ -26,7 +26,9 @@ SEEN_GENES = ("size", "meat_gut", "gills", "stealth", "armour", "vision_width", 
               "fear", "love", "learns", "learning_speed", "mutations", "mutation_size", "neurons", "layers",
               "grass_gut", "lungs")
 FIRST_SEEN = 18  # the seen genes a brain had before the grass gut and lungs
-_GENE_ATTRS = {"fear": "fear_of_death", "love": "love_of_babies", "learns": "learns_from_others"}
+GENE_ATTRS = {"fear": "fear_of_death", "love": "love_of_babies", "learns": "learns_from_others"}  # a gene's name on a
+# creature, where it differs
+BODY_ONLY = ("speed", "stamina", "reserve", "strike")  # genes of the body others do not see (2026-11-28)
 
 
 def genes_table(creatures: Sequence["Creature"], world: Any) -> np.ndarray:
@@ -44,7 +46,7 @@ def genes_table(creatures: Sequence["Creature"], world: Any) -> np.ndarray:
                 share = (np.log10(np.maximum(values, 1e-300)) - math.log10(low)) / (math.log10(high) - math.log10(low))
                 out[:, k] = np.where(values > 0, np.clip(share, 0.0, 1.0), 0.0)
             continue
-        attr = _GENE_ATTRS.get(gene, gene)
+        attr = GENE_ATTRS.get(gene, gene)
         values = np.fromiter((getattr(c, attr, 0.0) or 0.0 for c in creatures), dtype=float, count=len(creatures))
         out[:, k] = np.clip((values - low) / (high - low), 0.0, 1.0) if high > low else 0.0
     return out

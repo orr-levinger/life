@@ -15,26 +15,36 @@ import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
 
-from .creature import SEEN_GENES, Creature, genes_table
+from .creature import BODY_ONLY, GENE_ATTRS, SEEN_GENES, Creature, genes_table
 
 FIRST = 1  # "first life": the first creatures and the soup's newcomers
 MIN_SPENT = 5.0  # a creature's earned ÷ spent counts once it has spent this much (as the page shows it)
 CAUSES = ("hunger", "attack", "age")
-_ATTRS = {"fear": "fear_of_death", "love": "love_of_babies", "learns": "learns_from_others"}
 
 
 def typical(members: Sequence[Creature], world: Any) -> Dict[str, float]:
     """Its members' genes, gene by gene: the mean (learning speed as the learner holds it), and its eye's sharpness."""
     out = {}
-    for gene in (*SEEN_GENES, "eye_pixels"):
+    for gene in (*SEEN_GENES, *BODY_ONLY, "eye_pixels"):
         if gene == "learning_speed":
             learner = getattr(world, "learner", None)
             values = [learner.lr(c.slot) for c in members if learner is not None and c.policy == "learner"
                       and c.slot is not None]
         else:
-            values = [float(getattr(c, _ATTRS.get(gene, gene), 0.0) or 0.0) for c in members]
+            values = [float(getattr(c, GENE_ATTRS.get(gene, gene), 0.0) or 0.0) for c in members]
         out[gene] = round(float(np.mean(values)), 6) if values else 0.0
     return out
+
+
+def _apart_table(creatures: Sequence[Creature], world: Any) -> np.ndarray:
+    """[creature, gene]: the genes a species splits by, each 0-1 by its range: the ones others see and the body's own
+    (the owner, 2026-11-28: "If the genes are the same, it's the same species")."""
+    body = np.zeros((len(creatures), len(BODY_ONLY)))
+    for k, gene in enumerate(BODY_ONLY):
+        low, high = world.rules[f"gene.{gene}.low"], world.rules[f"gene.{gene}.high"]
+        if high > low:
+            body[:, k] = np.clip((np.array([getattr(c, gene) for c in creatures]) - low) / (high - low), 0.0, 1.0)
+    return np.hstack([genes_table(creatures, world), body])
 
 
 def _spread(values: List[float]) -> List[float]:
@@ -89,7 +99,7 @@ class SpeciesBook:
         creatures = list(world.creatures)
         apart, group = world.rules["species_apart"], max(1, round(world.rules["species_group"]))
         if creatures:
-            genes = genes_table(creatures, world)
+            genes = _apart_table(creatures, world)
             numbers = np.array([c.species for c in creatures])
             for number in sorted(set(numbers.tolist())):
                 self._entry(number)

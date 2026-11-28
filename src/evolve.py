@@ -147,14 +147,25 @@ def world_now(world: World) -> Dict[str, Any]:
         "fruit": sum(f.fruit for f in world.foods), "births": world.births, "deaths": sum(world.deaths.values()), "time": time.time(),
         "rules": dict(world.rules),
         "sun": math.degrees(2.0 * math.pi * world.step_count / world.rules["day_steps"]) % 360.0,  # where the sun stands
-        "genes": {key: _spread([getattr(c, key) for c in alive if key != "neurons" or c.layers]) for key in GENE_TILES},
+        "genes": {key: _spread(_gene_values(world, key)) for key in GENE_TILES},
         "placed": world.placed,  # the owner's last creature to place: {seq, id} or {seq, why}
     }
 
 
 GENE_TILES = ("size", "neurons", "vision_width", "vision_reach", "hearing", "fear_of_death", "love_of_babies",
               "learns_from_others", "mutations", "mutation_size", "grass_gut", "meat_gut", "calls", "kin", "gills",
-              "lungs", "stealth", "armour")
+              "lungs", "stealth", "armour", "speed", "stamina", "reserve", "strike", "layers", "eye_pixels",
+              "learning_speed")  # every gene of the world (tests/test_viewer.py holds it)
+
+
+def _gene_values(world: World, key: str) -> List[float]:
+    """Each living creature's value of a gene: a brain's neurons only for a learner's (one that grows a brain), the
+    learning speed as the learner holds it."""
+    if key == "learning_speed":
+        learner = world.learner
+        return [learner.lr(c.slot) for c in world.creatures if learner is not None and c.policy == "learner"
+                and c.slot is not None]
+    return [getattr(c, key) for c in world.creatures if key not in ("neurons", "layers") or c.layers]
 
 
 def _spread(values: List[float]) -> Optional[List[float]]:

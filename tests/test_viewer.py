@@ -200,7 +200,7 @@ class TestControlRoom(unittest.TestCase):
         name = self.running_world()
         status, answer = self.server.post("/control", {"run": name, "rules": {"diet_bite": 9}})
         self.assertEqual((status, answer["error"]), (400, "A meat eater's hit takes more: × (1 + meat gut × this) can be at most 5"))
-        status, answer = self.server.post("/control", {"run": name, "rules": {"gene.size.low": 3}})
+        status, answer = self.server.post("/control", {"run": name, "rules": {"gene.size.low": 9}})
         self.assertEqual(status, 400)
         self.assertIsNone(read_control(self.root / name).rules)
         status, answer = self.server.post("/control", {"run": name, "rules": {"diet_bite": 0.5}})
@@ -544,11 +544,21 @@ class TestControlRoom(unittest.TestCase):
         self.assertIsNone(self.server.get(f"/now?run={name}"))  # none written yet
         self.assertEqual(self.server.status("/now?run=..%2F..%2Felsewhere"), 404)
 
-    def test_the_rules_page_works_out_size_by_its_powers(self):
-        with urllib.request.urlopen(self.server.base + "/") as response:
-            page = response.read().decode("utf-8")
-        for power in ("r.tank_power", "r.speed_power", "r.living_power"):
-            self.assertIn(power, page)  # "holds … energy" and the rest follow the size curves
+    def test_the_rules_page_works_out_size_as_the_world_does(self):
+        """The Rules page's "holds … energy", "bursts up to …" by size agree with src/body.py (run in node)."""
+        from src import body
+        from src.rules import starting_rules
+        page, _ = self.page_files()
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "node is needed to run the page's body")
+        rules = starting_rules()
+        code = ("const BODY = {" + page.split("const BODY = {", 1)[1].split("\n};\n", 1)[0] + "\n};\n"
+                + f"const r = {json.dumps({k: rules[k] for k in ('sprint_speed', 'size_kg')})};\n"
+                + "console.log(JSON.stringify([1, 2, 3, 5].map((s) => BODY.top(s, r))));")
+        out = subprocess.run([node, "-e", code], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        for got, size in zip(json.loads(out.stdout), (1, 2, 3, 5)):
+            self.assertAlmostEqual(got, body.top_speed(size, rules), places=9)
 
     def test_page_shows_care_for_kin(self):
         with urllib.request.urlopen(self.server.base + "/") as response:

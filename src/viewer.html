@@ -1546,15 +1546,21 @@ function ruleInput(rule) {  // one number box and its slider: a rule of the worl
     aria-label="${rule.words}: drag">`;
 }
 
+// A body by size as src/body.py works it out (nature's formulas; tests/test_viewer.py checks the two agree).
+const BODY = {
+  weight: (s) => s ** 3,
+  running: (kg) => 25.5 * kg ** 0.26 * (1 - Math.exp(-22 * kg ** -0.6)),  // Hirt et al. 2017, km/h for kg
+  top: (s, r) => r.sprint_speed * BODY.running(r.size_kg * s ** 3) / BODY.running(r.size_kg),
+};
 // What a rule works out to for a creature of size s (v: the rule's value, r: every value now), as the world computes it.
 const WORKS_OUT = {
-  tank: (v, s, r) => `holds ${(v * s ** r.tank_power).toFixed(0)} energy`,
+  tank: (v, s) => `holds ${(v * BODY.weight(s)).toFixed(0)} energy`,
   body_radius: (v, s) => `${(2 * v * s).toFixed(2)} wide`,
-  cruise_speed: (v, s, r) => `moves ${(v / s ** r.speed_power).toFixed(2)} a step`,
-  sprint_speed: (v, s, r) => `bursts up to ${Math.max(r.cruise_speed / s ** r.speed_power, v * Math.sqrt(s)).toFixed(2)} a step`,
+  cruise_speed: (v, s, r) => `moves ${(v * BODY.top(s, r) / r.sprint_speed).toFixed(2)} a step`,
+  sprint_speed: (v, s, r) => `bursts up to ${BODY.top(s, { ...r, sprint_speed: v }).toFixed(2)} a step`,
   corpse_energy: (v, s) => `leaves ${(v * s).toFixed(1)} food when it dies`,
-  step_cost: (v, s, r) => `pays ${(v * s ** r.living_power).toFixed(3)} a step`,
-  move_cost: (v, s) => `pays ${(v * s).toFixed(3)} a unit moved`,
+  step_cost: (v, s) => `pays ${(v * BODY.weight(s) ** 0.75).toFixed(3)} a step`,
+  move_cost: (v, s) => `pays ${(v * BODY.weight(s) ** 0.68).toFixed(3)} a unit moved`,
 };
 const GENE_NOW = { size: "size", vision_width: "vision_width", vision_reach: "vision_reach", hearing: "hearing",
                    fear: "fear_of_death", love: "love_of_babies", learns: "learns_from_others", neurons: "neurons", grass_gut: "grass_gut", meat_gut: "meat_gut", calls: "calls", kin: "kin", gills: "gills",

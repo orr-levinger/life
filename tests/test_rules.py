@@ -19,7 +19,7 @@ class TestRules(unittest.TestCase):
         self.assertIsNone(check(rules, "diet_bite", 0.3))
         self.assertIn("at most 5", check(rules, "diet_bite", 6.0))
         self.assertIn("at least 0", check(rules, "diet_bite", -1.0))
-        self.assertIn("lowest", check(rules, "gene.size.low", 3.0))  # above the gene's highest (2)
+        self.assertIn("lowest", check(rules, "gene.size.low", 9.0))  # above the gene's highest (8)
         self.assertIsNone(check(rules, "gene.size.low", 1.0))
         self.assertIn("unknown", check(rules, "no_such_rule", 1.0))
 

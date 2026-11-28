@@ -6,7 +6,8 @@ from unittest import mock
 import numpy as np
 
 from src.brain import N_SENSES
-from src.creature import Creature, full_tank
+from src.body import living_scale, moving_scale, tank as full_tank
+from src.creature import Creature
 from src.food import Food
 from src.policies import decide_all
 from src.learner import LEARNING_RATE, Learner, NetWeights
@@ -77,10 +78,10 @@ class TestCosts(unittest.TestCase):
         c.apply_action(("MOVE", (0.0, 0.0)), w)  # standing still
         self.assertFalse(c.moved)
 
-    def test_top_speed_grows_with_size(self):
+    def test_top_speed_follows_the_running_curve(self):  # src/body.py (2026-11-28)
         w = make_world()
         tops = [add(w, 5 + 10 * i, 10, size=size).top_speed for i, size in enumerate((0.5, 1.0, 2.0))]
-        self.assertEqual([round(t, 3) for t in tops], [0.566, 0.8, 1.131])
+        self.assertEqual([round(t, 3) for t in tops], [0.468, 0.8, 1.097])
 
     def test_cruising_costs_as_before(self):
         w = make_world()
@@ -93,8 +94,8 @@ class TestCosts(unittest.TestCase):
         c = add(w, 10, 10, size=2.0, energy=150.0)
         c.apply_action(("MOVE", (c.top_speed, 0.0)), w)
         cost = c.top_speed * TODAY_COSTS["move_cost"] * (c.top_speed / c.velocity) ** 2
-        self.assertAlmostEqual(c.energy, 150.0 - 2.0 * cost - living(2.0))  # a size-2 body pays twice
-        self.assertGreater(cost / (c.top_speed * TODAY_COSTS["move_cost"]), 20)  # far more than cruising
+        self.assertAlmostEqual(c.energy, 150.0 - moving_scale(2.0) * cost - living(2.0))  # a size-2 body: weight^0.68
+        self.assertGreater(cost / (c.top_speed * TODAY_COSTS["move_cost"]), 10)  # far more than cruising: (3.2)²
 
     def test_a_big_sprinter_catches_a_small_cruiser(self):
         w = make_world()
@@ -104,10 +105,12 @@ class TestCosts(unittest.TestCase):
         small.apply_action(("MOVE", (small.top_speed, 0.0)), w)  # running away as fast as it can
         self.assertLess(float(arc(big.p, small.p, w.radius)), gap)
 
-    def test_speed_is_a_quarter_over_the_root_of_size(self):
+    def test_cruising_follows_the_running_curve(self):  # src/body.py (2026-11-28): bigger cruises faster, to a peak
+        from src.body import cruise_speed
         w = make_world()
         speeds = [add(w, 5 + 10 * i, 10, size=size).velocity for i, size in enumerate((0.5, 1.0, 2.0))]
-        np.testing.assert_allclose(speeds, [0.25 / math.sqrt(0.5), 0.25, 0.25 / math.sqrt(2.0)])
+        np.testing.assert_allclose(speeds, [cruise_speed(s, w.rules) for s in (0.5, 1.0, 2.0)])
+        self.assertAlmostEqual(speeds[1], 0.25)
 
 
 
@@ -139,8 +142,8 @@ class TestSenseGenes(unittest.TestCase):
             c.apply_action(("MOVE", (0.1, 0.0)), w)
             spent.append(before - c.energy - senses(c))
         self.assertAlmostEqual(spent[0], TODAY_COSTS["step_cost"] * 1.0 + 0.1 * TODAY_COSTS["move_cost"] * 1.0)
-        self.assertAlmostEqual(spent[1], TODAY_COSTS["step_cost"] * 2.0 ** w.rules["living_power"]  # more, less than twice
-                               + 0.1 * TODAY_COSTS["move_cost"] * 2.0)  # moving: twice
+        self.assertAlmostEqual(spent[1], TODAY_COSTS["step_cost"] * living_scale(2.0)  # weight^0.75: 4.8 ×
+                               + 0.1 * TODAY_COSTS["move_cost"] * moving_scale(2.0))  # weight^0.68: 4.1 ×
 
     def test_vision_and_hearing_are_priced_apart(self):
         w = make_world()
@@ -205,7 +208,7 @@ class TestSenseGenes(unittest.TestCase):
                 w.step()
             baby = next(c for c in w.creatures if c.parent_id == parent.id)
             moves.append(abs(baby.size - 1.0))
-        self.assertLessEqual(max(moves), 0.4 * 1.5 + 1e-9)  # 40 % of its range, 0.5-2
+        self.assertLessEqual(max(moves), 0.4 * 7.0 + 1e-9)  # 40 % of its range, 1-8
         self.assertGreater(max(moves), 0.1)
 
     def test_a_gene_changes_by_a_share_of_its_range_never_of_itself(self):

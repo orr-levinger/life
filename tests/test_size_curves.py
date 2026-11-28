@@ -1,5 +1,5 @@
-"""Size by curves (spec decision 1): a bigger body holds more than its size in energy and costs less than its size to
-keep, but is slower, lives longer and is easier to notice."""
+"""Size by curves: since 2026-11-28 nature's (src/body.py: tank by weight, living by weight^0.75, speed by the animals'
+running curve); a bigger body lives longer and is easier to notice."""
 import math
 import unittest
 from dataclasses import replace
@@ -20,27 +20,25 @@ def quiet(world):
 
 
 class TestSizeCurves(unittest.TestCase):
-    def test_the_tank_grows_faster_than_the_size(self):
+    def test_the_tank_grows_with_weight(self):  # nature's formulas (2026-11-28, src/body.py)
         w = make_world()
         for size in SIZES:
             c = add(w, 10, 10, size=size)
-            self.assertAlmostEqual(c.max_energy, w.rules["tank"] * size ** w.rules["tank_power"])
-        self.assertEqual(w.rules["tank_power"], 1.3)
+            self.assertAlmostEqual(c.max_energy, w.rules["tank"] * size ** 3)
 
-    def test_living_costs_less_than_the_size(self):
+    def test_living_grows_as_weight_to_three_quarters(self):
         w = quiet(make_world(NO_FOOD))
         for size in SIZES:
-            c = add(w, 10, 10, size=size, energy=20.0)  # within even the smallest tank
+            c = add(w, 10, 10, size=size, energy=10.0)  # within even the smallest tank (12.5 at size 0.5)
             c.apply_action(("EAT", None), w)
-            self.assertAlmostEqual(20.0 - c.energy, TODAY_COSTS["step_cost"] * size ** w.rules["living_power"])
-        self.assertEqual(w.rules["living_power"], 0.75)
+            self.assertAlmostEqual(10.0 - c.energy, TODAY_COSTS["step_cost"] * (size ** 3) ** 0.75)
 
-    def test_a_bigger_body_cruises_slower(self):
+    def test_cruising_follows_the_running_curve(self):
+        from src.body import cruise_speed
         w = make_world()
         for size in SIZES:
             c = add(w, 10, 10, size=size)
-            self.assertAlmostEqual(c.velocity, w.rules["cruise_speed"] / size ** w.rules["speed_power"])
-        self.assertEqual(w.rules["speed_power"], 0.5)
+            self.assertAlmostEqual(c.velocity, cruise_speed(size, w.rules))
 
     def test_a_bigger_body_lives_longer(self):
         for size in SIZES:

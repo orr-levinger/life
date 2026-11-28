@@ -55,8 +55,9 @@ LIVING = TODAY_COSTS["step_cost"] + SENSES  # a step alive, size 1, today's sens
 
 
 def living(size: float) -> float:
-    """A step alive for a body of `size` with today's senses: a bigger body pays more, less than its size."""
-    return TODAY_COSTS["step_cost"] * size ** rule("living_power").start + SENSES
+    """A step alive for a body of `size` with today's senses: weight^0.75 (src/body.py)."""
+    from src.body import living_scale
+    return TODAY_COSTS["step_cost"] * living_scale(size) + SENSES
 
 
 def make_world(settings: Settings = NO_FOOD, seed: int = 0, evolving: bool = True, learner=None,

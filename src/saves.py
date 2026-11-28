@@ -170,6 +170,16 @@ def _no_algae_before(about: Dict[str, Any]) -> None:
         saved.setdefault("algae", False)
 
 
+def _bodies_by_nature(about: Dict[str, Any]) -> None:
+    """A save of before bodies followed nature's formulas (2026-11-28): the old size powers dropped; its creatures keep
+    their sizes, its babies held to the new range (1 to 8)."""
+    if "tank_power" not in about["rules"]:  # saved since: its rules are today's, the owner's changes kept
+        return
+    for name in ("tank_power", "living_power", "speed_power", "gene.size.low", "gene.size.high", "gene.size.new_low",
+                 "gene.size.new_high"):
+        about["rules"].pop(name, None)
+
+
 def _no_year(about: Dict[str, Any]) -> None:
     """A save of when food rose and fell over a year (before 2026-11-28): day and night replace the year."""
     for name in ("season_depth", "year_steps"):
@@ -246,6 +256,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
     _grass_by_patch(about)
     _no_algae_before(about)
     _no_year(about)
+    _bodies_by_nature(about)
     rules = {**starting_rules(), **about["rules"]}  # a rule born after the save starts at its start value
     if "step_cost" not in about["rules"]:  # saved before the costs were rules (2026-11-27): it keeps the costs it paid
         for name in COST_NAMES:

@@ -34,17 +34,28 @@ spawning like food, no size limit, their look) and this plan approved by the own
 
 ### Task 1: The body by nature's formulas
 
+Decided before step 1, the owner, 2026-11-28 (asked whether the exam's test world keeps today's straight-line bodies
+so its scores stay comparable): "I'm fine with the line changes ... I'll start a new world. Don't mind the history."
+So the exam takes the new bodies too: `EXAM_BODIES` loses `tank_power`, `living_power` and `speed_power`, and
+`src/exam.py` uses `src/body.py`.
+
 **Files:** Create `src/body.py`. Modify `src/rules.py` (`gene.size` 1 to 8, newcomers 1 to 2; `Rule("size_kg", "body",
 "A size-1 creature weighs this many kg", 10.0, 1.0, 100.0)`; the old `tank_power`, `living_power`, `speed_power`
 rules removed), `src/creature.py` (tank, living, moving, top speed, cruise and bite from `src/body.py`), `src/saves.py`
 (the removed rules dropped from a save), the tests that hold today's size numbers. Test `tests/test_body.py` (new).
 
-- [ ] Step 1: tests first (`tests/test_body.py`): tank 100, 800, 2,700; living × 1, 4.76, 11.8; moving × 1, 4.11,
+- [x] Step 1: tests first (`tests/test_body.py`): tank 100, 800, 2,700; living × 1, 4.76, 11.8; moving × 1, 4.11,
   9.41; top speed 0.80, 1.10, 1.01 and the peak at size 2; bite 1, 4.29, 10.0 (sizes 1, 2, 3); a creature's
   `max_energy`, `velocity`, `top_speed` from them. Run `python -m unittest tests.test_body` → FAIL.
-- [ ] Step 2: the changes; the older tests holding today's numbers moved to the new formulas. Run `python -m unittest
+- [x] Step 2: the changes; the older tests holding today's numbers moved to the new formulas. Run `python -m unittest
   tests.test_body tests.test_world_rules tests.test_saves tests.test_guts tests.test_diet` → OK.
-- [ ] Step 3: `python scripts/run_tests.py` → OK under 300 s; commit "The body by nature's formulas".
+- [x] Step 3: `python scripts/run_tests.py` → OK under 300 s; commit "The body by nature's formulas".
+  Done 2026-11-28: every file passes alone (`test_body` 9 OK; the moved ones in `test_world_rules`, `test_size_curves`,
+  `test_guts`, `test_exam`, `test_rules`, `test_viewer`, `test_senses`, `helpers`); the whole suite over 300 s with
+  `test_world_rules` still running (alone OK). Also: the Rules page's size examples use `BODY` (a node test checks
+  it against `src/body.py`); the old save keeps its actions but not its exact energies (the owner: "Don't mind the
+  history"); the saves converter touches only saves from before (a first version dropped today's size rules: found
+  by `test_rules_are_kept_in_a_save`).
 
 ### Task 2: Speed, Stamina, Reserve, Strike
 

@@ -15,7 +15,8 @@ from typing import Any, List, Optional, Sequence, Tuple
 import numpy as np
 
 from .brain import Brain
-from .creature import Creature, full_tank
+from . import body
+from .creature import Creature
 from .sphere import random_point
 from .rules import TODAY_COSTS, Rules, starting_rules
 from .settings import Settings
@@ -23,8 +24,8 @@ from .world import World
 
 
 
-EXAM_BODIES = {"tank_power": 1.0, "living_power": 1.0, "speed_power": 1.0, "lifespan_power": 0.0, "heard_power": 0.0,
-               "seen_power": 0.0}  # the exam's bodies grow in straight lines with size, as before size curves
+EXAM_BODIES = {"lifespan_power": 0.0, "heard_power": 0.0, "seen_power": 0.0}  # the exam's lifespans and senses as before
+# size curves; its bodies by nature's formulas as the world's (the owner, 2026-11-28: "Don't mind the history")
 
 
 def exam_settings(rules: Rules) -> Settings:
@@ -63,7 +64,7 @@ def _exam_world(policy: str, brains: Sequence[Any], sizes: Sequence[float], seed
     spots = random.Random(seed)
     for slot, (brain, size) in enumerate(zip(brains, sizes)):
         spot = random_point(spots)
-        full = full_tank(size, world.rules)
+        full = body.tank(size, world.rules)
         world.add_creature(Creature(world.next_id(), spot, size, full * rules["exam_start_share"], policy,
                                     brain if policy == "brain" else None,
                                     slot=slot if policy == "learner" else None, rules=world.rules))

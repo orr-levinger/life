@@ -82,7 +82,8 @@ class TestGuts(unittest.TestCase):
         c.grass_gut, c.meat_gut, c.gills, c.lungs = 1.0, 0.5, 0.2, 1.0
         c.stealth = c.armour = 0.0
         c.apply_action(("MOVE", (0.0, 0.0)), w)
-        body = 0.1 * c.size ** w.rules["living_power"]
+        from src.body import living_scale
+        body = 0.1 * living_scale(c.size)  # weight^0.75
         self.assertAlmostEqual(40.0 - c.energy, body * (1 + 1.5 * 0.15) * (1 + 1.2 * 0.15))
 
     def test_a_baby_inherits_the_four_genes(self):
@@ -110,8 +111,8 @@ class TestGuts(unittest.TestCase):
             w.step()
         before = json.loads((BEFORE / "after_3_steps.json").read_text())
         self.assertEqual({str(c.id): c.last_action for c in w.creatures}, before["actions"])
-        for c in w.creatures:
-            self.assertAlmostEqual(c.energy, before["energies"][str(c.id)], places=9)
+        # its energies are no longer the old code's: since 2026-11-28 its bodies follow nature's formulas (the owner:
+        # "Don't mind the history")
 
     def test_a_brain_of_before_chooses_the_same(self):
         self.assertEqual(N_SENSES, 200)

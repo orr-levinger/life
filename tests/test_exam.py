@@ -40,8 +40,9 @@ class TestExam(unittest.TestCase):
         from src.rules import starting_rules
         world = _exam_world("random", [None, None], [1.0, 2.0], 0, starting_rules())
         self.assertEqual(world.radius, 10.9)  # its own small planet (the 50 × 30 exam's ground), whatever a new one's
-        self.assertEqual([c.max_energy for c in world.creatures], [100.0, 200.0])  # its bodies as they were
-        self.assertAlmostEqual(world.creatures[1].velocity, 0.125)
+        self.assertEqual([c.max_energy for c in world.creatures], [100.0, 800.0])  # bodies by nature: the owner, 2026-11-28
+        from src.body import cruise_speed
+        self.assertAlmostEqual(world.creatures[1].velocity, cruise_speed(2.0, world.rules))
 
     def test_copies_start_identical(self):
         with_brains, with_walkers = exam_worlds(brains(3), [0.5, 1.0, 2.0], seed=4, rules=RULES)

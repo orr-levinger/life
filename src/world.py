@@ -11,7 +11,8 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Set, Tupl
 import numpy as np
 
 from .brain import Brain
-from .creature import Creature, alike, full_tank, kin_genes, similarity
+from . import body
+from .creature import Creature, alike, kin_genes, similarity
 from .sphere import arc, exp_map, local_frame, random_point, walk
 from .food import Food
 from .policies import Action, decide_all
@@ -122,7 +123,7 @@ class World:
             elif name in EDITABLE_GENES:
                 setattr(creature, name, float(value))
         if "size" in genes:
-            creature.max_energy = full_tank(creature.size, self.rules)
+            creature.max_energy = body.tank(creature.size, self.rules)
             creature.radius = creature.size * self.rules["body_radius"]
             creature.energy = min(creature.energy, creature.max_energy)
         if "layers" in genes and creature.policy == "learner":

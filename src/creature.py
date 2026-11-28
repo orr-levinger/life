@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, Optional, Sequence, Tuple
 
 import numpy as np
 
+from . import body
 from .sphere import arc, bearing, local_frame, walk
 from .rules import HAND_MADE, Rules, rule, starting_rules
 from .settings import TODAY_SENSES
@@ -92,9 +93,6 @@ def is_family(a: Creature, b: Creature) -> bool:
 
 
 
-def full_tank(size: float, rules: Rules) -> float:
-    """The energy a body of `size` holds: more than its size (the tank × size to the tank power)."""
-    return rules["tank"] * size ** rules["tank_power"]
 
 
 class Creature:
@@ -125,7 +123,7 @@ class Creature:
         self.generation = generation
 
         self.rules = starting_rules() if rules is None else rules
-        self.max_energy = full_tank(size, self.rules)
+        self.max_energy = body.tank(size, self.rules)
         self.energy = min(energy, self.max_energy)
         self.radius = size * self.rules["body_radius"]
         self.vision_width = vision_width  # degrees of its vision cone: a gene
@@ -168,13 +166,13 @@ class Creature:
 
     @property
     def velocity(self) -> float:
-        """Cruising speed: small ones are faster."""
-        return self.rules["cruise_speed"] / self.size ** self.rules["speed_power"] * self._armoured()
+        """Cruising speed: by its size, as its top speed (src/body.py)."""
+        return body.cruise_speed(self.size, self.rules) * self._armoured()
 
     @property
     def top_speed(self) -> float:
-        """Sprinting: big ones are faster, for a price; never below cruising."""
-        return max(self.velocity, self.rules["sprint_speed"] * math.sqrt(self.size) * self._armoured())
+        """Sprinting: by the animals' running curve for its weight (src/body.py); never below cruising."""
+        return max(self.velocity, body.top_speed(self.size, self.rules) * self._armoured())
 
     def _armoured(self) -> float:
         """Its speed's share for its armour: 1 - armour × the armour slowness."""
@@ -227,7 +225,7 @@ class Creature:
         else:
             raise ValueError(f"unknown action {kind!r}")
         cost = world.cost
-        living = (cost("step_cost") * self.size ** self.rules["living_power"]  # a bigger body pays more, less than its size
+        living = (cost("step_cost") * body.living_scale(self.size)  # weight^0.75: a bigger body pays more, less than its weight
                   * (1.0 + self.stealth * cost("stealth_cost"))  # and stealth costs
                   * (1.0 + self.armour * cost("armour_cost"))  # and armour costs
                   * (1.0 + (self.grass_gut + self.meat_gut) * cost("gut_cost"))  # and its guts
@@ -268,7 +266,7 @@ class Creature:
             self._spend(world.cost("eat_miss"), world)
             self.last_action = "EAT_MISS"
             return
-        amount = min(self.rules["bite"], food.energy)
+        amount = min(body.bite(self.size, self.rules), food.energy)  # a bigger mouth takes more
         food.energy -= amount
         gained = amount * (self.meat_gut * self.rules["meat_value"] if food.meat else self.grass_gut)  # its gut for that food; meat richer
         self.energy += gained
@@ -301,7 +299,7 @@ class Creature:
         self.p = to
         self.moved = distance > 0  # a step that went somewhere makes a sound
         sprint = max(1.0, distance / max(cruise, 1e-9)) ** world.cost("sprint_power")  # faster than cruising costs more
-        cost = distance * world.cost("move_cost") * self.size * sprint * home  # a bigger body pays more to move
+        cost = distance * world.cost("move_cost") * body.moving_scale(self.size) * sprint * home  # weight^0.68
         self.energy -= cost
         self._spend(cost, world)
         self.last_action = "MOVE"

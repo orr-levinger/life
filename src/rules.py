@@ -97,9 +97,7 @@ RULES = (
     Rule("body_radius", "body", "Body radius, × size", 0.2, 0.05, 1.0),
     Rule("cruise_speed", "body", "Cruising speed, ÷ size", 0.25, 0.05, 1.0),
     Rule("sprint_speed", "body", "Sprint top speed, × √size", 0.8, 0.1, 3.0),
-    Rule("tank_power", "body", "Energy tank grows as size to this power", 1.3, 0.5, 2.0),
-    Rule("living_power", "body", "Living cost grows as size to this power", 0.75, 0.3, 1.5),
-    Rule("speed_power", "body", "Cruising speed falls as size to this power", 0.5, 0.0, 1.5),
+    Rule("size_kg", "body", "A size-1 creature weighs this many kg (its weight is size³ × this)", 10.0, 1.0, 100.0),
     Rule("lifespan_power", "body", "Lifespan grows as size to this power", 0.5, 0.0, 1.5),
     Rule("heard_power", "body", "A mover is heard within the hearing × its size to this power", 1.0, 0.0, 2.0),
     Rule("seen_power", "body", "A body is seen within the reach × its size to this power", 0.5, 0.0, 2.0),
@@ -179,7 +177,7 @@ RULES = (
     Rule("auto_target", "auto", "Auto aims at this many alive", 480.0, 10.0, 600.0),
     Rule("auto_hunters_at", "auto", "Auto switches hunters on at this difficulty", 24.0, 0.0, 200.0),
     Rule("auto_every", "auto", "Auto looks every this many steps", 500.0, 100.0, 5000.0),
-) + _gene("size", "Size", 0.5, 2.0, (0.1, 5.0), new=(0.5, 2.0)) \
+) + _gene("size", "Size", 1.0, 8.0, (0.5, 20.0), new=(1.0, 2.0)) \
   + _gene("vision_width", "Vision width (degrees)", 30.0, 120.0, (1.0, 120.0), new=(30.0, 120.0)) \
   + _gene("vision_reach", "Vision reach", 1.0, 30.0, (0.1, 50.0), new=(1.0, 10.0)) \
   + _gene("hearing", "Hearing", 0.0, 4.0, (0.0, 20.0), new=(0.0, 4.0)) \
@@ -246,12 +244,9 @@ MEANS = {
     "breath_cost": "What keeping gills and lungs costs: living × (1 + (gills + lungs) × this). 0.15: both full cost "
                    "30 % more living.",
     "baby_share": "When it has a baby, this share of its energy goes into the baby (0.4 = 40 %).",
-    "tank_power": "How much more energy a bigger body holds: its tank is the tank × size to this power (1.3: twice the "
-                  "size holds about 2.5 times the energy).",
-    "living_power": "How much more a bigger body pays to stay alive: the living cost × size to this power (0.75: twice "
-                    "the size pays about 1.7 times).",
-    "speed_power": "How much slower a bigger body cruises: the cruising speed ÷ size to this power (0.5: twice the size "
-                   "is about 0.7 times as fast).",
+    "size_kg": "What a size-1 creature weighs; a body weighs size³ × this. Its tank grows with its weight, its living "
+               "as weight^0.75, its moving as weight^0.68, its top speed by the running curve of the animals (fastest "
+               "near 89 kg), its bite as weight^0.7 (src/body.py: nature's numbers).",
     "lifespan_power": "How much longer a bigger body lives: its lifespan × size to this power (0.5: twice the size lives "
                       "about 1.4 times as long).",
     "heard_power": "How far a moving body is heard: the listener's hearing × the mover's size to this power (1: half "

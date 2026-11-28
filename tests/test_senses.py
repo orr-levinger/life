@@ -5,7 +5,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from src.creature import Creature, full_tank, is_family
+from src.body import tank as full_tank
+from src.creature import Creature, is_family
 from src.food import Food
 from src.brain import N_SENSES
 from src.rules import starting_rules

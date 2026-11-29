@@ -96,7 +96,7 @@ def save_world(path: Path, world: World, dial: Dial, extra: Dict[str, Any]) -> N
                        "hurt": None if c.hurt is None else list(c.hurt)}
                       for c, brain in zip(world.creatures, brain_of)],
         "foods": [{"p": list(map(float, f.p)), "energy": f.energy, "remaining_duration": f.remaining_duration, "fruit": f.fruit,
-                   "algae": f.algae, "critter": f.critter, "full": f.full,
+                   "algae": f.algae, "critter": f.critter, "full": f.full, "key": f.key,
                    "heading": None if f.heading is None else list(map(float, f.heading)),
                    "meat": f.meat, "radius": f.radius} for f in world.foods],  # a food keeps the radius it was made with as it is eaten
         "calls": [{"id": c.id, "p": list(map(float, c.p)), "size": c.size, "meat_gut": c.meat_gut, "gills": c.gills,
@@ -136,6 +136,7 @@ def _food(saved: Dict[str, Any]) -> Food:
                 algae=saved["algae"], critter=saved["critter"])
     food.radius, food.full = saved["radius"], saved["full"]
     food.heading = None if saved["heading"] is None else np.array(saved["heading"])
+    food.key = saved["key"]
     return food
 
 
@@ -182,6 +183,7 @@ def _no_critters_before(about: Dict[str, Any]) -> None:
     for saved in about["foods"]:
         saved.setdefault("critter", None)
         saved.setdefault("heading", None)
+        saved.setdefault("key", None)
         saved.setdefault("full", saved["radius"] / RADIUS_PER_ENERGY)
     dial = about.get("dial") or {}
     for settings in (about["settings"], dial.get("settings"), *dial.get("taken", [])):

@@ -130,8 +130,8 @@ RULES = (
     Rule("algae_beds", "world", "Algae beds a new world gets in its water", 100.0, 0.0, 400.0),
     Rule("critters_per_step", "world", "New small animals tried a step, of each kind", 2.0, 0.0, 50.0),
     Rule("critter_energy", "world", "A small animal's meat", 50.0, 1.0, 500.0),
-    Rule("critter_speed", "world", "How far a critter goes a step", 0.5, 0.0, 3.0),
-    Rule("plankton_speed", "world", "How far a plankton goes a step", 0.3, 0.0, 3.0),
+    Rule("critter_speed", "world", "How far a critter goes a step", 0.25, 0.0, 3.0),  # a size-1 cruise (2026-11-29)
+    Rule("plankton_speed", "world", "How far a plankton goes a step", 0.15, 0.0, 3.0),
     Rule("lone_trees", "world", "Lone trees a new world gets anywhere on its land, besides its forests", 40.0, 0.0, 200.0),
     Rule("armour_strength", "body", "A hit takes × (1 - armour × this) from an armoured body", 0.7, 0.0, 1.0),
     Rule("armour_slow", "body", "Armour slows: speed × (1 - armour × this)", 0.3, 0.0, 1.0),

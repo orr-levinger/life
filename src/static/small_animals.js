@@ -37,3 +37,10 @@ const LENGTH = Object.fromEntries(Object.entries(SMALL_ANIMALS).map(([kind, geom
 // How much to scale a small animal's model so it is as long as the smallest creature's radius (`smallest`, from the
 // world's rules): half that creature's length, a creature being drawn 2 radii long.
 export function smallAnimalScale(kind, smallest) { return smallest / LENGTH[kind]; }
+
+// Where each food of `now` was in the picture `before` (a small animal, found by its own key), or null (a new one,
+// or any other food): the page glides a small animal from there, as it glides a creature (the owner, 2026-11-29).
+export function earlierPoints(before, now) {
+  const was = new Map((before ? before.foods : []).filter((f) => f.critter && f.key != null).map((f) => [f.key, f.p]));
+  return now.foods.map((f) => (f.critter && f.key != null && was.has(f.key) ? was.get(f.key) : null));
+}

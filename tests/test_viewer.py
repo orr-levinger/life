@@ -563,6 +563,25 @@ class TestControlRoom(unittest.TestCase):
         gene_now = page.split("const GENE_NOW = {", 1)[1].split("};", 1)[0]
         self.assertEqual([g for g in genes if f"{g}:" not in gene_now], [])
 
+    def test_small_animals_glide_from_where_they_were(self):  # the owner, 2026-11-29: "jumping frame by frame"
+        """The page finds each small animal's point in the picture before by its key (run in node); a new one has
+        none, so it is drawn where it is."""
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "node is needed to run the page's module")
+        static = (Path(__file__).resolve().parent.parent / "src" / "static").as_uri()
+        hook = ("export async function resolve(s, c, n) { if (s === 'three') return n('%s/three.module.min.js', c); "
+                "if (s.startsWith('/static/')) return n('%s/' + s.slice(8), c); return n(s, c); }" % (static, static))
+        before = {"foods": [{"p": [1, 0, 0], "critter": "land", "key": 7}, {"p": [0, 1, 0], "key": None}]}
+        now = {"foods": [{"p": [0, 0, 1], "key": None}, {"p": [0.9, 0.1, 0], "critter": "land", "key": 7},
+                         {"p": [0, 0, -1], "critter": "water", "key": 8}]}
+        code = ("import { register } from 'node:module';\n"
+                f"register('data:text/javascript,' + encodeURIComponent({json.dumps(hook)}));\n"
+                f"const m = await import('{static}/small_animals.js');\n"
+                f"console.log(JSON.stringify(m.earlierPoints({json.dumps(before)}, {json.dumps(now)})));")
+        out = subprocess.run([node, "--input-type=module", "-e", code], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(json.loads(out.stdout), [None, [1, 0, 0], None])
+
     def test_small_animals_are_drawn_half_the_smallest_creature(self):  # the owner, 2026-11-28
         """A critter and a plankton are drawn as long as the smallest creature's radius: half its length (run in node,
         three.js and the page's module as the page loads them)."""

@@ -42,6 +42,7 @@ class Food:
         self.algae = algae  # grown by an algae bed, in the water (a plant all the same)
         self.critter = critter  # a small animal on the move ("land" or "water", src/critters.py); None once caught
         self.heading: Optional[np.ndarray] = None  # the way a small animal goes (flat to the ground)
+        self.key: Optional[int] = None  # a small animal's own number: the page glides it by it
         self.full = energy  # the energy it was made with
 
         self.radius = RADIUS_PER_ENERGY * self.energy  # as made: it keeps this radius as it is eaten

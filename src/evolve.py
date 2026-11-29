@@ -122,7 +122,7 @@ def world_view(world: World, follow: Optional[int] = None) -> Dict[str, Any]:
                        "brain": world.learner.brain_size(c.slot) if c.policy == "learner" else None,
                        "learning_speed": world.learner.lr(c.slot) if c.policy == "learner" else None} for c in world.creatures],
         "foods": [{"p": [round(float(v), 6) for v in f.p], "radius": round(f.radius, 3), "fruit": f.fruit, "meat": f.meat,
-                   "algae": f.algae, "critter": f.critter,
+                   "algae": f.algae, "critter": f.critter, "key": f.key,
                    "heading": None if f.heading is None else [round(float(v), 3) for v in f.heading],
                    "left": round(f.left, 3)}  # the share of it not yet eaten: drawn smaller as it goes
                   for f in world.foods],

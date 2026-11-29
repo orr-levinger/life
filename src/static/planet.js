@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { OrbitControls } from "/static/OrbitControls.js";
 import { mergeGeometries } from "/static/BufferGeometryUtils.js";
 import { BEASTS, NEAR, DOT } from "/static/beasts.js";
-import { SMALL_ANIMALS, smallAnimalScale } from "/static/small_animals.js";
+import { SMALL_ANIMALS, earlierPoints, smallAnimalScale } from "/static/small_animals.js";
 export { bodyPicture, speciesPicture, genesPicture } from "/static/beasts.js";  // the legend's, the species' and the
 // Make page's bodies (the page has only this module)
 
@@ -257,7 +257,7 @@ export function updatePlanet(picture, before, t, options) {
   const followed = state.follow === null ? null : placed.find((x) => x.c.id === state.follow);
   const sensed = followed && state.view === "eyes" ? sensedBy(followed.c, picture) : null;  // its eyes: only what it senses
   state.lastPlaced = placed;
-  drawFood(picture, R, sensed);
+  drawFood(picture, R, sensed, before, t);
   drawBeasts(placed, R, sensed, followed, options || {});
   steer(followed, R);
 }
@@ -279,9 +279,10 @@ function showWater(run, R) {
   }, undefined, () => {});  // a world without water (or from before it): no picture, no water
 }
 
-function drawFood(picture, R, sensed) {
+function drawFood(picture, R, sensed, before, t) {
   const lists = { plant: [], fruit: [], meat: [], algae: [], critter: [], plankton: [] };
-  picture.foods.forEach((f, i) => { if (!sensed || sensed.foods.has(i)) lists[foodKind(f)].push(f); });
+  const was = earlierPoints(before, picture);  // a small animal glides from where it was
+  picture.foods.forEach((f, i) => { if (!sensed || sensed.foods.has(i)) lists[foodKind(f)].push({ ...f, was: was[i] }); });
   const o = new THREE.Object3D(), sun = picture.sun ? v3(picture.sun) : null;
   for (const [kind, list] of Object.entries(lists)) {
     let mesh = state.food[kind];
@@ -292,7 +293,8 @@ function drawFood(picture, R, sensed) {
     }
     list.forEach((f, i) => {
       if (f.critter) {  // a small animal on the move: half the smallest creature's length, facing its way, on the ground
-        standOn(o, v3(f.p), R, 0, f.heading ? v3(f.heading) : null); o.scale.setScalar(smallAnimalScale(kind, picture.smallest));
+        const p = f.was ? slerp(v3(f.was).normalize(), v3(f.p).normalize(), t) : v3(f.p);
+        standOn(o, p, R, 0, f.heading ? v3(f.heading) : null); o.scale.setScalar(smallAnimalScale(kind, picture.smallest));
         o.updateMatrix();
         mesh.setMatrixAt(i, o.matrix);
         return;

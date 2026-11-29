@@ -52,7 +52,20 @@ class TestCritters(unittest.TestCase):
         before = float(arc(hunter.p, one.p, w.radius))
         for _ in range(5):
             critters.step(w)
-        self.assertGreater(float(arc(hunter.p, one.p, w.radius)), before + 2.0)  # 0.5 a step, away
+        self.assertGreater(float(arc(hunter.p, one.p, w.radius)), before + 1.0)  # 0.25 a step, away
+
+    def test_their_speeds(self):  # the owner, 2026-11-29: "they seem to move way too fast"
+        from src.rules import starting_rules
+        rules = starting_rules()
+        self.assertEqual((rules["critter_speed"], rules["plankton_speed"]), (0.25, 0.15))  # a size-1 cruise; slower
+
+    def test_each_has_its_own_key(self):  # the page glides each by it
+        w = make_world(replace(NO_FOOD, max_critters=5.0, max_plankton=0.0))
+        for _ in range(5):
+            critters.replenish(w)
+        keys = [f.key for f in w.foods if f.critter]
+        self.assertEqual(len(set(keys)), 5)
+        self.assertTrue(all(k is not None for k in keys))
 
     def test_a_caught_one_lies_as_meat(self):
         w = make_world(replace(NO_FOOD, max_critters=0.0, max_plankton=0.0))
@@ -119,6 +132,7 @@ class TestCritters(unittest.TestCase):
             loaded, _, _ = load_world(path, learner_seed=0)
         self.assertEqual(sorted(f.critter or "" for f in loaded.foods), sorted(f.critter or "" for f in w.foods))
         np.testing.assert_allclose([f.heading for f in loaded.foods if f.critter], [f.heading for f in w.foods if f.critter])
+        self.assertEqual([f.key for f in loaded.foods], [f.key for f in w.foods])
 
 
 if __name__ == "__main__":

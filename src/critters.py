@@ -6,6 +6,7 @@ still as a corpse (src/creature.py, `_eat`).
 """
 from __future__ import annotations
 
+import itertools
 import math
 import random
 from typing import TYPE_CHECKING, Optional
@@ -25,6 +26,7 @@ FLEE = 4.0  # it runs from the nearest creature within this distance
 RADIUS = 0.15  # how big one is (eaten: what it was made with is `Food.full`)
 TOGETHER, MIDDLE, APART, WANDER = 0.5, 0.3, 0.6, 0.3  # how much each pull turns it in a step
 KINDS = (("land", "max_critters", "critter_speed"), ("water", "max_plankton", "plankton_speed"))
+_KEYS = itertools.count(1)  # each small animal's own number, for the page to glide it (only the drawing uses it)
 
 
 def _tangent(p: np.ndarray, v: np.ndarray) -> np.ndarray:
@@ -38,6 +40,7 @@ def critter(p: np.ndarray, kind: str, world: World, rng: random.Random) -> Food:
     """A new one of `kind` ("land" or "water") at p, heading a random way."""
     food = Food(p, remaining_duration=-1, energy=world.rules["critter_energy"], meat=True, critter=kind)
     food.radius = RADIUS
+    food.key = next(_KEYS)
     way = np.array([rng.gauss(0.0, 1.0) for _ in range(3)])
     food.heading = _tangent(food.p, way)
     return food

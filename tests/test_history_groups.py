@@ -182,6 +182,10 @@ class TestTheChartsInThreeGroups(unittest.TestCase):
         self.assertLess(panels.index('key: "performance"'), panels.index('key: "intelligence"'))  # first in its group
         self.assertIn("2 % nudges", panels)
 
+    def test_a_stacked_cause_is_labelled_by_its_own_number(self):  # the check world showed "attacks 7" for 0
+        draw = function("drawPanel")
+        self.assertIn("end.line.own ? end.line.own[end.line.own.length - 1][1] : end.y", draw)
+
     def test_no_gene_average_panel_is_left(self):
         panels = self.panels()
         for key in ("vision_width", "vision_reach", "hearing", "fear_of_death", "love_of_babies", "neurons", "layers",

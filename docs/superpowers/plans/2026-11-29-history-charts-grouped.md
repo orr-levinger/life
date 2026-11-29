@@ -132,15 +132,26 @@ A scoreboard of before still reads and resumes; `/genes` never sends more than `
 
 **Files:** `src/viewer.html`. Tests: `tests/test_viewer.py`.
 
-- [ ] Step 1: tests first: the species card reads `/species_history` for the picked species and draws Alive, Born and
+- [x] Step 1: tests first: the species card reads `/species_history` for the picked species and draws Alive, Born and
   Died by cause, Performance, Average energy, Health, Age at death, Steering to food and a line per gene under Live's
   gene headings, with the same chart drawing as History. Run → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_viewer` → OK.
-- [ ] Step 3: a half-size check world (radius 18.5, 100 creatures) to 3,000 steps: History's three groups, every heatmap
+  Done: FAIL (no `drawSpeciesHistory(` in `speciesCard`).
+- [x] Step 2: the changes. Run `python -m unittest tests.test_viewer` → OK.
+  Done: `Ran 132 tests … OK`; the page's script parses.
+- [x] Step 3: a half-size check world (radius 18.5, 100 creatures) to 3,000 steps: History's three groups, every heatmap
   filled and a hover; Performance drawn; a species card with its charts; the tree hiding the extinct; Live without the
   line; 30 drawers then Follow in Live still draws; screenshots; the pane closed. `python scripts/run_tests.py` → OK under
   300 s (or each file OK alone, said plainly).
-- [ ] Step 4: commit "Each species' charts". Pushed when the owner says so.
+  Done: `20261129-163954-1-learning` to step 3,000: the running world's charts (on Live, below its card) in World,
+  Intelligence and creatures, Genes; all 16 charts drawn, none empty; all 31 heatmaps filled; a hover on Size at step
+  2,500: 533 creatures, average 1.41, its 20 bars; Performance 0.06 → 0.16 by step 3,000; no energy line on Live; the
+  tree's switch on at first (no species had died out yet: the hiding is proven by the node test); a species card's 38
+  charts, none empty; 30 creature drawers then Follow in Live: the planet draws. It showed the stacked deaths labelled by
+  their running totals ("attacks 7" for 0): now each cause's own number (a test holds it). Screenshots
+  `scratchpad/shots/history-world.jpg`, `history-intelligence.jpg`, `history-genes-hover.jpg`, `species-history.jpg`;
+  the pane closed. `python scripts/run_tests.py`: over 300 s as before, no failure in the 44 files that ended; the other
+  four alone (`test_evolve_runs`, `test_saves`, `test_terrain`, `test_viewer`) `Ran 196 tests … OK`.
+- [x] Step 4: commit "Each species' charts". Pushed when the owner says so.
 
 ## Must be completed to mark this as done
 

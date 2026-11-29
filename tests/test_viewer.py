@@ -1350,6 +1350,26 @@ class TestTreeHidesTheExtinct(unittest.TestCase):
         self.assertEqual(shown, [1, 2, 3, 4, 5])
 
 
+class TestEachSpeciesCharts(unittest.TestCase):
+    """The owner, 2026-11-29: "per spicies metrics and charts similar to all but per spieces"."""
+    PAGE = (Path(__file__).resolve().parent.parent / "src" / "viewer.html").read_text(encoding="utf-8")
+
+    def function(self, name):
+        return self.PAGE.split(f"function {name}(", 1)[1].split("\n}\n", 1)[0]
+
+    def test_the_card_draws_its_own_history(self):
+        card = self.function("speciesCard")
+        self.assertIn("drawSpeciesHistory(", card)
+        self.assertIn('class="sp-history"', card)
+        history = self.function("drawSpeciesHistory")
+        for words in ("/species_history?run=", "drawPanel(", "SPECIES_PANELS", "LIVE_GROUPS"):
+            self.assertIn(words, history, words)
+        panels = self.PAGE.split("const SPECIES_PANELS = [", 1)[1].split("\n];", 1)[0]
+        for key in ('key: "alive"', 'key: "births"', '["deaths_hunger"', 'key: "performance"', 'parts: [["hardness"',
+                    'key: "energy_percent"', 'key: "health_percent"', 'key: "death_age"', 'key: "toward_food"'):
+            self.assertIn(key, panels, key)
+
+
 class TestThreeDSurfaces(unittest.TestCase):
     """The white screen (2026-11-29, after "Follow in Live"): a browser keeps about 16 3D drawing surfaces and takes the
     oldest, the planet's, when more are asked for; each body view asked for one and never gave it back."""

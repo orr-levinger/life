@@ -175,6 +175,15 @@ class World:
             self.death_ages.popleft()
         self.dead_this_step.append(creature)
 
+    def mutation_boost_now(self) -> float:
+        """How much bigger a baby's gene changes are now: 1 + `mutation_boost` × the share of `soup_species` missing (the
+        species counted at the last chart point; none counted yet: 1, first life); 1 at `soup_species` or more."""
+        most = self.rules["soup_species"]
+        if most <= 0:
+            return 1.0
+        species = self.species_book.alive if self.species_book.alive is not None else 1
+        return 1.0 + self.rules["mutation_boost"] * max(0.0, (most - species) / most)
+
     def _species_newcomer_due(self) -> bool:
         """Whether this step brings a newcomer of the soup of few species: a draw against `newcomer_chance` (the species
         counted at the last chart point; none counted yet: none alive)."""
@@ -567,7 +576,8 @@ class World:
         the world's `inherit` says: as it is now, or as the parent was born)."""
         slot = None
         picked = set(self.rng.sample(GENES, min(parent.mutations, len(GENES))))  # the genes this baby changes;
-        change = parent.mutation_size  # each by up to this share; it copies every other exactly
+        change = parent.mutation_size * self.mutation_boost_now()  # each by up to this share (bigger while species are
+        # few); it copies every other exactly
         if parent.policy == "learner":
             if not self.learner.has_room():
                 return

@@ -229,6 +229,8 @@ RULES += (
          "range)", 0.10, 0.01, 0.5),
     Rule("species_group", "genes", "A group apart becomes a species when it has at least this many", 5.0, 2.0, 50.0),
     Rule("gene_min_change", "genes", "A changed gene moves by at least up to this share of its range", 0.01, 0.0, 0.2),
+    Rule("mutation_boost", "genes", "While few species live, a baby's changes are this much bigger (at 1 species)", 4.0,
+         0.0, 20.0),
     Rule("gene.weights.share", "genes", "Brain weights: the share that changes when they are a baby's changed gene", 0.02,
          0.0, 1.0),
     Rule("gene.weights.size", "genes", "Brain weights: how much a changed weight moves", 0.02, 0.0, 1.0),
@@ -402,6 +404,9 @@ MEANS = {
     "gene.weights.share": "When the gene a baby changes is its brain weights, this share of the weights changes "
                           "(0.02 = 2 %).",
     "gene.weights.size": "How much each changed weight moves, up or down.",
+    "mutation_boost": "While fewer than 'soup_species' species are alive, a baby's changed gene moves by up to its parent's "
+                      "mutation size × (1 + this × the share of species missing): × 4.6 at 1 species, × 3 at 5, × 1 at 10 "
+                      "(the owner, 2026-11-29: \"we should allow huge mutations when diversity is low\").",
     "gene_min_change": "A baby's changed gene moves by up to its parent's 'how much each changes' share of the gene's "
                        "range (lowest to highest), and never by less than this share of it (0.01 = 1 %).",
 }

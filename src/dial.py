@@ -16,7 +16,6 @@ from .rules import COSTS, KNOB_ENDS, Rules, starting_rules
 from .settings import START, Settings
 
 TOLERANCE = 1e-9
-LEAST = 0.01  # a nudge moves a knob at least this share of its range (the owner: "1% of the total range should be the min change")
 
 
 @dataclass(frozen=True)
@@ -27,27 +26,23 @@ class Knob:
     hardest: float
     cost: bool = False  # a cost: its value is the world's rule (src/rules.py, COSTS), not a setting
 
-    def factor(self, nudge: float) -> float:
-        """What one harder nudge multiplies the knob by (an easier nudge divides by it)."""
-        return 1.0 + nudge * self.harder
-
     @property
     def span(self) -> float:
         return abs(self.hardest - self.easiest)
 
-    def nudged(self, number: float, nudge: float, harder: bool, least: float = LEAST) -> float:
-        """The knob one nudge harder (or easier): × or ÷ its factor, but moved at least `least` of its range."""
-        to = number * self.factor(nudge) if harder else number / self.factor(nudge)
-        way = self.harder if harder else -self.harder  # +1: the number goes up
-        return number + way * max(abs(to - number), least * self.span)
+    def nudged(self, number: float, nudge: float, harder: bool) -> float:
+        """The knob one nudge harder (or easier): × or ÷ (1 + nudge), the same share for every knob (the owner,
+        2026-11-29: "nudges are all moving relatively the same"); a cost at 0 starts at a hundredth of nature."""
+        up = harder == (self.harder > 0)  # more is harder for a cost; less for food and life
+        if number <= 0.0:
+            return 0.01 * max(self.hardest, self.easiest) if up else 0.0
+        return number * (1.0 + nudge) if up else number / (1.0 + nudge)
 
-    def nudges(self, number: float, nudge: float, least: float = LEAST) -> float:
-        """Where `number` lies counted in nudges (up is more): by the factor above the value where a nudge's share
-        equals the least step, by the least step below it (so 0 is a finite count)."""
-        floor = least * self.span / nudge
-        if number >= floor and floor > 0:
-            return math.log(number / floor) / abs(math.log(self.factor(nudge)))
-        return (number - floor) / (least * self.span) if floor > 0 else math.log(max(number, 1e-300))
+    def nudges(self, number: float, start: float, nudge: float) -> float:
+        """How many nudges harder than `start` the knob is at `number` (below zero: easier)."""
+        if number <= 0.0 or start <= 0.0:
+            return 0.0
+        return self.harder * math.log(number / start) / math.log(1.0 + nudge)
 
 
 # Today's ends (src/rules.py, KNOB_ENDS): every cost 0 at its easy end (the owner, 2026-11-26). The difficulty is
@@ -109,17 +104,11 @@ def within_ends(settings: Settings, rules: Optional[Mapping[str, float]]) -> Set
     return settings
 
 
-def difficulty(settings: Settings, nudge: float, least: float = LEAST,
-               rules: Optional[Mapping[str, float]] = None) -> float:
-    """How many nudges harder than the easy start `settings` (and the costs in `rules`) are (below zero: easier);
-    hunters count as one. Counted on today's ends."""
-    def now(k: Knob) -> float:
-        return (rules or STARTS).get(k.name, STARTS[k.name]) if k.cost else value(settings, k.name)
-
-    def start(k: Knob) -> float:
-        return STARTS[k.name] if k.cost else value(START, k.name)
-
-    nudges = sum(k.harder * (k.nudges(now(k), nudge, least) - k.nudges(start(k), nudge, least)) for k in KNOBS)
+def difficulty(settings: Settings, nudge: float, rules: Optional[Mapping[str, float]] = None) -> float:
+    """How many nudges harder than the easy start `settings` are (below zero: easier), counted on the food and life knobs
+    (every nudge moves them all; the costs stop at nature); hunters count as one."""
+    food = [k for k in KNOBS if not k.cost]
+    nudges = sum(k.nudges(value(settings, k.name), value(START, k.name), nudge) for k in food) / len(food)
     return nudges + (settings.attacks - START.attacks)
 
 
@@ -175,8 +164,6 @@ class Dial:
         self._settings = settings
         self._taken: List[Tuple[Settings, Dict[str, float]]] = []  # the settings and costs before each harder nudge
         # Auto can still take back
-        self._next_harder = 0  # whose turn it is, among the knobs
-        self._next_easier = 0
         self._hunters: Optional[bool] = None  # the owner's hunters switch, in Auto: Auto leaves hunters as set
         self.max_level = max_level
         self.rules: Rules = starting_rules()  # the world's rules (its target and when hunters come): the runner hands them
@@ -188,13 +175,12 @@ class Dial:
     @property
     def level(self) -> float:
         """The difficulty now."""
-        return difficulty(self._settings, self.rules["auto_nudge"], self.rules["auto_least_nudge"], self.rules)
+        return difficulty(self._settings, self.rules["auto_nudge"], self.rules)
 
     def state(self) -> Dict:
-        """What a save keeps: the knobs, the nudges Auto can take back, whose turn it is, and the top level."""
+        """What a save keeps: the knobs, the nudges Auto can take back, and the top level."""
         return {"settings": settings_state(self._settings), "taken": [settings_state(s) for s, _ in self._taken],
-                "taken_costs": [costs for _, costs in self._taken],
-                "next_harder": self._next_harder, "next_easier": self._next_easier, "max_level": self.max_level,
+                "taken_costs": [costs for _, costs in self._taken], "max_level": self.max_level,
                 "hunters": self._hunters}
 
     @staticmethod
@@ -202,7 +188,6 @@ class Dial:
         dial = Dial(settings_from_state(state["settings"], rules), state["max_level"])
         costs = state.get("taken_costs") or [{} for _ in state["taken"]]  # a save from before: no cost to take back
         dial._taken = [(settings_from_state(s, rules), c) for s, c in zip(state["taken"], costs)]
-        dial._next_harder, dial._next_easier = state["next_harder"], state["next_easier"]
         dial._hunters = state["hunters"]
         return dial
 
@@ -239,15 +224,18 @@ class Dial:
             self._remember()
             self._settings = replace(self._settings, attacks=True)
             return "harder"
-        knobs = knobs_of(self.rules)  # the world's own ends
-        for _ in knobs:
-            knob = knobs[self._next_harder % len(knobs)]
-            self._next_harder += 1
-            if not _at(self._now(knob), knob.hardest):
-                self._remember()
-                self._turn(knob, knob.nudged(self._now(knob), self.rules["auto_nudge"], True, self.rules["auto_least_nudge"]))
-                return "harder"
-        return "hold"  # every knob is at its hardest
+        return "harder" if self._move_all(harder=True) else "hold"  # every knob at its hardest: hold
+
+    def _move_all(self, harder: bool) -> bool:
+        """Every knob not yet at its end one nudge harder (or easier), together; whether any moved."""
+        knobs = [k for k in knobs_of(self.rules) if not _at(self._now(k), k.hardest if harder else k.easiest)]
+        if not knobs:
+            return False
+        if harder:
+            self._remember()
+        for knob in knobs:
+            self._turn(knob, knob.nudged(self._now(knob), self.rules["auto_nudge"], harder))
+        return True
 
     def _now(self, knob: Knob) -> float:
         """A knob's value: a cost is the world's rule, the rest are settings."""
@@ -272,11 +260,4 @@ class Dial:
         if self._hunters is None and self._settings.attacks:
             self._settings = replace(self._settings, attacks=False)
             return "easier"
-        knobs = knobs_of(self.rules)
-        for _ in knobs:
-            knob = knobs[self._next_easier % len(knobs)]
-            self._next_easier += 1
-            if not _at(self._now(knob), knob.easiest):
-                self._turn(knob, knob.nudged(self._now(knob), self.rules["auto_nudge"], False, self.rules["auto_least_nudge"]))
-                return "easier"
-        return "hold"  # every knob is at its easiest
+        return "easier" if self._move_all(harder=False) else "hold"  # every knob at its easiest: hold

@@ -51,11 +51,12 @@ class TestCostsAreRules(unittest.TestCase):
         self.assertGreater(seen[0], 0.04)  # up from a tenth
         self.assertAlmostEqual(max(seen), 0.4)  # nature's, and never above
 
-    def test_auto_lowers_a_cost_to_zero(self):
+    def test_auto_lowers_a_cost_toward_zero(self):  # ÷ 1.02 a nudge: smaller and smaller, never below 0
         dial = dial_turning("eat_miss")
         for _ in range(4000):
             dial._easier()
-        self.assertEqual(dial.rules["eat_miss"], 0.0)
+        self.assertLess(dial.rules["eat_miss"], 1e-9)
+        self.assertGreaterEqual(dial.rules["eat_miss"], 0.0)
 
     def test_auto_goes_on_from_the_owners_cost(self):
         dial = dial_turning("step_cost")
@@ -71,12 +72,10 @@ class TestCostsAreRules(unittest.TestCase):
         dial._easier()
         self.assertEqual(dial.rules["bump_cost"], before)
 
-    def test_difficulty_counts_cost_nudges(self):
-        dial = dial_turning("attack_cost")
-        start = dial.level
-        dial._harder()
-        self.assertAlmostEqual(dial.level - start, 1.0)
-        self.assertAlmostEqual(difficulty(START, 0.05, 0.01, starting_rules()), 0.0)
+    def test_the_difficulty_counts_the_food_and_life_knobs(self):  # every nudge moves them all; costs stop at nature
+        self.assertAlmostEqual(difficulty(START, 0.02, starting_rules()), 0.0)
+        dearer = {**starting_rules(), "attack_cost": 0.5}
+        self.assertAlmostEqual(difficulty(START, 0.02, dearer), 0.0)
 
     def test_a_cost_change_reaches_the_running_world(self):
         w = make_world()

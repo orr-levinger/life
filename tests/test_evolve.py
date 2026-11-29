@@ -182,7 +182,7 @@ class TestEvolve(unittest.TestCase):
         self.assertEqual(levels(rows.values()), [0, 0, 1, 1, 2, 2])  # one nudge at each look (100, 200)
         self.assertLess(float(rows[150]["grass_per_patch"]), float(rows[100]["grass_per_patch"]))  # first: less grass a patch
         self.assertLess(float(rows[250]["food_energy"]), float(rows[200]["food_energy"]))  # then: less per food
-        self.assertEqual(rows[250]["grass_per_patch"], rows[200]["grass_per_patch"])  # one knob at a time
+        self.assertLess(float(rows[250]["grass_per_patch"]), float(rows[200]["grass_per_patch"]))  # every knob, each nudge
 
     def test_dial_takes_nudges_back_when_life_is_hard(self):
         with tempfile.TemporaryDirectory() as folder, reviewing_as_if("hard"):
@@ -202,7 +202,7 @@ class TestEvolve(unittest.TestCase):
             rows = read_rows(quiet_run(["--seed", "1", "--steps", "200", "--species", "instinct", "--out", folder]))
         self.assertEqual([(float(r["food_energy"]), r["manual"]) for r in rows],
                          [(30.0, "0"), (15.0, "1"), (15.0, "1"), (15.0, "1")])
-        self.assertAlmostEqual(float(rows[-1]["level"]), 13.03, places=2)  # 30 -> 15: 8.5 nudges of 5 %, then 4.5 of 1 % of the range
+        self.assertAlmostEqual(float(rows[-1]["level"]), 4.38, places=2)  # 30 -> 15: 35 nudges of 2 % on one of 8 knobs
 
     def test_auto_leaves_manual_knobs_alone(self):
         with tempfile.TemporaryDirectory() as folder, reviewing_as_if("easy"):
@@ -222,8 +222,8 @@ class TestEvolve(unittest.TestCase):
         self.assertEqual(float(rows[200]["grass_per_patch"]), 5)  # Manual: the owner's, untouched by Auto
         self.assertEqual(rows[300]["manual"], "0")
         nudged = next(r for r in rows.values() if int(r["step"]) > 300 and float(r["grass_per_patch"]) != 5)
-        self.assertAlmostEqual(float(nudged["grass_per_patch"]), 4.75)  # Auto's first nudge from the owner's 5: 5 % (0.25) beats 1 % of the range (0.09)
-        self.assertEqual(nudged["food_energy"], rows[200]["food_energy"])  # one knob at a time
+        self.assertAlmostEqual(float(nudged["grass_per_patch"]), 5 / 1.02)  # Auto's first nudge from the owner's 5: 2 %
+        self.assertLess(float(nudged["food_energy"]), float(rows[200]["food_energy"]))  # every knob together (2026-11-29)
 
     def test_a_rule_change_reaches_the_running_world(self):
         from src.saves import load_world

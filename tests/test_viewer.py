@@ -247,7 +247,7 @@ class TestControlRoom(unittest.TestCase):
         self.assertEqual([k["name"] for k in answer["knobs"]], [k.name for k in KNOBS if not k.cost])  # costs: below
         energy = next(k for k in answer["knobs"] if k["name"] == "food_energy")
         self.assertEqual((energy["label"], energy["easiest"], energy["hardest"], energy["start"]),
-                         ("Energy per food", 100.0, 3.0, 30.0))
+                         ("Energy per food", 100.0, 0.3, 30.0))  # hard: a hundredth of the start (2026-11-29)
         self.assertIs(answer["hunters"], False)
 
     def test_live_shows_both_caps(self):  # the owner, 2026-11-28: "there should be sepeate totals for fruits and grass"
@@ -305,8 +305,8 @@ class TestControlRoom(unittest.TestCase):
         status, answer = self.server.post("/start", {"species": "dragons", "seed": 1, "mode": "auto"})
         self.assertEqual((status, answer["error"]), (400, "species must be one of learning, instinct"))
         status, answer = self.server.post("/start", {"species": "learning", "seed": 1, "mode": "auto",
-                                                     "settings": {"food_energy": 0.5}})
-        self.assertEqual((status, answer["error"]), (400, "food_energy must be between 3 and 100, not 0.5"))
+                                                     "settings": {"food_energy": 0.1}})
+        self.assertEqual((status, answer["error"]), (400, "food_energy must be between 0.3 and 100, not 0.1"))
         self.assertEqual(self.recorder.launched, [])
 
     def test_control_writes_the_run_s_file(self):
@@ -331,8 +331,8 @@ class TestControlRoom(unittest.TestCase):
 
     def test_control_refuses_a_value_outside_the_ends(self):
         name = self.running_world()
-        status, answer = self.server.post("/control", {"run": name, "mode": "manual", "settings": {"lifespan": 50}})
-        self.assertEqual((status, answer["error"]), (400, "lifespan must be between 625 and 10000, not 50"))
+        status, answer = self.server.post("/control", {"run": name, "mode": "manual", "settings": {"lifespan": 10}})
+        self.assertEqual((status, answer["error"]), (400, "lifespan must be between 50 and 10000, not 10"))
         self.assertEqual(read_control(self.root / name), Control("auto", None, False))
 
     def test_control_refuses_a_run_that_is_not_running(self):
@@ -1120,6 +1120,11 @@ class TestControlRoom(unittest.TestCase):
         self.assertIn("JSON.stringify([genes, size, close])", picture)
         page, _ = self.page_files()
         self.assertIn("Planet.makeBodyView(", self.function_of(page, "function speciesCard("))  # big and orbitable (2026-11-29)
+
+    def test_the_auto_hint_names_the_worlds_target(self):  # it said "toward 64"; the target is a rule (2026-11-29)
+        page, _ = self.page_files()
+        self.assertNotIn("toward 64", page)
+        self.assertIn("auto_target", self.function_of(page, "function updateCard("))
 
     def test_make_shows_what_it_costs_and_can_do(self):  # the owner, 2026-11-29
         page, _ = self.page_files()

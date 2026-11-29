@@ -747,7 +747,9 @@ function updateCard(state) {
   updateTiles(state);
   card.querySelector(".hint").textContent = manual
     ? "Manual: only you turn the knobs. A change reaches the world within a second and shows on the charts at the next point."
-    : "Auto: every 500 steps the world steers the number alive toward 64 (80 % of the room): harder when above it or rising, easier when below it or falling, by more the further off it is. Switch to Manual to turn the knobs yourself.";
+    : `Auto: every ${state.now && state.now.rules ? Math.round(state.now.rules.auto_every) : 500} steps the world steers the number alive toward ` +
+      `${state.now && state.now.rules ? Math.round(state.now.rules.auto_target) : "its target"}: harder when above it or rising, easier when below it or falling; ` +
+      "each nudge moves every knob together by 2 %. Switch to Manual to turn the knobs yourself.";
   const shownValue = (name, fromRow, close) => {  // a value moved by hand is shown until the world's row confirms it
     const pending = state.pending[name];
     if (!pending) return fromRow;

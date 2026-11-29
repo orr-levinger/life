@@ -25,7 +25,7 @@ from .brain import Brain
 from .creature import FIRST_SEEN, Creature
 from .dial import Dial, settings_from_state, settings_state
 from .food import RADIUS_PER_ENERGY, Food
-from .rules import COST_NAMES, ROOM_SLOTS, TODAY_COSTS, starting_rules
+from .rules import COST_NAMES, KNOB_ENDS, ROOM_SLOTS, TODAY_COSTS, starting_rules
 from .species import SpeciesBook
 from .terrain import Terrain, place_beds
 from .water import Water
@@ -162,6 +162,17 @@ def _no_body_genes(about: Dict[str, Any]) -> None:
     for saved in about["creatures"]:
         for name in ("speed", "stamina", "reserve", "strike", "sprinted", "tired", "strike_rest"):
             saved.setdefault(name, 0)
+
+
+def _auto_together(about: Dict[str, Any]) -> None:
+    """A save of when Auto turned one knob at a time (before 2026-11-29): it goes on moving every knob together by 2 %,
+    with food and life's new far hard ends; the least step is dropped."""
+    rules = about["rules"]
+    if "auto_least_nudge" in rules:
+        rules.pop("auto_least_nudge")
+        rules["auto_nudge"] = 0.02
+        for name, _, hard, _ in KNOB_ENDS:
+            rules[f"knob.{name}.hard"] = hard
 
 
 def _health(about: Dict[str, Any]) -> None:
@@ -303,6 +314,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
     _two_guts(about)
     _water_steps(about)
     _health(about)
+    _auto_together(about)
     _no_body_genes(about)
     _meat_and_corpses(about)
     _fruit_room(about)

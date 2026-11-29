@@ -57,7 +57,7 @@ class TestControl(unittest.TestCase):
             settings_from({"gravity": 1.0}, START)
 
     def test_value_outside_the_ends_is_refused(self):
-        with self.assertRaisesRegex(ValueError, "food_energy must be between 3 and 100, not 120"):
+        with self.assertRaisesRegex(ValueError, "food_energy must be between 0.3 and 100, not 120"):
             settings_from({"food_energy": 120}, START)
         with self.assertRaisesRegex(ValueError, "must be a number"):
             settings_from({"lifespan": "long"}, START)
@@ -70,9 +70,9 @@ class TestControl(unittest.TestCase):
         from src.rules import starting_rules
         rules = {**starting_rules(), "knob.fruit_rate.easy": 5.0}
         self.assertEqual(settings_from({"fruit_rate": 3.0}, START, rules).fruit_rate, 3.0)
-        with self.assertRaisesRegex(ValueError, "fruit_rate must be between 0.002 and 5, not 6"):
+        with self.assertRaisesRegex(ValueError, "fruit_rate must be between 0.0002 and 5, not 6"):
             settings_from({"fruit_rate": 6.0}, START, rules)
-        with self.assertRaisesRegex(ValueError, "between 0.002 and 1, not 3"):
+        with self.assertRaisesRegex(ValueError, "between 0.0002 and 1, not 3"):
             settings_from({"fruit_rate": 3.0}, START)  # a world on today's ends
 
     def test_a_bad_mode_is_refused(self):

@@ -18,14 +18,14 @@ Rules = Dict[str, float]
 # and `.hard`, the owner's to change: 2026-11-27) and what it is, in plain words. More is easier when the easy end is
 # the bigger.
 KNOB_ENDS = (
-    ("grass_per_patch", 10.0, 1.0, "Grass per patch"),
-    ("food_energy", 100.0, 3.0, "Energy per food"),
-    ("lifespan", 10000.0, 625.0, "Lifespan"),
-    ("food_per_step", 20.0, 0.2, "New food per step"),
-    ("fruit_rate", 1.0, 0.002, "Fruit a tree drops per step"),
-    ("max_fruit", 800.0, 20.0, "Fruit pieces at most"),
-    ("max_critters", 300.0, 10.0, "Critters at most"),
-    ("max_plankton", 300.0, 10.0, "Plankton at most"),
+    ("grass_per_patch", 10.0, 0.03, "Grass per patch"),  # hard ends: a hundredth of the start (2026-11-29: "allow
+    ("food_energy", 100.0, 0.3, "Energy per food"),  # to keep raising all the knobs, even like 10 times")
+    ("lifespan", 10000.0, 50.0, "Lifespan"),
+    ("food_per_step", 20.0, 0.06, "New food per step"),
+    ("fruit_rate", 1.0, 0.0002, "Fruit a tree drops per step"),
+    ("max_fruit", 800.0, 3.0, "Fruit pieces at most"),
+    ("max_critters", 300.0, 1.0, "Critters at most"),
+    ("max_plankton", 300.0, 1.0, "Plankton at most"),
 )
 
 # What everything costs in nature (the owner, 2026-11-27): one anchor (a full size-1 creature standing still lasts about
@@ -163,9 +163,8 @@ RULES = (
     Rule("auto_per_energy_rate", "auto", "One nudge per this share of a full tank a 1,000 steps energy falls", 0.05, 0.01, 1.0),
     Rule("auto_max_nudges", "auto", "The most nudges one look may make", 4.0, 1.0, 20.0),
     Rule("auto_measure", "auto", "It measures the rates over this many last steps", 1000.0, 250.0, 10000.0),
-    Rule("auto_nudge", "auto", "One nudge changes a knob by this share (changing it rescales the difficulty number)", 0.05,
+    Rule("auto_nudge", "auto", "One nudge changes every knob by this share, together (changing it rescales the difficulty number)", 0.02,
          0.01, 0.3),
-    Rule("auto_least_nudge", "auto", "One nudge changes a knob by at least this share of its whole range", 0.01, 0.0, 0.2),
     Rule("exam_every", "exam", "The exam every this many steps (changing the exam makes older scores incomparable)", 2000.0,
          250.0, 20000.0),
     Rule("exam_radius", "exam", "The exam planet's radius", 10.9, 3.0, 100.0),
@@ -376,8 +375,7 @@ MEANS = {
                             "1,000 steps.",
     "auto_max_nudges": "The most nudges Auto makes in one check.",
     "auto_measure": "Auto judges how things are going over this many last steps.",
-    "auto_nudge": "How much one nudge changes the costs and the food (0.05 = 5 %).",
-    "auto_least_nudge": "The least one nudge changes a knob, as a share of its range from easiest to hardest (0.01 = 1 %): a knob at 0 still moves.",
+    "auto_nudge": "How much one nudge changes every knob at once: food and life down, costs up (0.02 = 2 %; the owner, 2026-11-29).",
     "exam_every": "How often some creatures take a test in a fixed world, so scores compare over time.",
     "exam_brains": "How many creatures take each test.",
     "exam_steps": "How many steps one test lasts.",

@@ -78,14 +78,14 @@ class TestRules(unittest.TestCase):
     def test_a_wrong_way_knob_end_is_refused(self):  # an easy end stays on its easy side of the hard end
         rules = starting_rules()
         self.assertIsNone(check(rules, "knob.fruit_rate.easy", 5.0))
-        self.assertIn("easy end", check(rules, "knob.fruit_rate.easy", 0.001))  # less fruit than the hard end
+        self.assertIn("easy end", check(rules, "knob.fruit_rate.easy", 0.0001))  # less fruit than the hard end
         self.assertIn("easy end", check(rules, "knob.fruit_rate.hard", 2.0))
         self.assertIn("easy end", check(rules, "knob.lifespan.hard", 20000.0))  # a shorter life is the harder end
         self.assertIsNone(check(rules, "knob.lifespan.easy", 9000.0))
 
     def test_the_fruit_limit_is_a_knob(self):  # its own room (2026-11-27), a knob (the owner, 2026-11-28)
         from src.rules import KNOB_ENDS
-        self.assertIn(("max_fruit", 800.0, 20.0, "Fruit pieces at most"), KNOB_ENDS)
+        self.assertIn(("max_fruit", 800.0, 3.0, "Fruit pieces at most"), KNOB_ENDS)  # hard: a hundredth of the start
         self.assertNotIn("max_fruit", {r.name for r in RULES})
 
     def test_vision_reaches_30(self):  # the owner, 2026-11-27: "set max vision to 30"

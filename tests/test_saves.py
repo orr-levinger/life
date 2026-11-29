@@ -83,7 +83,7 @@ class TestSaves(unittest.TestCase):
         world.rules["eat_miss"] = 0.3  # turned above nature by the older code
         dial.rules = world.rules
         dial.review(len(world.creatures), 0.0, 0.0, 0)
-        self.assertAlmostEqual(world.rules["eat_miss"], 0.1)  # its natural value (src/rules.py, COSTS)
+        self.assertLessEqual(world.rules["eat_miss"], 0.1 + 1e-12)  # held at its natural value at most (src/rules.py, COSTS)
         for _ in range(3):
             world.step()
         for c in world.creatures:
@@ -240,13 +240,13 @@ class TestSaves(unittest.TestCase):
             with np.load(path) as data:
                 arrays = {name: data[name] for name in data.files}
             about = json.loads(str(arrays["about"]))
-            for name in ("auto_least_nudge", "water_share", "islands"):
+            for name in ("auto_every", "water_share", "islands"):
                 about["rules"].pop(name)
             arrays["about"] = np.array(json.dumps(about))
             np.savez_compressed(path, **arrays)
             loaded, dial, _ = load_world(path, learner_seed=0)
-        self.assertEqual((loaded.rules["auto_least_nudge"], loaded.rules["water_share"], loaded.rules["islands"]),
-                         (0.01, 0.5, 8.0))
+        self.assertEqual((loaded.rules["auto_every"], loaded.rules["water_share"], loaded.rules["islands"]),
+                         (500.0, 0.5, 8.0))
         dial.rules = loaded.rules
         self.assertTrue(math.isfinite(dial.level))  # what the runner asks first
 

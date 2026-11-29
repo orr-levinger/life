@@ -52,6 +52,7 @@ class TestOnSphere(unittest.TestCase):
     def test_a_corpse_lies_where_the_prey_died(self):
         w = make_world(NO_FOOD_ATTACKS)
         hunter, prey = add(w, 0.0, 0.0), add(w, 1.0, 0.0, energy=0.5)
+        prey.health = 1.0  # one hit kills it (a hit takes health: 2026-11-29)
         hunter.apply_action(("ATTACK", prey), w)
         self.assertEqual(len(w.foods), 1)
         np.testing.assert_allclose(w.foods[0].p, prey.p)

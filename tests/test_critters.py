@@ -116,7 +116,7 @@ class TestCritters(unittest.TestCase):
         from src.dial import knob_named
         for name in ("max_critters", "max_plankton"):
             knob = knob_named(name)
-            self.assertEqual((knob.easiest, knob.hardest), (300.0, 10.0))
+            self.assertEqual((knob.easiest, knob.hardest), (300.0, 1.0))  # hard: a hundredth of the start (2026-11-29)
 
     def test_a_save_keeps_them(self):
         import tempfile

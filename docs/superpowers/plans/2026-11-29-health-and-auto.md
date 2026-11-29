@@ -51,14 +51,25 @@ hold the old hit and corpse.
 
 **Files:** `src/dial.py`, `src/rules.py`, `src/saves.py`, `src/viewer.html`. Tests: `tests/test_dial.py`.
 
-- [ ] Step 1: tests first: one harder nudge moves every knob 2 % (food ÷ 1.02, costs × 1.02); costs stop at nature;
+- [x] Step 1: tests first: one harder nudge moves every knob 2 % (food ÷ 1.02, costs × 1.02); costs stop at nature;
   fruit from 0.02 takes 115 nudges to 0.002, never 2; easier takes back the newest nudge; the difficulty counts nudges;
   the hint names the world's target. Run → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_dial tests.test_costs tests.test_saves tests.test_evolve_runs
+  Done: FAIL (`0.0995 != 0.1`; `27 != 117`; `auto_least_nudge` still a rule; the hint said "toward 64").
+- [x] Step 2: the changes. Run `python -m unittest tests.test_dial tests.test_costs tests.test_saves tests.test_evolve_runs
   tests.test_viewer` → OK.
-- [ ] Step 3: a half-size check world for 3,000 steps: hunts and kills happen, corpses at body size, energy in check;
+  Done: `Ran 72 tests … OK`, `Ran 148 tests … OK`. The older tests of the rotation and the 1 % least step are
+  removed or now hold every knob together (a step of two nudges moves all 8 food and life knobs twice); the knob
+  ends' tests hold the new far hard ends; a save of before moves to 2 % and the new ends.
+- [x] Step 3: a half-size check world for 3,000 steps: hunts and kills happen, corpses at body size, energy in check;
   screenshots; `python scripts/run_tests.py` → OK under 300 s (or each file OK alone, said plainly); commit "Auto moves
   every knob together". Pushed when the owner says so.
+  Done: Auto: 16 easier nudges moved every knob by exactly 1.02^16 (food per step 6 → 8.24, fruit 0.020 → 0.027,
+  living 0.0100 → 0.0073); 600 alive by step 3,000, all whole. Hunting switched on by hand at step 3,000: 508 deaths by
+  attack in the next 250 steps, then 134, 43, 32 …; the population fell to about 80 and held there (the newcomers'
+  floor); average energy steady at 0.43-0.48 (no energy made); at step 5,000 50 of 81 wounded (58 % health on
+  average), 37 with a meat gut above 0.5. Corpses at body size. `python scripts/run_tests.py`: no failure, over 300 s;
+  alone: `test_evolve` 25 OK, the other four `Ran 231 tests … OK` (older tests of the knob ends, the view's keys, a
+  corpse from a hit, Auto one knob at a time, moved to the new rules).
 
 ## Must be completed to mark this as done
 

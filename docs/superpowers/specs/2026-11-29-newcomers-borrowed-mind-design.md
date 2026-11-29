@@ -26,8 +26,10 @@ alive, one newcomer every step (the world nearly died out); Auto reads only thos
 ## Measured, not guessed
 
 Before and after, the same half-size world (radius 18.5, 100 first creatures, seed 1) for 6,000 steps: of the random
-newcomers that arrive, the share alive 1,000 steps later and the share that had a baby. Not measured yet (the owner:
-"99% they would just die").
+newcomers that arrive, the share alive 1,000 steps later and the share that had a baby (the owner: "99% they would
+just die"). Measured (`scratchpad/newcomers_fate_1129.py`): before, 86 random-brain newcomers, 87.2 % alive 1,000 steps
+later, 19.8 % had a baby; after, 47 newcomers (the chance brings fewer), 93.6 % alive, 25.5 % had a baby. A young, easy
+world: random brains survive there; a hard world was not measured.
 
 ## Done means
 

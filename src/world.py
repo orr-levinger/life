@@ -44,6 +44,16 @@ GENES = ("size", "vision_width", "vision_reach", "hearing", "fear", "love", "lea
          "eye_pixels", *STUDY_GENES)  # a baby changes its parent's `mutations` of them
 
 
+def newcomer_chance(species: int, alive: int, rules: Rules) -> float:
+    """The chance a step brings a random newcomer of the soup of few species (the owner, 2026-11-29: "based on 2
+    numbers. How many species and how many creatures"): 1 in `soup_species_every` × the share of `soup_species` still
+    missing × the share of the room still free; none at `soup_species` species or more, none with the room full."""
+    most, room = rules["soup_species"], rules["room"]
+    if most <= 0 or room <= 0:
+        return 0.0
+    return max(0.0, (most - species) / most) * max(0.0, (room - alive) / room) / max(1.0, rules["soup_species_every"])
+
+
 class World:
     MIN_SPAWN_DISTANCE = 0.5  # gap kept between new food and anything already there
     PREFILL_STEPS = 100  # food spawn passes before a fresh world starts, so it doesn't begin empty
@@ -165,17 +175,32 @@ class World:
             self.death_ages.popleft()
         self.dead_this_step.append(creature)
 
+    def _species_newcomer_due(self) -> bool:
+        """Whether this step brings a newcomer of the soup of few species: a draw against `newcomer_chance` (the species
+        counted at the last chart point; none counted yet: none alive)."""
+        species = self.species_book.alive or 0
+        return self.rng.random() < newcomer_chance(species, len(self.creatures), self.rules)
+
     def add_newcomer(self, counted: bool = True) -> Creature:
-        """A creature of this world's species with a random brain, at a random spot: the first creatures, and the
-        primordial soup. Not `counted` (the soup of few species): kept apart from `newcomers`, which Auto reads."""
+        """A creature of this world's species at a random spot, its body and behavior genes drawn at random: the first
+        creatures (step 0: a random brain), and the primordial soup (later: a new body with a borrowed mind, a copy of a
+        random living creature's brain as it has learned it; the owner, 2026-11-29: "if they start with random brain
+        99% they would just die"; never the smartest: no ranking). Not `counted` (the soup of few species): kept apart
+        from `newcomers`, which Auto reads."""
         r = self.rules
         spot = self._free_spot(r["gene.size.new_high"] * r["body_radius"])
         size = self.rng.uniform(r["gene.size.new_low"], r["gene.size.new_high"])
-        brain = Brain.random(self.np_rng) if self.species == "brain" else None
+        thinking = [c for c in self.creatures if c.brain is not None or c.slot is not None]
+        model = self.rng.choice(thinking) if self.step_count > 0 and thinking else None
+        brain = (model.brain if model is not None else Brain.random(self.np_rng)) if self.species == "brain" else None
         drawn = lambda gene: self.rng.uniform(r[f"gene.{gene}.new_low"], r[f"gene.{gene}.new_high"])  # noqa: E731
         whole = lambda gene: self.rng.randint(round(r[f"gene.{gene}.new_low"]), round(r[f"gene.{gene}.new_high"]))  # noqa: E731
         slot = None
-        if self.species == "learner":
+        if self.species == "learner" and model is not None:  # its mind borrowed: network, size, learning genes
+            learner = self.learner
+            slot = learner.baby(model.slot, self.np_rng, learner.lr(model.slot), "learned", [], self.rng, r,
+                                {gene: learner.gene(model.slot, gene) for gene in STUDY_GENES})
+        elif self.species == "learner":
             neurons = [whole("neurons") for _ in range(whole("layers"))]  # every layer its own count
             study = {gene: float(whole(gene)) if gene == "passes" else drawn(gene) for gene in STUDY_GENES}
             slot = self.learner.newcomer(self.np_rng, drawn("learning_speed"), neurons, r["learn_spread"], study)
@@ -442,10 +467,8 @@ class World:
             self._births()
             if len(self.creatures) < self.rules["soup"]:
                 self.add_newcomer()
-            few = self.species_book.alive is None or self.species_book.alive < self.rules["soup_species"]
-            if (few and len(self.creatures) < self.rules["room"]
-                    and self.step_count % max(1, round(self.rules["soup_species_every"])) == 0):
-                self.add_newcomer(counted=False)  # few species: a random newcomer now and then (the owner, 2026-11-28)
+            if self._species_newcomer_due():
+                self.add_newcomer(counted=False)  # few species, room left: a newcomer now and then (newcomer_chance)
         self._decay_food()
 
     def _teach(self, acting: List[Creature], energy_before: List[float]) -> None:

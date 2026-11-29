@@ -99,7 +99,8 @@ RULES = (
     Rule("soup", "world", "Random newcomers appear while fewer than this many live", 80.0, 0.0, 600.0),
     Rule("soup_species", "world", "Random newcomers also arrive while fewer than this many species live", 10.0, 0.0,
          100.0),
-    Rule("soup_species_every", "world", "... one every this many steps, while there is room", 50.0, 1.0, 1000.0),
+    Rule("soup_species_every", "world", "... at most one in this many steps (fewer as species and creatures grow)", 50.0,
+         1.0, 1000.0),
     Rule("newcomer_energy_low", "world", "A newcomer's energy: at least", 50.0, 1.0, 500.0),
     Rule("newcomer_energy_high", "world", "A newcomer's energy: at most", 100.0, 1.0, 500.0),
     Rule("tank", "body", "Energy tank, × size", 100.0, 20.0, 500.0),
@@ -318,8 +319,10 @@ MEANS = {
              "it, so grass nobody reaches never stops it growing where creatures graze.",
     "soup": "While fewer than this many are alive, random new creatures appear, so the world never dies out.",
     "soup_species": "While fewer than this many species are alive (counted at each chart point) and there is room, "
-                    "a random new creature arrives now and then, to seed new species (the owner, 2026-11-28).",
-    "soup_species_every": "How often that random newcomer arrives: one every this many steps.",
+                    "a new creature arrives now and then, to seed new species: a random body with a random living "
+                    "creature's mind (the owner, 2026-11-28 and 29).",
+    "soup_species_every": "Its chance each step: 1 in this × the share of species still missing × the share of the room "
+                          "still free (2 species and 300 of 600 alive, 1 in 50: about 8 in 1,000 steps).",
     "newcomer_energy_low": "A random newcomer starts with at least this much energy.",
     "newcomer_energy_high": "A random newcomer starts with at most this much energy.",
     "tank": "The most energy a creature can hold. A bigger creature holds more.",

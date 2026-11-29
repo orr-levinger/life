@@ -583,10 +583,11 @@ class TestLifeAndDeath(unittest.TestCase):
         self.assertIsNotNone(w.creatures[-1].brain)
 
     def species_soup(self, alive_species, crowd_to=None):
-        """A small world with the soup of few species on: 5 creatures standing still, the book's last count
-        `alive_species`; how many such newcomers arrive in 100 steps, and the newcomers Auto reads."""
+        """A small world with the soup of few species on (1 in 1: its chance is only the species and room shares): 5
+        creatures standing still, the book's last count `alive_species`; how many such newcomers arrive in 100 steps,
+        and the newcomers Auto reads."""
         w = make_world(NO_FOOD)
-        w.rules.update(soup=0.0, soup_species=10.0, soup_species_every=50.0)
+        w.rules.update(soup=0.0, soup_species=10.0, soup_species_every=1.0)
         for i in range(5):
             add(w, 10 + i * 5, 10, energy=100.0, policy="brain", brain=fixed_brain(STAY))
         if crowd_to is not None:
@@ -596,8 +597,10 @@ class TestLifeAndDeath(unittest.TestCase):
             w.step()
         return w.species_newcomers, w.newcomers
 
-    def test_few_species_bring_newcomers(self):  # the owner, 2026-11-28: "less then 10 unique species"
-        self.assertEqual(self.species_soup(3), (2, 0))  # at steps 50 and 100; not what Auto reads as dying out
+    def test_few_species_bring_newcomers(self):  # the owner, 2026-11-28: "less then 10 unique species"; by a chance
+        mine, autos = self.species_soup(3)  # 0.7 × the room's free share (room 80, from 5): about 44 in 100 steps
+        self.assertTrue(30 <= mine <= 58, mine)
+        self.assertEqual(autos, 0)  # not what Auto reads as dying out
 
     def test_enough_species_bring_none(self):
         self.assertEqual(self.species_soup(10), (0, 0))

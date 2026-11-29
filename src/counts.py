@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Dict, List, Optional, Sequence
 
 if TYPE_CHECKING:
+    from .creature import Creature
     from .world import World
 
 
@@ -33,7 +34,31 @@ def wounded(shares: Sequence[float]) -> int:
 
 def death_ages(world: World, since: int) -> List[int]:
     """The ages of those that died after step `since` (the world keeps the deaths of its last steps: src/world.py)."""
-    return [age for step, age in world.death_ages if step > since]
+    return [age for step, age, _, _ in world.death_ages if step > since]
+
+
+def lived_shares(world: World, since: int, species: Optional[int] = None) -> List[float]:
+    """Each death's age ÷ its lifespan, of those that died after step `since` (of one species, if given)."""
+    return [age / lifespan for step, age, lifespan, kind in world.death_ages
+            if step > since and lifespan and (species is None or kind == species)]  # one made by hand has none
+
+
+def upkeep(world: World, creatures: Sequence[Creature]) -> float:
+    """What `creatures`' bodies cost a step to keep alive, standing still (src/creature.py living_parts)."""
+    return sum(c.living_parts(world)["total"] for c in creatures)
+
+
+def performance(hardness: Optional[float], spread: Optional[float], survival: Optional[float]) -> Optional[float]:
+    """Performance = Hardness × Spread × Survival (the owner, 2026-11-29): thriving where food is scarce for its bodies,
+    spreading, and living out its lives; None while one part has nothing to measure."""
+    if hardness is None or spread is None or survival is None:
+        return None
+    return hardness * spread * survival
+
+
+def spread_of(births: int, deaths: int) -> float:
+    """Births ÷ deaths, at most 2 (2 with no deaths)."""
+    return 2.0 if deaths == 0 else min(2.0, births / deaths)
 
 
 def spread(values: Sequence[float]) -> Optional[List[float]]:

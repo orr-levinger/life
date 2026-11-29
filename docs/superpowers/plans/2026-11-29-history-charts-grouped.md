@@ -92,16 +92,23 @@ A scoreboard of before still reads and resumes; `/genes` never sends more than `
 **Files:** `src/world.py` (the food energy grown), `src/counts.py`, `src/scoreboard.py`, `src/species.py`,
 `src/evolve.py`, `src/viewer.py`, `src/upload.py`. Tests: `tests/test_performance.py` (new).
 
-- [ ] Step 1: tests first: the world counts the energy of each grass, fruit, algae and small animal it grows (not a
+- [x] Step 1: tests first: the world counts the energy of each grass, fruit, algae and small animal it grows (not a
   corpse); `hardness` = the living's living cost ÷ food grown per step since the last row; `spread` = births ÷ deaths of
   the last 1,000 steps, at most 2; `survival` = the mean of age ÷ lifespan of those deaths; `performance` their product;
   the spec's three examples give 0.18, 0.30, 0.03; a scoreboard of before reads with the four empty; a 500-step run
   writes one `species_history.jsonl` line per chart point with each living species' numbers and gene averages, kept up
   to the save on a resume; `/species_history` gives one species' points, at most `points`; the uploader sends the file.
   Run → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_performance tests.test_history_groups tests.test_scoreboard
+  Done: FAIL (no `food_grown`, no `counts.performance`, no `species_now`, no `species_history.jsonl`, 404, the
+  uploader without it).
+- [x] Step 2: the changes. Run `python -m unittest tests.test_performance tests.test_history_groups tests.test_scoreboard
   tests.test_saves tests.test_species tests.test_upload tests.test_evolve_runs` → OK.
-- [ ] Step 3: commit "Performance, and each species' history".
+  Done: `Ran 103 tests … OK` (and `test_live_groups`, `test_same_world` OK). On the way: `/species` caught
+  `/species_history` (now matched exactly); a creature made by hand has no lifespan (left out of Survival); a resumed
+  world's hardness differed in its last digits, so a save now keeps the food grown (a save of before counts from its
+  load); older tests counting columns from the end moved by four. The last 1,000 steps' deaths are not in a save: after
+  a resume, Spread and Survival count from the resume for 1,000 steps.
+- [x] Step 3: commit "Performance, and each species' history".
 
 ### Task 5: History's charts in three groups and the gene heatmaps
 

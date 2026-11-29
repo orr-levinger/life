@@ -19,8 +19,8 @@ NEW_COLUMNS = ("species_alive", "grass", "algae", "fruit", "meat", "crickets", "
 
 
 class TestTheRowCarriesTheCounts(unittest.TestCase):
-    def test_the_new_columns_end_the_row(self):
-        self.assertEqual(ROW_KEYS[-len(NEW_COLUMNS):], NEW_COLUMNS)
+    def test_the_new_columns_end_the_row(self):  # then Performance's four (2026-11-29)
+        self.assertEqual(ROW_KEYS[-len(NEW_COLUMNS) - 4:-4], NEW_COLUMNS)
 
     def test_a_row_counts_the_world(self):
         w = make_world()
@@ -54,7 +54,7 @@ class TestTheRowCarriesTheCounts(unittest.TestCase):
         self.assertEqual([row["death_age"], row["death_age_low"], row["death_age_high"]], [None, None, None])
 
     def test_a_scoreboard_of_before_reads_and_is_brought_up_to_date(self):
-        before = ROW_KEYS[:-len(NEW_COLUMNS)]
+        before = ROW_KEYS[:-len(NEW_COLUMNS) - 4]
         self.assertIn(before, OLDER_LAYOUTS)
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "scoreboard.csv"

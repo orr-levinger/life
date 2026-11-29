@@ -295,7 +295,8 @@ def _resumed_from(args: argparse.Namespace) -> Optional[Dict[str, Any]]:
         args.out = new_run_folder(Path("runs"), args.seed, args.kind).as_posix()
     migrate_scoreboard(old_run / "scoreboard.csv")  # a run from before the chase, attacks, senses, values or brain columns
     return {"run": old_run, "step": header["step"], "history": _history(old_run, header["step"]),
-            "gene_history": _gene_history(old_run, header["step"])}
+            "gene_history": _lines_up_to(old_run / "genes.jsonl", header["step"]),
+            "species_history": _lines_up_to(old_run / "species_history.jsonl", header["step"])}
 
 
 def run(args: argparse.Namespace) -> Path:
@@ -363,7 +364,8 @@ def _run(args: argparse.Namespace, reporter: Reporter) -> Path:
     alive_written = -world.rules["alive_seconds"]  # when alive.json was last written
 
     csv_path = out / "scoreboard.csv"
-    with open(csv_path, "w", newline="") as f, open(out / "genes.jsonl", "w") as genes_file:
+    with open(csv_path, "w", newline="") as f, open(out / "genes.jsonl", "w") as genes_file, \
+            open(out / "species_history.jsonl", "w") as species_file:
         writer = csv.DictWriter(f, fieldnames=ROW_KEYS)
         writer.writeheader()
         if source is not None:  # the story so far: the old run's rows up to the save (read before this file was opened)
@@ -372,6 +374,8 @@ def _run(args: argparse.Namespace, reporter: Reporter) -> Path:
             f.flush()
             genes_file.writelines(line + "\n" for line in source["gene_history"])
             genes_file.flush()
+            species_file.writelines(line + "\n" for line in source["species_history"])
+            species_file.flush()
             recent.extend({key: _cell(row[key]) for key in ("step", "population", "energy")} for row in history)
         for step in itertools.count(world.step_count + 1):
             if args.steps is not None and step > args.steps:
@@ -419,6 +423,8 @@ def _run(args: argparse.Namespace, reporter: Reporter) -> Path:
                 f.flush()
                 genes_file.write(json.dumps({"step": step, "genes": gene_counts(world)}) + "\n")  # the heatmaps' column
                 genes_file.flush()
+                species_file.write(json.dumps({"step": step, "species": board.species_now}) + "\n")  # each species'
+                species_file.flush()  # own History
                 print(_format(row), flush=True)
                 since_review.append(row)
                 recent.append(row)
@@ -488,9 +494,8 @@ def _cell(text: str) -> Optional[float]:
     return None if text == "" else float(text)
 
 
-def _gene_history(old_run: Path, step: int) -> List[str]:
-    """The old run's gene lines up to `step` (none for a run of before them)."""
-    path = old_run / "genes.jsonl"
+def _lines_up_to(path: Path, step: int) -> List[str]:
+    """An old run's lines of a .jsonl history (genes, species) up to `step` (none for a run of before it)."""
     if not path.exists():
         return []
     return [line for line in path.read_text().splitlines() if json.loads(line)["step"] <= step]

@@ -82,7 +82,9 @@ def replenish(world: World) -> None:
                 break
             p = _spot(world, kind)
             if p is not None:
-                world.foods.append(critter(p, kind, world, rng))
+                made = critter(p, kind, world, rng)
+                world.foods.append(made)
+                world.food_grown += made.energy
                 alive += 1
 
 

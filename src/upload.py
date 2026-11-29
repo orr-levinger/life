@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
-WHOLE_FILES = ("species.json", "scoreboard.csv", "run.json", "genes.jsonl")  # a run's files sent whole: its tree of species, its
+WHOLE_FILES = ("species.json", "scoreboard.csv", "run.json", "genes.jsonl", "species_history.jsonl")  # a run's files sent whole: its tree of species, its
 # history (a row every 250 steps, what the page's charts draw) and its record
 
 

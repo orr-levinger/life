@@ -9,7 +9,10 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Union
 
 import numpy as np
 
+from collections import deque
+
 from . import counts
+from .species import CAUSES, typical
 from .sphere import cross, bearing
 from .senses import Senses
 
@@ -30,8 +33,10 @@ ROW_KEYS = (
     "pixel_cost", "gut_cost", "breath_cost", "max_critters", "max_plankton",
     "species_alive", "grass", "algae", "fruit", "meat", "crickets", "plankton", "health", "wounded", "death_age",
     "death_age_low", "death_age_high",
+    "hardness", "spread", "survival", "performance",
 )
-BEFORE_HISTORY_GROUPS = ROW_KEYS[:-12]  # the columns of scoreboards written before History charted the world's counts
+BEFORE_PERFORMANCE = ROW_KEYS[:-4]  # the columns of scoreboards written before Performance (2026-11-29)
+BEFORE_HISTORY_GROUPS = BEFORE_PERFORMANCE[:-12]  # the columns of scoreboards written before History charted the world's counts
 # (2026-11-29: food, species, health, ages at death)
 BEFORE_SMALL_ANIMALS = BEFORE_HISTORY_GROUPS[:-5]  # the columns of scoreboards written before every knob had one (2026-11-28: the
 # small animals' caps and three costs)
@@ -43,9 +48,12 @@ BEFORE_BRAIN = BEFORE_FRUIT[:-2]  # the columns of scoreboards written before th
 BEFORE_VALUES = BEFORE_BRAIN[:-3]  # the columns of scoreboards written before values were genes (2026-11-24)
 BEFORE_SENSES = BEFORE_VALUES[:-3]  # the columns of scoreboards written before senses were genes (2026-11-24)
 BEFORE_HUNTING = BEFORE_SENSES[:-2]  # the columns of scoreboards written before the chase and attacks columns
-OLDER_LAYOUTS = (BEFORE_HISTORY_GROUPS, BEFORE_SMALL_ANIMALS, BEFORE_PATCHES, BEFORE_FRUIT_ROOM, BEFORE_COSTS, BEFORE_FRUIT, BEFORE_BRAIN, BEFORE_VALUES, BEFORE_SENSES, BEFORE_HUNTING)  # read with the columns they lack empty
+OLDER_LAYOUTS = (BEFORE_PERFORMANCE, BEFORE_HISTORY_GROUPS, BEFORE_SMALL_ANIMALS, BEFORE_PATCHES, BEFORE_FRUIT_ROOM, BEFORE_COSTS, BEFORE_FRUIT, BEFORE_BRAIN, BEFORE_VALUES, BEFORE_SENSES, BEFORE_HUNTING)  # read with the columns they lack empty
 DEATH_CAUSES = ("hunger", "attack", "age")
 Value = Union[int, float, None]
+
+
+SPREAD_STEPS = 1000  # Spread and Survival count the births and deaths of this many last steps
 
 
 def read_rows(path: Path) -> List[Dict[str, str]]:
@@ -106,6 +114,11 @@ class Scoreboard:
         self._seen = {"bites": 0, "steps": 0, "births": 0, "newcomers": 0, "earned": 0.0, "spent": 0.0}
         self._deaths_seen = {cause: 0 for cause in DEATH_CAUSES}
         self._last_step = -1  # the step of the last row: the window's deaths are those after it
+        self._food_seen = 0.0  # the world's food grown at the last row
+        self._ledger: deque = deque()  # at each row: (step, births, deaths, {species: (births, deaths)}), for the last
+        # 1,000 steps' spread
+        self._species_seen: Dict[int, tuple] = {}  # each species' births and deaths by cause at the last row
+        self.species_now: Dict[int, Dict] = {}  # each living species' numbers at the last row (species_history.jsonl)
 
     def start_at(self, world: World) -> None:
         """The first window starts at the world's step now (a resumed world's counters do not start at zero)."""
@@ -113,6 +126,52 @@ class Scoreboard:
                       "newcomers": world.newcomers, "earned": world.energy_earned, "spent": world.energy_spent}
         self._deaths_seen = {cause: world.deaths[cause] for cause in DEATH_CAUSES}
         self._last_step = world.step_count
+        self._food_seen = world.food_grown
+        self._note(world)
+
+    def _note(self, world: World) -> None:
+        """This row's births and deaths, the world's and each species' (the spread's last 1,000 steps)."""
+        book = world.species_book.species
+        self._ledger.append((world.step_count, world.births, sum(world.deaths.values()),
+                             {n: (e["births"], sum(e["deaths"].values())) for n, e in book.items()}))
+        while len(self._ledger) > 1 and self._ledger[1][0] <= world.step_count - SPREAD_STEPS:
+            self._ledger.popleft()
+        self._species_seen = {n: (e["births"], dict(e["deaths"])) for n, e in book.items()}
+
+    def _past(self, world: World) -> tuple:
+        """The row the spread counts from: the last at or before 1,000 steps ago, else the oldest kept."""
+        older = [entry for entry in self._ledger if entry[0] <= world.step_count - SPREAD_STEPS]
+        return older[-1] if older else self._ledger[0]
+
+    def _species(self, world: World, grown: float, past: tuple) -> Dict[int, Dict]:
+        """Each living species' numbers now (its own History on the Species page): alive, births and deaths by cause
+        since the last row, average energy and health, age at death, steering to food, its Performance (its hardness:
+        its bodies' upkeep ÷ its share of the food grown, by its share of the living), and its genes' averages."""
+        members: Dict[int, List[Creature]] = {}
+        for c in world.creatures:
+            members.setdefault(c.species, []).append(c)
+        book, total, out = world.species_book.species, len(world.creatures), {}
+        r = lambda v: None if v is None else round(float(v), 4)  # noqa: E731
+        for number, mine in members.items():
+            entry = book.get(number, {"births": 0, "deaths": {}})
+            births, deaths = self._species_seen.get(number, (0, {}))
+            then = past[3].get(number, (0, 0))
+            share = grown * len(mine) / total if total else 0.0
+            hardness = counts.upkeep(world, mine) / share if share > 0 else None
+            spread = counts.spread_of(entry["births"] - then[0], sum(entry["deaths"].values()) - then[1])
+            survival = _mean(counts.lived_shares(world, world.step_count - SPREAD_STEPS, number))
+            died = [age for step, age, _, kind in world.death_ages if step > self._last_step and kind == number]
+            out[number] = {
+                "alive": len(mine), "births": entry["births"] - births,
+                "deaths": {cause: entry["deaths"].get(cause, 0) - deaths.get(cause, 0) for cause in CAUSES},
+                "energy": r(_mean([c.energy / c.max_energy for c in mine])),
+                "health": r(_mean([max(c.health, 0.0) / c.max_health for c in mine])),
+                "death_age": r(_mean(died)), "to_food": r(_mean(self._toward_by.get(number, []))),
+                "hardness": r(hardness), "spread": r(spread), "survival": r(survival),
+                "performance": r(counts.performance(hardness, spread, survival)),
+                "genes": {gene: r(value) for gene, value in typical(mine, world).items()},
+            }
+        return out
 
     def _clear_samples(self) -> None:
         self._toward_food: List[float] = []
@@ -121,6 +180,7 @@ class Scoreboard:
         self._energy_shares: List[float] = []
         self._chased: List[float] = []
         self._attacks = 0
+        self._toward_by: Dict[int, List[float]] = {}  # each species' steering to food
 
     def observe(self, creature: Creature, senses: Senses, action: Action) -> None:
         kind, param = action
@@ -133,7 +193,9 @@ class Scoreboard:
             if senses.food is not None:
                 ahead, left = bearing(creature.p, creature.facing, senses.food.p)
                 if float(ahead) or float(left):  # food on its own spot has no direction
-                    self._toward_food.append(_cosine(dx, dy, float(ahead), float(left)))
+                    toward = _cosine(dx, dy, float(ahead), float(left))
+                    self._toward_food.append(toward)
+                    self._toward_by.setdefault(creature.species, []).append(toward)
         other = senses.other  # any bigger one is a threat, any smaller one prey
         if other is not None and other.size > creature.size:
             away = moving and _cosine(param[0], param[1], *map(float, bearing(creature.p, creature.facing, other.p))) < 0
@@ -156,6 +218,15 @@ class Scoreboard:
         shares = counts.health_shares(world)
         ages = counts.spread(counts.death_ages(world, self._last_step))
         settings = world.settings
+        if not self._ledger:
+            self._note(world)
+        grown = (world.food_grown - self._food_seen) / max(1, world.step_count - self._last_step)  # food a step
+        past = self._past(world)
+        hardness = counts.upkeep(world, world.creatures) / grown if grown > 0 else None
+        spread = counts.spread_of(world.births - past[1], sum(world.deaths.values()) - past[2])
+        lived = counts.lived_shares(world, world.step_count - SPREAD_STEPS)
+        survival = _mean(lived)
+        self.species_now = self._species(world, grown, past)
         row: Dict[str, Value] = {
             "step": world.step_count,
             "level": world.level,
@@ -207,8 +278,12 @@ class Scoreboard:
             "wounded": counts.wounded(shares) / len(shares) if shares else None,  # a share of the living
             "death_age": ages[1] if ages else None, "death_age_low": ages[0] if ages else None,
             "death_age_high": ages[2] if ages else None,
+            "hardness": hardness, "spread": spread, "survival": survival,
+            "performance": counts.performance(hardness, spread, survival),
         }
         self._last_step = world.step_count
+        self._food_seen = world.food_grown
+        self._note(world)
         self._clear_samples()
         self._seen = now
         self._deaths_seen = {cause: world.deaths[cause] for cause in DEATH_CAUSES}

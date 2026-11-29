@@ -91,6 +91,14 @@ def runs(folder: Path) -> List[Dict]:
     return sorted(found, key=lambda run: run["started"], reverse=True)
 
 
+def _thinned(lines: List[Dict], points: int) -> List[Dict]:
+    """At most `points` of `lines`, evenly picked, the newest always."""
+    if len(lines) <= points:
+        return lines
+    every = len(lines) / points
+    return [lines[len(lines) - 1 - round(k * every)] for k in reversed(range(points))]
+
+
 def _number(cell: str) -> Optional[float]:
     if cell == "":
         return None
@@ -222,11 +230,20 @@ class Controls:
         if not path.exists():
             return []
         lines = [json.loads(line) for line in path.read_text().splitlines()]
-        lines = [line for line in lines if line["step"] >= since]
-        if len(lines) <= points:
-            return lines
-        every = len(lines) / points
-        return [lines[len(lines) - 1 - round(k * every)] for k in reversed(range(points))]
+        return _thinned([line for line in lines if line["step"] >= since], points)
+
+    def species_history(self, name: Optional[str], number: str, points: int) -> List[Dict]:
+        """One species' numbers at each chart point it was alive (species_history.jsonl), at most `points` of them,
+        evenly picked, the newest always; none for a world of before them."""
+        path = self._run_folder(name) / "species_history.jsonl"
+        if not path.exists():
+            return []
+        mine = []
+        for line in path.read_text().splitlines():
+            point = json.loads(line)
+            if number in point["species"]:
+                mine.append({"step": point["step"], **point["species"][number]})
+        return _thinned(mine, points)
 
     def alive(self, name: Optional[str]) -> bytes:
         """Every living creature of a world (it writes them every few seconds); null before the first list."""
@@ -480,7 +497,7 @@ def make_server(folder: Path, port: int, launch: Launch = _launch) -> ThreadingH
                 self._send(200, runs(folder))
             elif self.path.startswith("/knobs"):
                 self._send(200, knobs())
-            elif self.path.startswith("/species"):
+            elif urlparse(self.path).path == "/species":  # not /species_history
                 try:
                     self._raw(200, controls.species(parse_qs(urlparse(self.path).query).get("run", [None])[0]),
                               "application/json")
@@ -491,6 +508,15 @@ def make_server(folder: Path, port: int, launch: Launch = _launch) -> ThreadingH
                     self._raw(200, controls.water(parse_qs(urlparse(self.path).query).get("run", [None])[0]), "image/png")
                 except Refused as refused:
                     self._send(refused.status, {"error": str(refused)})
+            elif self.path.startswith("/species_history"):
+                query = parse_qs(urlparse(self.path).query)
+                try:
+                    self._send(200, controls.species_history(query.get("run", [None])[0], query.get("id", [""])[0],
+                                                             max(1, int(query.get("points", ["200"])[0]))))
+                except Refused as refused:
+                    self._send(refused.status, {"error": str(refused)})
+                except ValueError:
+                    self._send(400, {"error": "points must be a whole number"})
             elif self.path.startswith("/genes"):
                 query = parse_qs(urlparse(self.path).query)
                 try:

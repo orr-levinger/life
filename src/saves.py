@@ -77,6 +77,7 @@ def save_world(path: Path, world: World, dial: Dial, extra: Dict[str, Any]) -> N
         "counters": {"births": world.births, "newcomers": world.newcomers, "deaths": dict(world.deaths),
                      "total_bites": world.total_bites, "energy_earned": world.energy_earned,
                      "energy_spent": world.energy_spent, "creature_steps": world.creature_steps,
+                     "food_grown": world.food_grown,
                      "next_id": world._next_id},  # the id the next creature will get
         "random": {"rng": random_state(world.rng), "food_rng": random_state(world.food_rng),
                    "np_rng": world.np_rng.bit_generator.state},
@@ -207,6 +208,11 @@ def _learning_genes(arrays: Dict[str, Any], about: Dict[str, Any]) -> None:
             arrays[key] = np.full(len(arrays[f"{LEARNER}lr"]), min(max(float(value), low), high))
 
 
+def _no_food_grown(about: Dict[str, Any]) -> None:
+    """A save of before the world counted the food it grows (2026-11-29): it counts from its load on."""
+    about["counters"].setdefault("food_grown", 0.0)
+
+
 def _water_steps(about: Dict[str, Any]) -> None:
     """A save of before creatures counted their steps in water (2026-11-28): each counts from its load on."""
     for saved in about["creatures"]:
@@ -329,6 +335,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
         learner = Learner(ROOM_SLOTS, learner_seed)
         learner.load_state({key[len(LEARNER):]: value for key, value in arrays.items() if key.startswith(LEARNER)})
     _two_guts(about)
+    _no_food_grown(about)
     _water_steps(about)
     _health(about)
     _auto_together(about)
@@ -360,7 +367,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
     world.births, world.newcomers, world.total_bites = counters["births"], counters["newcomers"], counters["total_bites"]
     world.deaths.update(counters["deaths"])
     world.energy_earned, world.energy_spent = counters["energy_earned"], counters["energy_spent"]
-    world.creature_steps = counters["creature_steps"]
+    world.creature_steps, world.food_grown = counters["creature_steps"], counters["food_grown"]
     world._next_id = counters["next_id"]
     for saved in about["creatures"]:
         brain = None if saved["brain"] is None else Brain(*(arrays[f"brain.{part}"][saved["brain"]] for part in BRAIN_PARTS))

@@ -215,6 +215,19 @@ class Controls:
             raise Refused(400, "genes must map each gene to its value")
         return price(genes, self._world_rules(self._run_folder(body.get("run"))))
 
+    def genes(self, name: Optional[str], since: int, points: int) -> List[Dict]:
+        """A world's gene lines (genes.jsonl: the History heatmaps) from step `since` on, at most `points` of them,
+        evenly picked, the newest always; none for a world of before them."""
+        path = self._run_folder(name) / "genes.jsonl"
+        if not path.exists():
+            return []
+        lines = [json.loads(line) for line in path.read_text().splitlines()]
+        lines = [line for line in lines if line["step"] >= since]
+        if len(lines) <= points:
+            return lines
+        every = len(lines) / points
+        return [lines[len(lines) - 1 - round(k * every)] for k in reversed(range(points))]
+
     def alive(self, name: Optional[str]) -> bytes:
         """Every living creature of a world (it writes them every few seconds); null before the first list."""
         living = self._run_folder(name) / "alive.json"
@@ -478,6 +491,15 @@ def make_server(folder: Path, port: int, launch: Launch = _launch) -> ThreadingH
                     self._raw(200, controls.water(parse_qs(urlparse(self.path).query).get("run", [None])[0]), "image/png")
                 except Refused as refused:
                     self._send(refused.status, {"error": str(refused)})
+            elif self.path.startswith("/genes"):
+                query = parse_qs(urlparse(self.path).query)
+                try:
+                    self._send(200, controls.genes(query.get("run", [None])[0], int(query.get("from", ["0"])[0]),
+                                                   max(1, int(query.get("points", ["200"])[0]))))
+                except Refused as refused:
+                    self._send(refused.status, {"error": str(refused)})
+                except ValueError:
+                    self._send(400, {"error": "from and points must be whole numbers"})
             elif self.path.startswith(("/view", "/saves", "/now", "/rules", "/alive")):
                 try:
                     name = parse_qs(urlparse(self.path).query).get("run", [None])[0]

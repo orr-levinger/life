@@ -40,8 +40,9 @@ first world in view, with a legend; so do the heatmaps.
   of the window's deaths). Counted by the same code as Live's `/now` (one place: `src/counts.py`). A scoreboard of before
   gets them empty (the older layout is read as it is, and brought up to date on a resume, as for every column before).
 - **`genes.jsonl`, new, one line per chart point:** the step, and for each gene its lowest and highest then and how many
-  living creatures fall in each of 20 equal steps between them (a learning gene: learners only, as on Live). About 3 KB
-  a line by arithmetic (31 genes × about 90 characters; not yet measured): about 120 KB for 10,000 steps.
+  living creatures fall in each of 20 equal steps between them (a learning gene: learners only, as on Live). 3.5 KB
+  a line (measured: 3,519-3,520 bytes each in a 500-step learning world): about 140 KB for 10,000 steps (40 chart
+  points). The learning speed's 20 steps are equal on its tenfold (log) scale, as Live and Make draw it.
 - A world resumed from a save keeps its lines up to the save, as its scoreboard does. A world of before has none: its
   heatmaps fill in from its next chart point.
 - The page server sends a world's gene lines at `/genes?run=…&from=…&points=…`: at most `points` lines (evenly picked)

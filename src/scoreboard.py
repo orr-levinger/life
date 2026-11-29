@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Union
 
 import numpy as np
 
+from . import counts
 from .sphere import cross, bearing
 from .senses import Senses
 
@@ -27,8 +28,12 @@ ROW_KEYS = (
     "sprint_power", "eat_miss", "attack_cost", "attack_damage", "bump_cost", "vision_cost", "hearing_cost", "neuron_cost",
     "stealth_cost", "armour_cost", "max_fruit", "grass_per_patch",
     "pixel_cost", "gut_cost", "breath_cost", "max_critters", "max_plankton",
+    "species_alive", "grass", "algae", "fruit", "meat", "crickets", "plankton", "health", "wounded", "death_age",
+    "death_age_low", "death_age_high",
 )
-BEFORE_SMALL_ANIMALS = ROW_KEYS[:-5]  # the columns of scoreboards written before every knob had one (2026-11-28: the
+BEFORE_HISTORY_GROUPS = ROW_KEYS[:-12]  # the columns of scoreboards written before History charted the world's counts
+# (2026-11-29: food, species, health, ages at death)
+BEFORE_SMALL_ANIMALS = BEFORE_HISTORY_GROUPS[:-5]  # the columns of scoreboards written before every knob had one (2026-11-28: the
 # small animals' caps and three costs)
 BEFORE_PATCHES = BEFORE_SMALL_ANIMALS[:-1]  # the columns of scoreboards written before grass grew by the patch (2026-11-28)
 BEFORE_FRUIT_ROOM = BEFORE_PATCHES[:-1]  # the columns of scoreboards written before the fruit cap was a knob (2026-11-28)
@@ -38,7 +43,7 @@ BEFORE_BRAIN = BEFORE_FRUIT[:-2]  # the columns of scoreboards written before th
 BEFORE_VALUES = BEFORE_BRAIN[:-3]  # the columns of scoreboards written before values were genes (2026-11-24)
 BEFORE_SENSES = BEFORE_VALUES[:-3]  # the columns of scoreboards written before senses were genes (2026-11-24)
 BEFORE_HUNTING = BEFORE_SENSES[:-2]  # the columns of scoreboards written before the chase and attacks columns
-OLDER_LAYOUTS = (BEFORE_SMALL_ANIMALS, BEFORE_PATCHES, BEFORE_FRUIT_ROOM, BEFORE_COSTS, BEFORE_FRUIT, BEFORE_BRAIN, BEFORE_VALUES, BEFORE_SENSES, BEFORE_HUNTING)  # read with the columns they lack empty
+OLDER_LAYOUTS = (BEFORE_HISTORY_GROUPS, BEFORE_SMALL_ANIMALS, BEFORE_PATCHES, BEFORE_FRUIT_ROOM, BEFORE_COSTS, BEFORE_FRUIT, BEFORE_BRAIN, BEFORE_VALUES, BEFORE_SENSES, BEFORE_HUNTING)  # read with the columns they lack empty
 DEATH_CAUSES = ("hunger", "attack", "age")
 Value = Union[int, float, None]
 
@@ -100,12 +105,14 @@ class Scoreboard:
         self._clear_samples()
         self._seen = {"bites": 0, "steps": 0, "births": 0, "newcomers": 0, "earned": 0.0, "spent": 0.0}
         self._deaths_seen = {cause: 0 for cause in DEATH_CAUSES}
+        self._last_step = -1  # the step of the last row: the window's deaths are those after it
 
     def start_at(self, world: World) -> None:
         """The first window starts at the world's step now (a resumed world's counters do not start at zero)."""
         self._seen = {"bites": world.total_bites, "steps": world.creature_steps, "births": world.births,
                       "newcomers": world.newcomers, "earned": world.energy_earned, "spent": world.energy_spent}
         self._deaths_seen = {cause: world.deaths[cause] for cause in DEATH_CAUSES}
+        self._last_step = world.step_count
 
     def _clear_samples(self) -> None:
         self._toward_food: List[float] = []
@@ -146,6 +153,8 @@ class Scoreboard:
         else:
             concentration = None
         deaths = {cause: world.deaths[cause] - seen for cause, seen in self._deaths_seen.items()}
+        shares = counts.health_shares(world)
+        ages = counts.spread(counts.death_ages(world, self._last_step))
         settings = world.settings
         row: Dict[str, Value] = {
             "step": world.step_count,
@@ -192,7 +201,14 @@ class Scoreboard:
             **{name: world.cost(name) for name in ("pixel_cost", "gut_cost", "breath_cost")},
             "max_critters": settings.max_critters,
             "max_plankton": settings.max_plankton,
+            "species_alive": counts.species_alive(world),
+            **counts.food_counts(world),
+            "health": _mean(shares),
+            "wounded": counts.wounded(shares) / len(shares) if shares else None,  # a share of the living
+            "death_age": ages[1] if ages else None, "death_age_low": ages[0] if ages else None,
+            "death_age_high": ages[2] if ages else None,
         }
+        self._last_step = world.step_count
         self._clear_samples()
         self._seen = now
         self._deaths_seen = {cause: world.deaths[cause] for cause in DEATH_CAUSES}

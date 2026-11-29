@@ -80,8 +80,8 @@ class World:
         self.step_count = 0
         self.foods_created_this_step: Set[int] = set()
         self.deaths: Counter = Counter()
-        self.death_ages: deque = deque()  # (step, age) of each death of the last DEATH_AGES_STEPS steps, for the Live
-        # page (a save does not keep them: after a resume they fill again)
+        self.death_ages: deque = deque()  # (step, age) of each death of the last DEATH_AGES_STEPS steps (or a chart
+        # point's window, if longer), for Live and History (a save does not keep them: after a resume they fill again)
         self.births = 0
         self.newcomers = 0
         self.species_newcomers = 0  # the soup's of few species: not what Auto reads as dying out (src/dial.py)
@@ -158,7 +158,8 @@ class World:
         self.species_book.died(creature.species, cause)
         self.deaths[cause] += 1
         self.death_ages.append((self.step_count, creature.age))
-        while self.death_ages[0][0] <= self.step_count - DEATH_AGES_STEPS:
+        kept = max(DEATH_AGES_STEPS, round(self.rules["row_every"]))  # Live's last 1,000 steps; a chart point's window
+        while self.death_ages[0][0] <= self.step_count - kept:
             self.death_ages.popleft()
         self.dead_this_step.append(creature)
 

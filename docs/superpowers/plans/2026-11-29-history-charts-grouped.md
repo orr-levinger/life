@@ -17,7 +17,8 @@ its average and hover; the Genes group follows Live's gene headings (`LIVE_GROUP
 
 **Tech Stack:** Python 3.12 (unittest), JavaScript (SVG; the heatmap on a canvas).
 
-**Spec:** `docs/superpowers/specs/2026-11-29-history-charts-grouped-design.md`.
+**Spec:** `docs/superpowers/specs/2026-11-29-history-charts-grouped-design.md`. Approved by the owner, 2026-11-29:
+"Approved, build it" (after the spec, the plan and the mockup).
 
 ## Global Constraints
 
@@ -34,17 +35,23 @@ A scoreboard of before still reads and resumes; `/genes` never sends more than `
 `tests/test_history_groups.py` (new); `tests/test_live_groups.py` stays as it is (the same counts, now from
 `src/counts.py`).
 
-- [ ] Step 1: tests first: a row on a small hand-made world carries the twelve columns with the world's counts (ages at
+- [x] Step 1: tests first: a row on a small hand-made world carries the twelve columns with the world's counts (ages at
   death of the window only); a scoreboard of the layout before reads with them empty and is brought up to date on a
   resume; `gene_counts` gives each gene 20 counts summing to the creatures that have it, a value at its highest in the
   last step, learners only for a learning gene; a 500-step small run writes one `genes.jsonl` line per chart point; a
   run resumed from a save starts with the old lines up to the save; `/genes` gives at most `points` lines from `from`,
   404 for an unknown world; the uploader names `genes.jsonl`. Run `python -m unittest tests.test_history_groups` → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_history_groups tests.test_live_groups tests.test_evolve_runs
+  Done: FAIL (`cannot import name 'gene_counts' from 'src.evolve'`).
+- [x] Step 2: the changes. Run `python -m unittest tests.test_history_groups tests.test_live_groups tests.test_evolve_runs
   tests.test_scoreboard tests.test_saves tests.test_upload tests.test_viewer` → OK.
-- [ ] Step 3: measure a `genes.jsonl` line's size in the 500-step run (`wc -c`) and write it in the spec's place of the
+  Done: `Ran 215 tests` with 4 failures, all `test_scoreboard` holding the old last columns (the exact keys, the fruit
+  cap, the patch and the small animals' layouts counted from the end); moved to the 12 new columns: `test_scoreboard`
+  `Ran 25 tests … OK`, the other six files OK in that run. The new test's first row counted 4 meat: the creatures it
+  killed left corpses; they now die with no energy. The learning speed is counted in equal steps of its logarithm.
+- [x] Step 3: measure a `genes.jsonl` line's size in the 500-step run (`wc -c`) and write it in the spec's place of the
   arithmetic.
-- [ ] Step 4: commit "The world writes its counts and gene distributions".
+  Done: 3,519-3,520 bytes a line (10 lines, a 500-step learning world); the spec says 3.5 KB, about 140 KB per 10,000 steps.
+- [x] Step 4: commit "The world writes its counts and gene distributions".
 
 ### Task 2: The charts in three groups and the gene heatmaps
 

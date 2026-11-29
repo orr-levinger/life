@@ -30,6 +30,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from . import counts
 from .control import MODES, Control, knob_values, new_run_folder, read_control, write_control, write_json
 from .creature import Creature
 from .senses import EARS_AT, EAR_DIRECTIONS, EYE_AT, EYE_CHANNELS, EYE_PIXELS, sense
@@ -156,25 +157,20 @@ def world_view(world: World, follow: Optional[int] = None) -> Dict[str, Any]:
 def world_now(world: World) -> Dict[str, Any]:
     """The world's numbers right now, for the live page's tiles: its counts (grass never counts a small animal, alive or
     caught; meat counts the corpses, a caught small animal's too), the creatures' health and ages, every gene's spread."""
-    alive, foods = world.creatures, world.foods
-    shares = [max(c.health, 0.0) / c.max_health for c in alive]
-    recent = [age for step, age in world.death_ages if step > world.step_count - DEATH_AGES_STEPS]
+    alive = world.creatures
+    shares = counts.health_shares(world)
     return {
         "step": world.step_count, "alive": len(alive),
         "energy": sum(max(c.energy, 0.0) / c.max_energy for c in alive) / len(alive) if alive else None,
-        "food": len(foods),
-        "grass": sum(not (f.fruit or f.meat or f.algae) and f.critter is None and f.key is None for f in foods),
-        "algae": sum(f.algae for f in foods), "fruit": sum(f.fruit for f in foods), "meat": sum(f.meat and f.critter is None for f in foods),  # corpses (a small animal on the move is
-        # meat too: src/critters.py)
-        "crickets": sum(f.critter == "land" for f in foods), "plankton": sum(f.critter == "water" for f in foods),
-        "species": len({c.species for c in alive}),
+        "food": len(world.foods), **counts.food_counts(world), "species": counts.species_alive(world),
         "deaths_by": {cause: world.deaths.get(cause, 0) for cause in CAUSES},
-        "health": [sum(shares) / len(shares), sum(s < 1.0 - 1e-9 for s in shares)] if alive else None,
-        "age": _spread([c.age for c in alive]), "death_age": _spread(recent),
+        "health": [sum(shares) / len(shares), counts.wounded(shares)] if alive else None,
+        "age": counts.spread([c.age for c in alive]),
+        "death_age": counts.spread(counts.death_ages(world, world.step_count - DEATH_AGES_STEPS)),
         "births": world.births, "deaths": sum(world.deaths.values()), "time": time.time(),
         "rules": dict(world.rules),
         "sun": math.degrees(2.0 * math.pi * world.step_count / world.rules["day_steps"]) % 360.0,  # where the sun stands
-        "genes": {key: _spread(_gene_values(world, key)) for key in GENE_TILES},
+        "genes": {key: counts.spread(_gene_values(world, key)) for key in GENE_TILES},
         "placed": world.placed,  # the owner's last creature to place: {seq, id} or {seq, why}
     }
 
@@ -195,9 +191,32 @@ def _gene_values(world: World, key: str) -> List[float]:
     return [getattr(c, key) for c in world.creatures if key not in ("neurons", "layers") or c.layers]
 
 
-def _spread(values: List[float]) -> Optional[List[float]]:
-    """Lowest, average, highest of a gene among the living (None with nobody to measure)."""
-    return [min(values), sum(values) / len(values), max(values)] if values else None
+GENE_BINS = 20  # a gene's distribution at a chart point: how many creatures in each of this many equal steps
+TILE_RULES = {"fear_of_death": "fear", "love_of_babies": "love", "learns_from_others": "learns"}  # a tile's gene's name
+# in the rules, where it differs
+LOG_GENES = ("learning_speed",)  # spread over tenfold steps (1e-5 to 1e-2): counted in equal steps of its logarithm
+
+
+def gene_counts(world: World) -> Dict[str, Dict[str, Any]]:
+    """Each gene's distribution among the living (the History heatmaps, one line of genes.jsonl): its lowest and highest
+    in the world's rules now, and how many creatures fall in each of GENE_BINS equal steps between them (a value at
+    its highest in the last; the learning speed's steps equal on a log scale, "log"). A brain's neurons are its total:
+    up to the most in a layer × the most layers."""
+    out = {}
+    for key in GENE_TILES:
+        gene = TILE_RULES.get(key, key)
+        low, high = world.rules[f"gene.{gene}.low"], world.rules[f"gene.{gene}.high"]
+        if key == "neurons":
+            high *= world.rules["gene.layers.high"]
+        log = key in LOG_GENES
+        lo, hi = (math.log10(low), math.log10(high)) if log else (low, high)
+        bins = [0] * GENE_BINS
+        for value in _gene_values(world, key):
+            v = math.log10(max(value, low)) if log else value
+            share = (v - lo) / (hi - lo) if hi > lo else 0.0
+            bins[min(GENE_BINS - 1, max(0, int(share * GENE_BINS)))] += 1
+        out[key] = {"low": low, "high": high, "counts": bins, **({"scale": "log"} if log else {})}
+    return out
 
 
 def _format(row: Dict[str, Value]) -> str:
@@ -275,7 +294,8 @@ def _resumed_from(args: argparse.Namespace) -> Optional[Dict[str, Any]]:
     elif args.out is None:
         args.out = new_run_folder(Path("runs"), args.seed, args.kind).as_posix()
     migrate_scoreboard(old_run / "scoreboard.csv")  # a run from before the chase, attacks, senses, values or brain columns
-    return {"run": old_run, "step": header["step"], "history": _history(old_run, header["step"])}
+    return {"run": old_run, "step": header["step"], "history": _history(old_run, header["step"]),
+            "gene_history": _gene_history(old_run, header["step"])}
 
 
 def run(args: argparse.Namespace) -> Path:
@@ -343,13 +363,15 @@ def _run(args: argparse.Namespace, reporter: Reporter) -> Path:
     alive_written = -world.rules["alive_seconds"]  # when alive.json was last written
 
     csv_path = out / "scoreboard.csv"
-    with open(csv_path, "w", newline="") as f:
+    with open(csv_path, "w", newline="") as f, open(out / "genes.jsonl", "w") as genes_file:
         writer = csv.DictWriter(f, fieldnames=ROW_KEYS)
         writer.writeheader()
         if source is not None:  # the story so far: the old run's rows up to the save (read before this file was opened)
             history = source["history"]
             writer.writerows(history)
             f.flush()
+            genes_file.writelines(line + "\n" for line in source["gene_history"])
+            genes_file.flush()
             recent.extend({key: _cell(row[key]) for key in ("step", "population", "energy")} for row in history)
         for step in itertools.count(world.step_count + 1):
             if args.steps is not None and step > args.steps:
@@ -395,6 +417,8 @@ def _run(args: argparse.Namespace, reporter: Reporter) -> Path:
                 exam = None  # each exam appears in exactly one row
                 writer.writerow(row)
                 f.flush()
+                genes_file.write(json.dumps({"step": step, "genes": gene_counts(world)}) + "\n")  # the heatmaps' column
+                genes_file.flush()
                 print(_format(row), flush=True)
                 since_review.append(row)
                 recent.append(row)
@@ -462,6 +486,14 @@ def _new_world(args: argparse.Namespace, rules: Dict[str, float]) -> Tuple[World
 
 def _cell(text: str) -> Optional[float]:
     return None if text == "" else float(text)
+
+
+def _gene_history(old_run: Path, step: int) -> List[str]:
+    """The old run's gene lines up to `step` (none for a run of before them)."""
+    path = old_run / "genes.jsonl"
+    if not path.exists():
+        return []
+    return [line for line in path.read_text().splitlines() if json.loads(line)["step"] <= step]
 
 
 def _history(old_run: Path, step: int) -> List[Dict[str, str]]:

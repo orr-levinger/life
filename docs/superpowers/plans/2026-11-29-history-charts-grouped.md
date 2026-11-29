@@ -114,14 +114,19 @@ A scoreboard of before still reads and resumes; `/genes` never sends more than `
 
 **Files:** `src/viewer.html`. Tests: `tests/test_history_groups.py` (the page part), `tests/test_viewer.py`.
 
-- [ ] Step 1: tests first: `PANELS` name the three groups in order, each panel in one; the new panels (species alive,
+- [x] Step 1: tests first: `PANELS` name the three groups in order, each panel in one; the new panels (species alive,
   born, deaths stacked by cause, food, small animals, health, age at death, Performance first in Intelligence and
   creatures with its parts in the hover) exist with their keys; no gene average panel is left; a heatmap for every gene
   of `GENE_TILES`, under Live's gene headings; the heatmap reads `/genes` and shows a hover distribution; Difficulty's
   note says 2 %; in node, the heatmap's bins for a made-up line put each count in its cell (the darkest where most
   are). Run → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_history_groups tests.test_viewer` → OK.
-- [ ] Step 3: commit "History charts in three groups, a heatmap for each gene".
+  Done: FAIL (no `group:` in `PANELS`, gene average panels, no `LIVE_GROUPS`/`TILE_GENES` heatmaps, no `geneAverage`).
+- [x] Step 2: the changes. Run `python -m unittest tests.test_history_groups tests.test_viewer` → OK.
+  Done: `Ran 146 tests` with one failure: the test looked for ".tip" where the hover writes `tip.innerHTML`; it now
+  checks the hover itself (mousemove, `tip.innerHTML`, `geneAverage(`): `tests.test_history_groups` `Ran 15 tests … OK`.
+  Two test helpers were wrong at first (a `beside` counted as a panel; a one-line constant not read) and `heatAlpha`
+  became a function. The page's script parses (`node --check`).
+- [x] Step 3: commit "History charts in three groups, a heatmap for each gene".
 
 ### Task 6: Each species' charts on its card (amendment, 2026-11-29)
 

@@ -138,5 +138,80 @@ class TestTheReportCarriesThem(unittest.TestCase):
         self.assertIn("genes.jsonl", WHOLE_FILES)
 
 
+PAGE = (Path(__file__).resolve().parent.parent / "src" / "viewer.html").read_text(encoding="utf-8")
+
+
+def node(script: str):
+    import subprocess
+    return json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+
+
+def const(name: str) -> str:
+    """A `const NAME = [...]` / `{...}` of the page, as JavaScript."""
+    head = f"const {name} = "
+    body = PAGE.split(head, 1)[1]
+    line = body.split("\n", 1)[0]
+    if line.split("//", 1)[0].rstrip().endswith(";"):  # all on one line
+        return head + line + "\n"
+    end = "\n];" if body.startswith("[") else "\n};"
+    return head + body.split(end, 1)[0] + end + "\n"
+
+
+def function(name: str) -> str:
+    return f"function {name}(" + PAGE.split(f"function {name}(", 1)[1].split("\n}\n", 1)[0] + "\n}\n"
+
+
+class TestTheChartsInThreeGroups(unittest.TestCase):
+    def panels(self):
+        return PAGE.split("const PANELS = [", 1)[1].split("\n];", 1)[0]
+
+    def test_each_panel_in_a_group_in_order(self):
+        panels = self.panels()
+        import re
+        groups = re.findall(r'group: "([^"]+)"', panels)
+        self.assertEqual(len(groups), panels.count("\n  { key:"))  # one each (a `beside` is part of its panel)
+        self.assertEqual(list(dict.fromkeys(groups)), ["World", "Intelligence and creatures"])
+
+    def test_the_new_panels(self):
+        panels = self.panels()
+        for key in ("species_alive", "births_rate", "deaths", "performance", "health_percent", "death_age"):
+            self.assertIn(f'key: "{key}"', panels, key)
+        for words in ("stacked: [", '["grass", "Grass"]', '["crickets", "Crickets"]', 'band: ["death_age_low", "death_age_high"]',
+                      'parts: [["hardness"'):
+            self.assertIn(words, panels, words)
+        self.assertLess(panels.index('key: "performance"'), panels.index('key: "intelligence"'))  # first in its group
+        self.assertIn("2 % nudges", panels)
+
+    def test_no_gene_average_panel_is_left(self):
+        panels = self.panels()
+        for key in ("vision_width", "vision_reach", "hearing", "fear_of_death", "love_of_babies", "neurons", "layers",
+                    "learns_from_others"):
+            self.assertNotIn(f'key: "{key}"', panels, key)
+
+    def test_a_heatmap_for_every_gene_under_lives_headings(self):
+        script = const("LIVE_GROUPS") + const("TILE_GENES") + """
+          const genes = LIVE_GROUPS.find(([name]) => name === "Genes")[1];
+          console.log(JSON.stringify(genes.flatMap(([, tiles]) => tiles.map(([key]) => TILE_GENES[key] || key))));"""
+        self.assertEqual(sorted(node(script)), sorted(GENE_TILES))
+        heat = function("drawGeneCharts")
+        for words in ("/genes?run=", "LIVE_GROUPS", "drawHeat("):
+            self.assertIn(words, heat)
+        hover = function("drawHeat")
+        for words in ('addEventListener("mousemove"', "tip.innerHTML", "geneAverage("):
+            self.assertIn(words, hover)  # its hover: that moment's distribution and average
+
+    def test_a_columns_cells_and_average(self):
+        script = function("geneAverage") + function("heatAlpha") + """
+          const line = { low: 0, high: 1, counts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
+          const logLine = { low: 1e-5, high: 1e-2, scale: "log", counts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
+          console.log(JSON.stringify([geneAverage(line), geneAverage(logLine), heatAlpha(0, 4), heatAlpha(1, 4), heatAlpha(4, 4)]));"""
+        mean, log_mean, none, few, most = node(script)
+        self.assertAlmostEqual(mean, 10.5 / 20)
+        self.assertAlmostEqual(log_mean, 10 ** (-5 + 3 * 10.5 / 20), places=9)
+        self.assertEqual(none, 0)
+        self.assertLess(few, most)
+        self.assertEqual(most, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

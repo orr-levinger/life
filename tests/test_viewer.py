@@ -743,7 +743,7 @@ class TestControlRoom(unittest.TestCase):
         for words in ("genesOf(", "bodyPicture("):
             self.assertIn(words, maker)  # the planet's own body maker
         self.assertRegex(planet, r'export \{[^}]*speciesPicture[^}]*\} from "/static/beasts.js"')
-        for function in ("function speciesCard(", "async function drawSpecies("):
+        for function in ("function drawSpeciesList(", "async function drawSpecies("):  # the card orbits its body (2026-11-29)
             self.assertIn("Planet.speciesPicture(", page.split(function, 1)[1].split("\n}\n", 1)[0], function)
 
     def test_static_files_are_served(self):
@@ -997,7 +997,7 @@ class TestControlRoom(unittest.TestCase):
             self.assertIn(said, words)
         self.assertIn("f.in_water", page.split("const inWater = (f) =>", 1)[1].split("\n", 1)[0])  # one place says it
         self.assertIn("inWater(f)", self.function_of(page, "function speciesCard("))
-        self.assertIn("inWater(s.facts)", self.function_of(page, "async function drawSpecies("))  # Alive now says it too
+        self.assertIn("inWater(s.facts)", self.function_of(page, "function drawSpeciesList("))  # the list says it too
 
     def test_an_extinct_species_can_be_brought_back(self):
         """The owner, 2026-11-28: "i want to see instinct cretures and able to bring a instikt creature back"."""
@@ -1119,7 +1119,24 @@ class TestControlRoom(unittest.TestCase):
         self.assertIn("close", picture.split("\n", 1)[0])
         self.assertIn("JSON.stringify([genes, size, close])", picture)
         page, _ = self.page_files()
-        self.assertIn("speciesBody(Planet.speciesPicture(s.now, 320), 320)", self.function_of(page, "function speciesCard("))
+        self.assertIn("Planet.makeBodyView(", self.function_of(page, "function speciesCard("))  # big and orbitable (2026-11-29)
+
+    def test_the_species_page_is_one_dashboard(self):
+        """The owner, 2026-11-29: "one dashboard where I can manage and see all the existing living creatures and their
+        tree and their stats"; the tree zooms and moves; each species' growth; each creature's drawer."""
+        page, _ = self.page_files()
+        section = page[page.index('<section id="species-page"'):page.index("</section>", page.index('<section id="species-page"'))]
+        for part in ('id="sp-totals"', 'id="species-tree"', 'data-zoom="in"', 'data-zoom="out"', 'data-zoom="fit"',
+                     'id="species-table"', 'id="species-card"', 'id="sp-creatures"', 'id="sp-find"', 'id="sp-drawer"'):
+            self.assertIn(part, section)
+        self.assertIn("/alive?run=", self.function_of(page, "async function drawSpecies("))
+        self.assertIn('addEventListener("wheel"', page)
+        self.assertIn("function zoomTree(", page)
+        card = self.function_of(page, "function speciesCard(")
+        self.assertIn("s.counts", card)  # its growth and falls
+        drawer = self.function_of(page, "function creatureDrawer(")
+        for words in ("Planet.makeBodyView(", "Follow in Live", "Copy to Make", "jumpIn(", "follow("):
+            self.assertIn(words, drawer)
 
     def test_corpses_look_like_bodies_and_food_shrinks(self):
         """The owner, 2026-11-28: corpses "should look different then regualr food"; food shrinks as it is eaten."""

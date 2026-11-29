@@ -93,16 +93,35 @@
   #make-page select { background: var(--page); border: 1px solid var(--grid); border-radius: 6px; padding: 2px 6px;
                       max-width: 100%; text-overflow: ellipsis; }  /* a long Latin name never widens the page */
   #placing { display: flex; gap: 10px; align-items: center; padding: 6px 0; font-size: 13px; }
-  #species-page { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 14px; align-items: start; }
-  #species-page .panel { border: 1px solid var(--grid); border-radius: 8px; background: var(--surface); padding: 10px 14px; }
-  #species-page h2 { font-size: 15px; margin: 0 0 6px; } #species-page small { color: var(--muted); }
-  #species-tree svg { width: 100%; display: block; } #species-tree .node:hover circle { filter: brightness(1.15); }
-  #species-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  #species-table td, #species-table th { padding: 3px 6px; border-bottom: 1px solid var(--grid); text-align: left; }
-  #species-table tr { cursor: pointer; } #species-table tr:hover { background: var(--page); }
-  #species-card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 6px 0; font-size: 13px; }
-  #species-card dt { color: var(--muted); }
-  #species-card canvas.species-body { display: block; margin: 4px 0; }  /* its typical member, as the planet draws it */
+  #species-page { display: flex; flex-direction: column; gap: 12px; }
+  #species-page .panel { border: 1px solid var(--grid); border-radius: 8px; background: var(--surface); padding: 10px 14px; min-width: 0; }
+  #species-page h2 { font-size: 15px; margin: 0 0 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  #species-page small { color: var(--muted); font-weight: 400; }
+  .sp-totals { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .sp-totals div { background: var(--surface); border: 1px solid var(--grid); border-radius: 8px; padding: 8px 12px; }
+  .sp-totals span { display: block; font-size: 12px; color: var(--muted); } .sp-totals b { font-size: 22px; font-weight: 600; }
+  .sp-top { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 12px; align-items: start; }
+  .sp-bottom { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 12px; align-items: start; }
+  .sp-zoom { margin-left: auto; display: flex; gap: 4px; } .sp-zoom button { min-width: 30px; }
+  #species-tree { height: 620px; overflow: hidden; touch-action: none; cursor: grab; border-radius: 6px; background: var(--page); }
+  #species-tree.dragging { cursor: grabbing; } #species-tree svg { width: 100%; height: 100%; display: block; user-select: none; }
+  #species-tree .node:hover circle { filter: brightness(1.15); }
+  .sp-list { max-height: 620px; overflow-y: auto; }
+  #species-table, #sp-creatures { width: 100%; border-collapse: collapse; font-size: 13px; }
+  #species-table td, #species-table th, #sp-creatures td, #sp-creatures th { padding: 4px 6px; border-bottom: 1px solid var(--grid); text-align: left; vertical-align: middle; }
+  #species-table th, #sp-creatures th { color: var(--muted); font-weight: 400; cursor: pointer; white-space: nowrap; position: sticky; top: 0; background: var(--surface); }
+  #species-table tr[data-species], #sp-creatures tr[data-id] { cursor: pointer; }
+  #species-table tr[data-species]:hover, #sp-creatures tr[data-id]:hover { background: var(--page); }
+  #species-table tr.picked, #sp-creatures tr.picked { background: var(--page); outline: 1px solid var(--learning); }
+  .sp-creatures-box { max-height: 520px; overflow-y: auto; } #sp-find { width: 120px; margin-left: auto; }
+  .sp-energy { display: inline-block; width: 70px; height: 6px; border-radius: 3px; background: var(--grid); vertical-align: middle; }
+  .sp-energy i { display: block; height: 6px; border-radius: 3px; background: var(--inborn); }
+  .sp-card-grid { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 14px; align-items: start; }
+  .sp-body-view { border-radius: 8px; background: var(--page); overflow: hidden; }
+  .sp-chart svg { width: 100%; height: 150px; display: block; }
+  #species-card dl, #sp-drawer dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 6px 0; font-size: 13px; }
+  #species-card dt, #sp-drawer dt { color: var(--muted); }
+  .sp-actions { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
   #species-table td.species-body { width: 56px; padding: 0 4px; } #species-table canvas.species-body { display: block; }
   .chart-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; color: var(--muted); font-size: 12px; }
   .chart-bar > span { display: inline-flex; align-items: center; gap: 6px; }
@@ -224,10 +243,19 @@
     <div id="make-sliders"></div></div>
 </section>
 <section id="species-page" hidden>
-  <div class="panel"><h2>The tree of life <small>from one root at the bottom; a circle as big as how many are alive; its rim: blue water, brown land; click one</small></h2>
-    <div id="species-tree"></div></div>
-  <div><div class="panel" id="species-card"><h2>A species</h2><small>Click a species in the tree or the table.</small></div>
-    <div class="panel" style="margin-top: 14px"><h2>Alive now</h2><table id="species-table"></table></div></div>
+  <div id="sp-totals" class="sp-totals"></div>
+  <div class="sp-top">
+    <div class="panel"><h2>The tree of life <small>scroll to zoom, drag to move; a circle as big as how many are alive; its rim: blue water, brown land</small>
+      <span class="sp-zoom"><button type="button" class="act" data-zoom="out" aria-label="Zoom out">−</button><button type="button" class="act" data-zoom="in" aria-label="Zoom in">+</button><button type="button" class="act" data-zoom="fit">Fit</button></span></h2>
+      <div id="species-tree"></div></div>
+    <div class="panel"><h2>Species <small>click a heading to sort, a row to pick</small></h2><div class="sp-list"><table id="species-table"></table></div></div>
+  </div>
+  <div class="panel" id="species-card"><h2>A species</h2><small>Click a species in the tree or the list.</small></div>
+  <div class="sp-bottom">
+    <div class="panel"><h2><span id="sp-creatures-title">Its living creatures</span><input id="sp-find" placeholder="Find by id" aria-label="Find a creature by its id"></h2>
+      <div class="sp-creatures-box"><table id="sp-creatures"></table></div></div>
+    <div class="panel" id="sp-drawer"><h2>A creature</h2><small>Click one in the table.</small></div>
+  </div>
 </section>
 <div id="runs"></div>
 <div id="charts"></div>
@@ -1777,6 +1805,7 @@ async function drawMake() {
   from.onchange();
   say(said, "", "");
   startFrom();
+  if (makeFromCreature) { setMade(makeFromCreature); makeFromCreature = null; }  // copied from a creature's drawer
 }
 
 function keepWithin() {  // the owner's slider positions kept; only one outside the world's limits of now moves in
@@ -1965,6 +1994,14 @@ async function drawSpecies() {
   const answer = await fetch(`/species?run=${encodeURIComponent(run.name)}`, { cache: "no-store" }).catch(() => null);
   if (!answer || !answer.ok) { tree.textContent = `${run.name}: no tree yet (it begins at the first chart point; a world started before species has none until it is updated).`; return; }
   speciesBook = await answer.json();
+  speciesRun = run;
+  const living = await fetch(`/alive?run=${encodeURIComponent(run.name)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null), () => null);
+  aliveNow = living && living.creatures ? living.creatures : [];
+  if (!speciesBiggest || speciesBiggest.run !== run.name) {  // the biggest body this world allows: the live bodies' ring
+    const rules = await fetch(`/rules?run=${encodeURIComponent(run.name)}`, { cache: "no-store" }).then((r) => r.json(), () => null);
+    const high = rules && rules.rules ? rules.rules.find((r) => r.name === "gene.size.high") : null;
+    speciesBiggest = { run: run.name, size: high ? high.value : null };
+  }
   bookNames = speciesNames(speciesBook);
   const all = speciesBook.species, byId = new Map(all.map((s) => [s.id, s]));
   // The tree of life, as the owner's poster (2026-11-28): one root at the bottom, each species a circle holding its
@@ -1986,14 +2023,14 @@ async function drawSpecies() {
   roots.forEach((id) => place(id, 0, "var(--muted)"));
   const most = Math.max(1, ...all.map((s) => (s.facts && s.ended === null ? s.facts.alive : 0)));
   const arcs = [...lift.values()].some((v) => v > 0) ? 3 : 1, sub = 70, ring = 150;  // sisters spread over up to 3 arcs
-  const first = Math.max(110, (Math.max(1, leaves) * 78) / (Math.PI * arcs));  // the first arc: room for every leaf
+  const first = Math.max(240, (Math.max(1, leaves) * 110) / (Math.PI * arcs));  // the first arc: room for every leaf and its name
   const reach = (id) => (depth.get(id) === 0 ? 0 : first + (depth.get(id) - 1) * (ring + (arcs - 1) * sub) + (lift.get(id) || 0) * sub);
-  const far = Math.max(140, ...all.map((s) => reach(s.id))), W = 2 * far + 160, H = far + 150;
+  const far = Math.max(320, ...all.map((s) => reach(s.id))), W = 2 * far + 260, H = far + 150;  // names never blown up
   const angle = (id) => Math.PI - ((slot.get(id) + 0.5) / Math.max(1, leaves)) * Math.PI;
   const px = (id) => W / 2 + reach(id) * Math.cos(angle(id)), py = (id) => H - 70 - reach(id) * Math.sin(angle(id));
   const room = (id) => (depth.get(id) === 0 ? 40 : 0.45 * (reach(id) * Math.PI / Math.max(1, leaves)) * arcs);
   const radius = (s) => Math.max(9, Math.min(room(s.id), s.ended !== null ? 14 : 18 + 16 * Math.sqrt((s.facts ? s.facts.alive : 0) / most)));
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The tree of life: click a species">`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" data-full="${W} ${H}" role="img" aria-label="The tree of life: click a species">`;
   for (const s of all) {  // the branch from its parent's circle up to its own
     if (s.parent === null || !byId.has(s.parent)) continue;
     const [x0, y0, x1, y1] = [px(s.parent), py(s.parent), px(s.id), py(s.id)], mid = (y0 + y1) / 2;
@@ -2014,24 +2051,116 @@ async function drawSpecies() {
   }
   svg += "</svg>";
   tree.innerHTML = svg;
-  tree.querySelectorAll(".node").forEach((node) => node.addEventListener("click", () => speciesCard(Number(node.dataset.species))));
-  const alive = all.filter((s) => s.ended === null && s.facts);
-  document.getElementById("species-table").innerHTML = "<tr><th></th><th>Species</th><th>Alive</th><th>Typical member</th><th>From</th></tr>" +
-    alive.map((s) => `<tr data-species="${s.id}"><td class="species-body"></td><td><span style="color:${speciesColour(s.id)}">■</span> <i>${speciesName(s.id)}</i></td>` +
-      `<td>${s.facts.alive}</td><td>${speciesWords(s.now)}${s.facts.in_water !== undefined ? `, ${inWater(s.facts)}` : ""}</td>` +
-      `<td>${s.parent === null ? "-" : `<i>${speciesName(s.parent)}</i>`}</td></tr>`).join("");
-  document.querySelectorAll("#species-table tr[data-species]").forEach((tr) => {
-    tr.addEventListener("click", () => speciesCard(Number(tr.dataset.species)));
-    const s = byId.get(Number(tr.dataset.species));
-    if (window.Planet) tr.querySelector(".species-body").append(speciesBody(Planet.speciesPicture(s.now, 56), 56));
-  });
+  keepTreeView();
+  tree.querySelectorAll(".node").forEach((node) => node.addEventListener("click", () => { if (!treeDragged) speciesCard(Number(node.dataset.species)); }));
+  drawTotals(all);
+  drawSpeciesList(all, byId);
   if (speciesPicked !== null && byId.has(speciesPicked)) speciesCard(speciesPicked);
+  drawCreatures();
 }
 
-// A species' card: its numbers, its typical member in words, how smart it is, its brain, body and lives, and what
-// changed most since it began.
+// ---- The Species dashboard (the owner, 2026-11-29: "one dashboard where I can manage and see all the existing living
+// creatures and their tree and their stats ... Think as if you were God")
+let speciesRun = null, aliveNow = [], creaturePicked = null, speciesSort = ["alive", -1], creatureSort = ["energy", -1];
+let speciesView3d = null, creatureView3d = null, treeView = null, treeDragged = false, makeFromCreature = null, speciesBiggest = null;
+
+// The ring of the dashboard's live bodies: as big as the biggest creature alive now (within the world's largest size),
+// so each body shows its size against the others of today.
+function biggestAlive() {
+  const most = aliveNow.reduce((m, c) => Math.max(m, c.size), 1);
+  return Math.min(speciesBiggest && speciesBiggest.size ? speciesBiggest.size : most, Math.ceil(most * 2) / 2);
+}
+
+function drawTotals(all) {
+  const living = all.filter((s) => s.ended === null && s.facts && s.facts.alive > 0).length;
+  const deepest = aliveNow.reduce((most, c) => Math.max(most, c.generation || 0), 0);
+  const tile = (label, value) => `<div><span>${label}</span><b>${value}</b></div>`;
+  document.getElementById("sp-totals").innerHTML = tile("Alive", aliveNow.length) + tile("Species alive", living) +
+    tile("Species ever", all.length) + tile("Extinct", all.filter((s) => s.ended !== null).length) + tile("Deepest generation", deepest);
+}
+
+function sparkline(counts, colour) {  // how many were alive at its last 20 chart points
+  const last = (counts || []).slice(-20);
+  if (last.length < 2) return "";
+  const most = Math.max(1, ...last.map(([, n]) => n));
+  const points = last.map(([, n], i) => `${(i / (last.length - 1)) * 80},${18 - (n / most) * 16}`).join(" ");
+  return `<svg width="80" height="20" style="width:80px;height:20px;display:block" aria-hidden="true"><polyline fill="none" stroke="${colour}" stroke-width="1.5" points="${points}"/></svg>`;
+}
+
+function drawSpeciesList(all, byId) {
+  const [key, way] = speciesSort;
+  const value = { alive: (s) => (s.ended === null && s.facts ? s.facts.alive : -1), name: (s) => speciesName(s.id), began: (s) => s.began };
+  const rows = [...all].sort((a, b) => { const x = value[key](a), y = value[key](b); return (x > y ? 1 : x < y ? -1 : 0) * way; });
+  const head = (k, label) => `<th data-sort="${k}">${label}${key === k ? (way > 0 ? " ▲" : " ▼") : ""}</th>`;
+  const table = document.getElementById("species-table");
+  table.innerHTML = `<tr><th></th>${head("name", "Species")}${head("alive", "Alive")}<th>Last 20 points</th>${head("began", "Began")}<th>What it is</th></tr>` +
+    rows.map((s) => `<tr data-species="${s.id}"${s.id === speciesPicked ? ' class="picked"' : ""}><td class="species-body"></td>` +
+      `<td><span style="color:${speciesColour(s.id)}">■</span> <i>${speciesName(s.id)}</i>${s.ended !== null ? " †" : ""}</td>` +
+      `<td>${s.ended === null && s.facts ? s.facts.alive : 0}</td><td>${sparkline(s.counts, s.ended !== null ? "var(--muted)" : speciesColour(s.id))}</td>` +
+      `<td>${s.began.toLocaleString()}</td><td>${s.now ? speciesWords(s.now) : "-"}${s.facts && s.facts.in_water !== undefined ? `, ${inWater(s.facts)}` : ""}</td></tr>`).join("");
+  table.querySelectorAll("th[data-sort]").forEach((th) => th.addEventListener("click", () => {
+    speciesSort = [th.dataset.sort, speciesSort[0] === th.dataset.sort ? -speciesSort[1] : (th.dataset.sort === "name" ? 1 : -1)];
+    drawSpeciesList(all, byId);
+  }));
+  table.querySelectorAll("tr[data-species]").forEach((tr) => {
+    tr.addEventListener("click", () => speciesCard(Number(tr.dataset.species)));
+    const s = byId.get(Number(tr.dataset.species));
+    if (window.Planet && s.now) tr.querySelector(".species-body").append(speciesBody(Planet.speciesPicture(s.now, 44), 44));
+  });
+}
+
+// The tree's box: the wheel zooms where the pointer is, a drag moves it, −/+/Fit; the owner's view kept across redraws.
+function treeSvg() { return document.querySelector("#species-tree svg"); }
+function setTreeView(v) { treeView = v; const svg = treeSvg(); if (svg) svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`); }
+function fitTree() { const svg = treeSvg(); if (!svg) return; const [W, H] = svg.dataset.full.split(" ").map(Number); setTreeView({ x: 0, y: 0, w: W, h: H, full: svg.dataset.full }); }
+function keepTreeView() { const svg = treeSvg(); if (!svg) return; if (treeView && treeView.full === svg.dataset.full) setTreeView(treeView); else fitTree(); }
+function zoomTree(factor, at) {  // factor < 1: nearer; `at` a point of the tree that stays under the pointer
+  if (!treeView) return;
+  const v = treeView, c = at || { x: v.x + v.w / 2, y: v.y + v.h / 2 };
+  setTreeView({ ...v, x: c.x - (c.x - v.x) * factor, y: c.y - (c.y - v.y) * factor, w: v.w * factor, h: v.h * factor });
+}
+function treePoint(event) {  // the tree's own coordinates under the pointer
+  const svg = treeSvg(), box = svg.getBoundingClientRect(), v = treeView, scale = Math.max(v.w / box.width, v.h / box.height);
+  const ox = (box.width - v.w / scale) / 2, oy = (box.height - v.h / scale) / 2;  // the picture is centred in its box
+  return { x: v.x + (event.clientX - box.left - ox) * scale, y: v.y + (event.clientY - box.top - oy) * scale, scale };
+}
+(() => {
+  const box = document.getElementById("species-tree");
+  box.addEventListener("wheel", (event) => { if (!treeView) return; event.preventDefault(); zoomTree(event.deltaY > 0 ? 1.15 : 1 / 1.15, treePoint(event)); }, { passive: false });
+  let from = null;
+  box.addEventListener("pointerdown", (event) => { if (!treeView) return; from = { x: event.clientX, y: event.clientY, v: { ...treeView }, scale: treePoint(event).scale }; treeDragged = false; });
+  window.addEventListener("pointermove", (event) => {
+    if (!from) return;
+    const dx = event.clientX - from.x, dy = event.clientY - from.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) { treeDragged = true; box.classList.add("dragging"); }
+    if (treeDragged) setTreeView({ ...from.v, x: from.v.x - dx * from.scale, y: from.v.y - dy * from.scale });
+  });
+  window.addEventListener("pointerup", () => { from = null; box.classList.remove("dragging"); setTimeout(() => { treeDragged = false; }, 0); });
+  document.querySelectorAll("#species-page [data-zoom]").forEach((button) => button.addEventListener("click", () => {
+    if (button.dataset.zoom === "fit") fitTree(); else zoomTree(button.dataset.zoom === "in" ? 1 / 1.4 : 1.4);
+  }));
+  document.getElementById("sp-find").addEventListener("input", () => drawCreatures());
+})();
+
+// How many of a species were alive at each chart point since it began (its growth and falls).
+function growthChart(counts, colour) {
+  if (!counts || counts.length < 2) return "<small>its numbers come at the next chart points</small>";
+  const W = 600, H = 150, first = counts[0][0], last = counts[counts.length - 1][0], most = Math.max(1, ...counts.map(([, n]) => n));
+  const x = (step) => 34 + ((step - first) / Math.max(1, last - first)) * (W - 44), y = (n) => H - 20 - (n / most) * (H - 34);
+  const line = counts.map(([step, n]) => `${x(step).toFixed(1)},${y(n).toFixed(1)}`).join(" ");
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="How many were alive at each chart point">` +
+    `<line x1="34" y1="${y(0)}" x2="${W - 10}" y2="${y(0)}" stroke="var(--grid)"/><line x1="34" y1="${y(most)}" x2="${W - 10}" y2="${y(most)}" stroke="var(--grid)"/>` +
+    `<text x="28" y="${y(most) + 4}" font-size="11" text-anchor="end" fill="var(--muted)">${most}</text><text x="28" y="${y(0) + 4}" font-size="11" text-anchor="end" fill="var(--muted)">0</text>` +
+    `<text x="34" y="${H - 4}" font-size="11" fill="var(--muted)">step ${first.toLocaleString()}</text><text x="${W - 10}" y="${H - 4}" font-size="11" text-anchor="end" fill="var(--muted)">step ${last.toLocaleString()}</text>` +
+    `<polyline fill="none" stroke="${colour}" stroke-width="2" stroke-linejoin="round" points="${line}"/></svg>`;
+}
+
+// A species' card: its typical body (big, orbitable), its growth, its numbers, what changed most since it began; built
+// once when picked (its live body kept), its numbers refreshed with each look.
 function speciesCard(id) {
+  const fresh = speciesPicked !== id;
   speciesPicked = id;
+  if (fresh) creaturePicked = null;
   const s = speciesBook.species.find((x) => x.id === id), card = document.getElementById("species-card");
   if (!s) return;
   const g = s.now || {}, f = s.facts || {}, d = s.deaths || {}, n = (v, k = 2) => (v === null || v === undefined ? "-" : Number(v).toFixed(k));
@@ -2059,14 +2188,97 @@ function speciesCard(id) {
     ["deaths", `died of hunger ${d.hunger || 0}, hunted ${d.attack || 0}, old age ${d.age || 0}`],
     ["changed most", changed.length ? changed.map(([k, v]) => `${k} ${v > 0 ? "+" : ""}${n(v)}`).join(", ") : "nothing yet"],
   ];
-  card.innerHTML = `<h2><span style="color:${speciesColour(id)}">■</span> <i>${speciesName(id)}</i>${s.ended !== null ? " † (extinct)" : ""} <small>number ${id} in this world</small></h2><dl>` +
-    facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("") + "</dl>";
-  if (s.ended !== null && s.now) {  // the owner, 2026-11-28: "able to bring a instikt creature back"
-    card.insertAdjacentHTML("beforeend", '<p><button type="button" class="act bring-back">Bring it back</button> ' +
-      "<small>opens Make at its last typical member; its brain is new (the brains died with them)</small></p>");
-    card.querySelector(".bring-back").addEventListener("click", () => { makeFrom = id; show("make"); });
+  if (fresh || card.dataset.species !== String(id)) {
+    card.dataset.species = String(id);
+    card.innerHTML = `<h2><span style="color:${speciesColour(id)}">■</span> <i>${speciesName(id)}</i>${s.ended !== null ? " † (extinct)" : ""} <small>number ${id} in this world</small></h2>` +
+      `<div class="sp-card-grid"><div><div class="sp-body-view"></div><div class="sp-actions"></div></div><div><div class="sp-chart"></div><dl></dl></div></div>`;
+    const actions = card.querySelector(".sp-actions");
+    if (s.ended !== null && s.now) {  // the owner, 2026-11-28: "able to bring a instikt creature back"
+      actions.innerHTML = '<button type="button" class="act bring-back">Bring it back</button> <small>opens Make at its last typical member; its brain is new (the brains died with them)</small>';
+      actions.querySelector(".bring-back").addEventListener("click", () => { makeFrom = id; show("make"); });
+    } else {
+      actions.innerHTML = '<button type="button" class="act copy-species">Copy to Make</button>';
+      actions.querySelector(".copy-species").addEventListener("click", () => { makeFrom = id; show("make"); });
+    }
+    speciesView3d = window.Planet && s.now ? Planet.makeBodyView(card.querySelector(".sp-body-view"), 320) : null;
+    if (speciesView3d) speciesView3d.show(typicalGenes(s.now), biggestAlive());
   }
-  if (window.Planet && s.now) card.querySelector("h2").after(speciesBody(Planet.speciesPicture(s.now, 320), 320));  // its typical member
+  card.querySelector(".sp-chart").innerHTML = growthChart(s.counts, s.ended !== null ? "var(--muted)" : speciesColour(id));
+  card.querySelector("dl").innerHTML = facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  document.querySelectorAll("#species-table tr[data-species]").forEach((tr) => tr.classList.toggle("picked", Number(tr.dataset.species) === id));
+  if (fresh) drawCreatures();
+}
+
+// The picked species' living creatures (from `alive.json`), sortable, found by id; a click opens one's drawer.
+function drawCreatures() {
+  const table = document.getElementById("sp-creatures"), title = document.getElementById("sp-creatures-title");
+  if (speciesPicked === null) { title.textContent = "Its living creatures"; table.innerHTML = "<tr><td>Pick a species first.</td></tr>"; return; }
+  const babies = new Map();
+  for (const c of aliveNow) babies.set(c.parent_id, (babies.get(c.parent_id) || 0) + 1);
+  const find = document.getElementById("sp-find").value.trim();
+  const mine = aliveNow.filter((c) => c.species === speciesPicked && (!find || String(c.id).includes(find)));
+  const [key, way] = creatureSort;
+  const value = { id: (c) => c.id, size: (c) => c.size, energy: (c) => c.energy, age: (c) => c.age / Math.max(1, c.lifespan),
+                  generation: (c) => c.generation, babies: (c) => babies.get(c.id) || 0, did: (c) => c.did };
+  mine.sort((a, b) => { const x = value[key](a), y = value[key](b); return (x > y ? 1 : x < y ? -1 : 0) * way; });
+  title.textContent = `Its ${mine.length} living creatures`;
+  const head = (k, label) => `<th data-sort="${k}">${label}${key === k ? (way > 0 ? " ▲" : " ▼") : ""}</th>`;
+  table.innerHTML = `<tr>${head("id", "Id")}${head("size", "Size")}${head("energy", "Energy")}${head("age", "Age of its life")}` +
+    `${head("generation", "Gen")}${head("babies", "Living babies")}${head("did", "Doing")}</tr>` +
+    mine.map((c) => `<tr data-id="${c.id}"${c.id === creaturePicked ? ' class="picked"' : ""}><td>${c.id}</td><td>${c.size.toFixed(2)}</td>` +
+      `<td><span class="sp-energy"><i style="width:${Math.round(c.energy * 100)}%"></i></span> ${Math.round(c.energy * 100)} %</td>` +
+      `<td>${c.age.toLocaleString()} / ${Math.round(c.lifespan).toLocaleString()}</td><td>${c.generation}</td><td>${babies.get(c.id) || 0}</td>` +
+      `<td>${String(c.did).toLowerCase().replace("_", " ")}</td></tr>`).join("");
+  table.querySelectorAll("th[data-sort]").forEach((th) => th.addEventListener("click", () => {
+    creatureSort = [th.dataset.sort, creatureSort[0] === th.dataset.sort ? -creatureSort[1] : -1];
+    drawCreatures();
+  }));
+  table.querySelectorAll("tr[data-id]").forEach((tr) => tr.addEventListener("click", () => creatureDrawer(Number(tr.dataset.id))));
+  if (creaturePicked !== null) creatureDrawer(creaturePicked);
+}
+
+// One creature's drawer: its own body (from its own genes, orbitable), what it is doing, its family and its life; Follow
+// in Live takes the owner into the world following it; Copy to Make starts Make from its genes.
+function creatureDrawer(id) {
+  const fresh = creaturePicked !== id, drawer = document.getElementById("sp-drawer");
+  creaturePicked = id;
+  const c = aliveNow.find((x) => x.id === id);
+  document.querySelectorAll("#sp-creatures tr[data-id]").forEach((tr) => tr.classList.toggle("picked", Number(tr.dataset.id) === id));
+  if (!c) {  // it died since: its last numbers stay, marked
+    if (!drawer.querySelector(".sp-gone")) drawer.insertAdjacentHTML("beforeend", '<p class="sp-gone"><small>It is no longer alive.</small></p>');
+    return;
+  }
+  const n = (v, k = 2) => (v === null || v === undefined ? "-" : Number(v).toFixed(k));
+  const babies = aliveNow.filter((x) => x.parent_id === id).length, home = lives(c);
+  const facts = [
+    ["energy", `${Math.round(c.energy * 100)} % of its tank`],
+    ["age", `${c.age.toLocaleString()} of ${Math.round(c.lifespan).toLocaleString()} steps`],
+    ["doing", `${String(c.did).toLowerCase().replace("_", " ")} (${String(c.intent).toLowerCase()})`],
+    ["family", `generation ${c.generation}; parent ${c.parent_id || "none (first life)"}; ${babies} living babies`],
+    ["its life", `ate ${n(c.eaten, 0)}, earned ${n(c.earned, 0)}, spent ${n(c.spent, 0)} energy; ${c.age ? Math.round((100 * c.in_water) / c.age) : 0} % of its steps in water`],
+    ["body", `size ${n(c.size)}; speed ${n(c.speed)}, stamina ${n(c.stamina)}, reserve ${n(c.reserve)}, strike ${n(c.strike)}; armour ${n(c.armour)}, stealth ${n(c.stealth)}`],
+    ["eats, lives", `${eats(c)} (grass gut ${n(c.grass_gut)}, meat gut ${n(c.meat_gut)}); ${home === "both" ? "land and water" : home} (gills ${n(c.gills)}, lungs ${n(c.lungs)})`],
+    ["senses", `${c.eye_pixels} pixels sharp, ${n(c.vision_width, 0)}° wide, sees ${n(c.vision_reach, 1)} far, hears ${n(c.hearing, 1)} far`],
+    ["mind", `${c.layers} layers, ${c.neurons} neurons${c.learning_speed ? `, learns at ${Number(c.learning_speed).toPrecision(2)}` : ""}; fear ${n(c.fear_of_death, 1)}, love ${n(c.love_of_babies, 1)}, learns from others ${n(c.learns_from_others)}`],
+    ["voice, kin", `${c.calls} calls; cares for kin ${n(c.kin)}`],
+  ];
+  if (fresh || drawer.dataset.id !== String(id)) {
+    drawer.dataset.id = String(id);
+    drawer.innerHTML = `<h2>Creature ${id} <small><i>${speciesName(c.species)}</i></small></h2><div class="sp-body-view"></div>` +
+      '<div class="sp-actions"><button type="button" class="act follow-it">Follow in Live</button><button type="button" class="act copy-it">Copy to Make</button></div><dl></dl>';
+    drawer.querySelector(".follow-it").addEventListener("click", async () => {
+      const run = data.find((r) => r.status === "running" && (!speciesRun || r.name === speciesRun.name));
+      if (!run) return;
+      show("live");
+      if (!watching || watching.name !== run.name) await jumpIn(run);
+      follow(id, null);
+    });
+    drawer.querySelector(".copy-it").addEventListener("click", () => { makeFromCreature = c; show("make"); });
+    creatureView3d = window.Planet ? Planet.makeBodyView(drawer.querySelector(".sp-body-view"), 300) : null;
+    if (creatureView3d) creatureView3d.show({ ...c, brain: c.brain }, biggestAlive());
+  }
+  drawer.querySelector(".sp-gone")?.remove();
+  drawer.querySelector("dl").innerHTML = facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
 }
 
 // A copy of a body's picture at this many pixels (the 3D module draws each body once; each place gets its own canvas).

@@ -34,6 +34,8 @@ EARS_AT = EYE_AT + EYE_PIXELS * EYE_CHANNELS
 LATE_GENES = len(SEEN_GENES) - FIRST_SEEN  # the genes born after (grass gut, lungs: 2026-11-27), at the very end so a
 LATE_SEEN_AT = EARS_AT + EAR_DIRECTIONS * 2  # brain of before learns them from zero: the seen one's,
 LATE_HITTER_AT = LATE_SEEN_AT + LATE_GENES  # then the hitter's
+SUN_AT = LATE_HITTER_AT + LATE_GENES  # 1 on the lit half of the planet, 0 on the dark (the owner, 2026-11-29: "the
+# creatures should feel the is there a sun or no sun"); a world without day and night (the exam's): 1
 EVERY_PAIR = False  # True: every pair measured, the slow way (the tests' yardstick for the k-d tree)
 
 
@@ -108,6 +110,7 @@ def sense_all(world: Any, creatures: Optional[Sequence[Creature]] = None) -> Lis
         vector[CALL_INPUTS:CALL_INPUTS + N_CALLS + 7] = calls[i]
         vector[IN_WATER] = 1.0 if world.terrain.in_pond(creature.p) else 0.0
         vector[WATER_SEEN] = water_ahead[i]
+        vector[SUN_AT] = 1.0 if not world.evolving or world.lit(creature.p) else 0.0
         if other is not None:
             shown = genes[seen_j[nearest_seen[i]]]
             vector[GENES_AT:GENES_AT + FIRST_SEEN] = shown[:FIRST_SEEN]

@@ -11,6 +11,7 @@ from src.food import Food
 from src.brain import N_SENSES
 from src.rules import starting_rules
 from src.senses import display_intent, perceived, sense
+from src.senses import SUN_AT
 from src.terrain import Terrain
 from tests.helpers import TEST_RADIUS, at, face, perceives
 
@@ -29,7 +30,7 @@ def food(x: float, y: float) -> Food:
 def world(creatures=(), foods=()):
     rules = {**starting_rules(), "planet_radius": TEST_RADIUS}  # the tests' nearly flat planet
     return SimpleNamespace(creatures=list(creatures), foods=list(foods), terrain=Terrain.empty(), rules=rules,
-                           radius=TEST_RADIUS)
+                           radius=TEST_RADIUS, evolving=False)  # no day and night: the sun sense reads 1
 
 
 class TestSenses(unittest.TestCase):
@@ -39,7 +40,9 @@ class TestSenses(unittest.TestCase):
         self.assertEqual(s.vector.shape, (N_SENSES,))
         self.assertAlmostEqual(s.vector[0], 0.5)
         self.assertAlmostEqual(s.vector[1], 0.0)
-        np.testing.assert_array_equal(s.vector[2:], np.zeros(N_SENSES - 2))
+        expected = np.zeros(N_SENSES - 2)
+        expected[SUN_AT - 2] = 1.0  # no day and night here: in the sun (2026-11-29)
+        np.testing.assert_array_equal(s.vector[2:], expected)
         self.assertIsNone(s.food)
         self.assertIsNone(s.other)
         self.assertIsNone(s.on_food)

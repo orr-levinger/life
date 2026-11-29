@@ -376,7 +376,8 @@ class World:
         turned = 2.0 * math.pi * self.step_count / self.rules["day_steps"]
         return np.array([math.cos(turned), math.sin(turned), 0.0])
 
-    def _lit(self, p: np.ndarray) -> bool:
+    def lit(self, p: np.ndarray) -> bool:
+        """Whether `p` is on the half facing the sun."""
         return float(np.dot(p, self.sun())) > 0.0
 
     def _light(self, p: np.ndarray) -> float:
@@ -385,7 +386,7 @@ class World:
         if not self.evolving:
             return 1.0
         share = self.rules["day_share"]
-        return 2.0 * share if self._lit(p) else 2.0 * (1.0 - share)
+        return 2.0 * share if self.lit(p) else 2.0 * (1.0 - share)
 
     def _in_the_light(self, pick: Callable[[], np.ndarray]) -> np.ndarray:
         """A spot for new grass, `day_share` of them on the lit half: a dark spot is kept (1 − share) ÷ share of the
@@ -395,7 +396,7 @@ class World:
             return p
         share = self.rules["day_share"]
         for _ in range(FOOD_SPOT_TRIES):
-            if self._lit(p) or self.food_rng.random() < (1.0 - share) / share:
+            if self.lit(p) or self.food_rng.random() < (1.0 - share) / share:
                 return p
             p = pick()
         return p

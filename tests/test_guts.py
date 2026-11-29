@@ -124,13 +124,13 @@ class TestGuts(unittest.TestCase):
         # "Don't mind the history")
 
     def test_a_brain_of_before_chooses_the_same(self):
-        self.assertEqual(N_SENSES, 200)
+        self.assertEqual(N_SENSES, 201)  # and the sun (2026-11-29)
         rng = np.random.default_rng(3)
         old = (rng.normal(size=(196, Brain.N_HIDDEN)), rng.normal(size=Brain.N_HIDDEN),
                rng.normal(size=(Brain.N_HIDDEN, Brain.N_OUT)), rng.normal(size=Brain.N_OUT))
         brain = Brain(*old)
-        np.testing.assert_array_equal(brain.w1[196:], 0.0)  # the 4 new senses weigh nothing
-        senses = rng.normal(size=200)
+        np.testing.assert_array_equal(brain.w1[196:], 0.0)  # the 5 new senses weigh nothing
+        senses = rng.normal(size=N_SENSES)
         hidden = np.tanh(senses[:196] @ old[0] + old[1])
         np.testing.assert_allclose(brain.forward(senses), np.tanh(hidden @ old[2] + old[3]))
 

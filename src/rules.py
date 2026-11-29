@@ -160,11 +160,11 @@ RULES = (
     Rule("learn_rollout", "learning", "Steps of its own life between two learning rounds", 64.0, 8.0, 1024.0),
     Rule("learn_guess", "learning", "How much learning to guess what a place is worth counts", 0.5, 0.0, 5.0),
     Rule("learn_spread", "learning", "How spread a newborn's moves are at first", 0.5, 0.01, 2.0),
-    Rule("auto_per_creatures", "auto", "One nudge per this many creatures away from its target", 8.0, 1.0, 80.0),
+    Rule("auto_per_creatures", "auto", "One nudge per this many creatures away from its target", 50.0, 1.0, 80.0),
     Rule("auto_per_alive_rate", "auto", "One nudge per this share a 1,000 steps the number alive moves", 0.10, 0.01, 1.0),
     Rule("auto_per_energy_rate", "auto", "One nudge per this share of a full tank a 1,000 steps energy falls", 0.05, 0.01, 1.0),
-    Rule("auto_max_nudges", "auto", "The most nudges one look may make", 4.0, 1.0, 20.0),
-    Rule("auto_measure", "auto", "It measures the rates over this many last steps", 1000.0, 250.0, 10000.0),
+    Rule("auto_max_nudges", "auto", "The most nudges one look may make", 2.0, 1.0, 20.0),
+    Rule("auto_measure", "auto", "It measures the rates over this many last steps", 3000.0, 250.0, 10000.0),
     Rule("auto_nudge", "auto", "One nudge changes every knob by this share, together (changing it rescales the difficulty number)", 0.02,
          0.01, 0.3),
     Rule("exam_every", "exam", "The exam every this many steps (changing the exam makes older scores incomparable)", 2000.0,
@@ -369,7 +369,8 @@ MEANS = {
     "auto_hunters_at": "Hunting is switched on once Auto's difficulty number reaches this.",
     "auto_every": "Auto checks the world every this many steps.",
     "auto_per_creatures": "Auto moves one nudge harder or easier for every this many creatures above or below its "
-                          "target.",
+                          "target: its alpha, small enough that a nudge's effect (about a lifetime later) is seen "
+                          "before many more (the owner, 2026-11-29: \"the nudges are too strong\").",
     "auto_per_alive_rate": "Auto adds one nudge for every this share the number alive grows or shrinks per 1,000 "
                            "steps.",
     "auto_per_energy_rate": "Auto adds one nudge for every this share of a full tank the average energy falls per "

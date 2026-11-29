@@ -208,6 +208,18 @@ def _learning_genes(arrays: Dict[str, Any], about: Dict[str, Any]) -> None:
             arrays[key] = np.full(len(arrays[f"{LEARNER}lr"]), min(max(float(value), low), high))
 
 
+GENTLER_AUTO = {"auto_per_creatures": (8.0, 50.0), "auto_max_nudges": (4.0, 2.0), "auto_measure": (1000.0, 3000.0)}  # the
+# old starting value and the new one (2026-11-29: "the nudges are too strong")
+
+
+def _gentler_auto(about: Dict[str, Any]) -> None:
+    """A save of before the gentler Auto, all three at their old starting values (8, 4, 1,000), gets the new ones; a save
+    with any of them set otherwise (by the owner, or a small test world) keeps all three."""
+    rules = about["rules"]
+    if all(rules.get(name) == old for name, (old, _) in GENTLER_AUTO.items()):
+        rules.update({name: new for name, (_, new) in GENTLER_AUTO.items()})
+
+
 def _no_food_grown(about: Dict[str, Any]) -> None:
     """A save of before the world counted the food it grows (2026-11-29): it counts from its load on."""
     about["counters"].setdefault("food_grown", 0.0)
@@ -335,6 +347,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
         learner = Learner(ROOM_SLOTS, learner_seed)
         learner.load_state({key[len(LEARNER):]: value for key, value in arrays.items() if key.startswith(LEARNER)})
     _two_guts(about)
+    _gentler_auto(about)
     _no_food_grown(about)
     _water_steps(about)
     _health(about)

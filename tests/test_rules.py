@@ -141,7 +141,7 @@ class TestRules(unittest.TestCase):
 
     def test_auto_reads_its_rules(self):
         from src.dial import step_for
-        rules = {**starting_rules(), "auto_target": 64.0}
+        rules = {**starting_rules(), "auto_target": 64.0, "auto_per_creatures": 8.0, "auto_max_nudges": 4.0}  # a small world's alpha
         self.assertEqual(step_for(72, 0.0, 0.0, 0, rules), 1)  # 8 above the target of 64: one nudge harder
         self.assertEqual(step_for(72, 0.0, 0.0, 0, {**rules, "auto_target": 72.0}), 0)
         self.assertEqual(step_for(72, 0.0, 0.0, 0, {**rules, "auto_per_creatures": 4.0}), 2)

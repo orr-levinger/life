@@ -91,11 +91,11 @@ class TestStrike(unittest.TestCase):
                 self.assertEqual(hunter.last_action, "ATTACK_MISS")
                 continue
             self.assertEqual(hunter.last_action, "ATTACK")  # it lunged within reach and bit
-            self.assertAlmostEqual(100.0 - prey.energy, normal * (1 + 2 * level))
+            self.assertAlmostEqual(prey.max_health - prey.health, normal * (1 + 2 * level))  # health (2026-11-29)
             self.assertEqual(hunter.strike_rest, w.rules["strike_rest"])
-            prey.energy = 100.0
+            prey.health = prey.max_health
             hunter.apply_action(("ATTACK", prey), w)  # resting: a plain bite
-            self.assertAlmostEqual(100.0 - prey.energy, normal)
+            self.assertAlmostEqual(prey.max_health - prey.health, normal)
 
     def test_strike_costs_living(self):
         for level in LEVELS:

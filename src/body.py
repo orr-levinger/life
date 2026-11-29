@@ -19,6 +19,7 @@ from .rules import Rules
 LIVING_POWER = 0.75  # Kleiber
 MOVING_POWER = 0.68  # Taylor et al. 1982
 BITE_POWER = 0.7
+HEAL_POWER = -0.25  # a body's metabolism per unit of weight: a small one heals faster for its size
 
 
 def weight(size: float) -> float:
@@ -48,6 +49,21 @@ def top_speed(size: float, rules: Rules) -> float:
 
 def cruise_speed(size: float, rules: Rules) -> float:
     return rules["cruise_speed"] * top_speed(size, rules) / rules["sprint_speed"]
+
+
+def max_health(size: float, rules: Rules) -> float:
+    """Its most health: `health` × its weight (the owner, 2026-11-29: "health should be relative to size")."""
+    return rules["health"] * weight(size)
+
+
+def hit_scale(size: float) -> float:
+    """A hit grows as the bite does, weight^0.7: a big body takes many hits to kill, a small one few."""
+    return weight(size) ** BITE_POWER
+
+
+def heal_scale(size: float) -> float:
+    """A small body heals faster for its size (its metabolism, weight^-0.25 a unit of weight)."""
+    return weight(size) ** HEAL_POWER
 
 
 def bite(size: float, rules: Rules) -> float:

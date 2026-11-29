@@ -38,7 +38,6 @@ COSTS = (
     ("eat_miss", 0.1, "Cost of eating at nothing"),
     ("bump_cost", 0.2, "Cost of bumping into a rock"),
     ("attack_cost", 1.0, "Cost of an attack, × size"),
-    ("attack_damage", 10.0, "Damage of a hit, × the hitter's size"),
     ("vision_cost", SEEING / 2.0, "Cost of seeing, per square unit, each step"),
     ("hearing_cost", SEEING / 2.0, "Cost of hearing, per square unit, each step"),
     ("neuron_cost", 0.0006, "Cost of each neuron, each step"),
@@ -51,7 +50,7 @@ COSTS = (
 COST_NAMES = tuple(name for name, _, _ in COSTS)
 # What everything cost before 2026-11-27: the exam's world and saves from before keep these.
 TODAY_COSTS = {"step_cost": 0.05, "move_cost": 0.5, "sprint_power": 2.0, "eat_miss": 0.2, "bump_cost": 0.5,
-               "attack_cost": 1.0, "attack_damage": 5.0, "vision_cost": SEEING, "hearing_cost": SEEING,
+               "attack_cost": 1.0, "vision_cost": SEEING, "hearing_cost": SEEING,
                "neuron_cost": 0.0005, "stealth_cost": 0.3, "armour_cost": 0.3,
                "pixel_cost": 0.0,  # eyes had no pixels to pay for
                "gut_cost": 0.0, "breath_cost": 0.0}  # one diet, one water: no organs to pay for
@@ -73,7 +72,7 @@ HAND_MADE = {"fear": 10.0, "love": 10.0, "learns": 0.5, "learning_speed": 3e-4, 
              "neurons": 32.0, "layers": 1.0, "grass_gut": 1.0, "meat_gut": 0.0, "calls": 0.0, "kin": 0.0,
              "gills": 0.0, "lungs": 1.0, "stealth": 0.0, "armour": 0.0,
              "eye_pixels": 16, "speed": 0.0, "stamina": 0.0, "reserve": 0.0,
-             "strike": 0.0}  # one made by hand eats plants, never calls, cares for nobody, cannot swim
+             "strike": 0.0, "healing": 0.0}  # one made by hand eats plants, never calls, cares for nobody, cannot swim, never heals
 
 
 def _gene(name: str, words: str, low: float, high: float, limits: tuple, new: tuple) -> tuple:
@@ -110,7 +109,11 @@ RULES = (
     Rule("reach", "senses", "Reach for eating and attacking, × both radii", 3.0, 1.0, 10.0),
     Rule("call_reach", "senses", "A call at full volume carries this far", 12.0, 0.5, 60.0),
     Rule("diet_bite", "senses", "A meat eater's hit takes more: × (1 + meat gut × this)", 1.0, 0.0, 5.0),
-    Rule("corpse_energy", "senses", "A corpse's food, × the dead one's size", 40.0, 0.0, 200.0),
+    Rule("attack_damage", "senses", "A hit takes this × the hitter's weight^0.7 of the other's health", 10.0, 0.0, 100.0),
+    Rule("health", "body", "A body's most health, × its weight", 50.0, 1.0, 1000.0),
+    Rule("heal_wait", "body", "Wounds start to heal after this many steps without a hit", 20.0, 0.0, 1000.0),
+    Rule("heal_rate", "body", "Healing a step: this share of its most health × its Healing gene × how full its tank is", 0.01, 0.0, 0.5),
+    Rule("heal_cost", "body", "Energy each health point healed costs", 1.0, 0.0, 20.0),
     Rule("corpse_steps", "senses", "A corpse lasts this many steps, × the dead one's size", 100.0, 1.0, 1000.0),
     Rule("meat_value", "senses", "A bite of meat gives this × what a bite of plants gives", 2.0, 1.0, 5.0),
     Rule("first_creatures", "world", "A new world starts with this many creatures", 200.0, 1.0, 600.0),
@@ -207,6 +210,7 @@ RULES = (
   + _gene("stamina", "Stamina (3 + 27 × this sprint steps in a row; living × 1 + this)", 0.0, 1.0, (0.0, 1.0), new=(0.0, 1.0)) \
   + _gene("reserve", "Reserve (fat: tank × 1 + this; moving × 1 + this ÷ 2)", 0.0, 1.0, (0.0, 1.0), new=(0.0, 1.0)) \
   + _gene("strike", "Strike (a lunge of 3 × this body lengths and a bite × 1 + 2 × this; living × 1 + 0.3 × this)", 0.0, 1.0, (0.0, 1.0), new=(0.0, 1.0)) \
+  + _gene("healing", "Healing (wounds heal after a rest; living × 1 + 0.3 × this)", 0.0, 1.0, (0.0, 1.0), new=(0.0, 1.0)) \
   + _gene("eye_pixels", "Eye sharpness (pixels)", 1.0, 16.0, (1.0, 16.0), new=(2.0, 8.0))
 
 RULES += tuple(Rule(name, "costs", words, value / 10.0, 0.0, value) for name, value, words in COSTS)
@@ -240,7 +244,8 @@ MEANS = {
     "eat_miss": "Energy it pays when it bites at nothing.",
     "bump_cost": "Energy it pays when it runs into a rock.",
     "attack_cost": "Energy an attack costs the attacker, hit or miss, × its size.",
-    "attack_damage": "Energy a hit takes from the one hit, × the hitter's size (more for a meat eater, less for armour).",
+    "attack_damage": "Health a hit takes from the one hit, × the hitter's weight^0.7 (more for a meat eater, more on a "
+                     "strike, less for armour). The hitter gets nothing: it eats the body when it dies.",
     "vision_cost": "Energy its eyes cost every step, per square unit of its vision cone.",
     "hearing_cost": "Energy its ears cost every step, per square unit of its hearing circle.",
     "neuron_cost": "Energy each neuron of its brain costs every step. 0.0006: 32 neurons cost about a fifth of living.",
@@ -318,7 +323,12 @@ MEANS = {
     "low_energy": "Once it is older than its lifespan, it dies when its energy falls below this share of its tank.",
     "reach": "How close food or another creature must be to eat it or hit it: this × (its radius + the other's). "
              "1 means touching.",
-    "corpse_energy": "When a creature dies, it leaves food worth this × its size.",
+    "health": "How much hurt a body takes before it dies: this × its weight (size³). A hit takes health, never energy "
+              "(the owner, 2026-11-29); a creature dies when its health or its energy runs out.",
+    "heal_wait": "A wound starts to heal only after this many steps without a hit: a body heals at rest, not in a fight.",
+    "heal_rate": "At full Healing and a full tank a size-1 body heals this share of its most health a step; a hungry "
+                 "one heals slower, a bigger one slower for its size (weight^-0.25).",
+    "heal_cost": "Each health point healed costs this much energy: healing is paid, never free.",
     "corpse_steps": "How many steps a dead creature's food stays before it is gone, × its size: a big body lies "
                     "longer.",
     "meat_value": "Meat is richer than plants: a bite of meat (a corpse or a small animal) gives this × what the same bite of "
@@ -400,6 +410,8 @@ GENE_MEANS = {
                "3 to 30), as a dog runs long and a cheetah short; endurance muscles cost living × (1 + stamina).",
     "reserve": "Fat: its tank × (1 + reserve), up to twice, to last through hard times; the fat it carries makes moving "
                "× (1 + reserve ÷ 2).",
+    "healing": "How fast its wounds heal after a rest (0: never). Repair and defence raise the cost of living: "
+               "living × (1 + 0.3 × healing).",
     "strike": "An ambush strike, as a crocodile's or a snake's: it lunges up to 3 × strike body lengths and bites "
               "× (1 + 2 × strike) in the same step, then waits the strike rest; its jaw muscles cost living "
               "× (1 + 0.3 × strike).",
@@ -497,7 +509,7 @@ EDITABLE_GENES = {"size": "size", "vision_width": "vision_width", "vision_reach"
                   "learning_speed": "learning_speed", "mutations": "mutations", "mutation_size": "mutation_size",
                   "grass_gut": "grass_gut", "meat_gut": "meat_gut", "calls": "calls", "kin": "kin", "gills": "gills",
                   "lungs": "lungs", "stealth": "stealth", "armour": "armour", "speed": "speed", "stamina": "stamina",
-                  "reserve": "reserve", "strike": "strike"}
+                  "reserve": "reserve", "strike": "strike", "healing": "healing"}
 
 
 def check_genes(rules: Rules, genes: object) -> Optional[str]:

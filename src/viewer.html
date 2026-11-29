@@ -805,7 +805,7 @@ const TILES = [
   ["mutation_size", "How much each changes"], ["grass_gut", "Grass gut"], ["meat_gut", "Meat gut"],
   ["calls", "Calls it can make"], ["kin", "Care for kin"],
   ["gills", "Gills"], ["lungs", "Lungs"], ["stealth", "Stealth"],
-  ["armour", "Armour"], ["speed", "Speed"], ["stamina", "Stamina"], ["reserve", "Reserve"], ["strike", "Strike"],
+  ["armour", "Armour"], ["speed", "Speed"], ["stamina", "Stamina"], ["reserve", "Reserve"], ["strike", "Strike"], ["healing", "Healing"],
   ["layers", "Brain layers"], ["eye_pixels", "Eye sharpness"], ["learning_speed", "Learning speed"],
 ];
 
@@ -939,6 +939,7 @@ function updateTiles(state) {
   geneTile("stamina", "stamina", 2, "", "Stamina: 3 + 27 × this sprint steps in a row; living × (1 + this)");
   geneTile("reserve", "reserve", 2, "", "Reserve: fat, a tank × (1 + this); moving × (1 + this ÷ 2)");
   geneTile("strike", "strike", 2, "", "Strike: a lunge and a bite × (1 + 2 × this), then a rest; living × (1 + 0.3 × this)");
+  geneTile("healing", "healing", 2, "", "Healing: wounds heal after a rest, paid in energy; living × (1 + 0.3 × this)");
   geneTile("layers", "layers", 1, "", "Brain layers (a learner's brain)");
   geneTile("eye_pixels", "eye_pixels", 0, "", "Eye sharpness: pixels across its field of vision (each costs energy)");
   geneTile("learning_speed", "learning_speed", 5, "", "Learning speed: how fast its brain learns from each step");
@@ -1198,7 +1199,7 @@ const GENE_BOXES = [["size", "Size", 2], ["vision_width", "Vision width (degrees
   ["grass_gut", "Grass gut (0-1)", 2], ["meat_gut", "Meat gut (0-1)", 2], ["calls", "Calls it can make (0-10)", 0],
   ["kin", "Care for kin (0-1)", 2], ["gills", "Gills (0-1)", 2], ["lungs", "Lungs (0-1)", 2],
   ["stealth", "Stealth (0-1)", 2], ["armour", "Armour (0-1)", 2], ["speed", "Speed: fast muscles (0-1)", 2],
-  ["stamina", "Stamina: long sprints (0-1)", 2], ["reserve", "Reserve: fat (0-1)", 2], ["strike", "Strike: lunge and bite (0-1)", 2]];
+  ["stamina", "Stamina: long sprints (0-1)", 2], ["reserve", "Reserve: fat (0-1)", 2], ["strike", "Strike: lunge and bite (0-1)", 2], ["healing", "Healing: wounds heal at rest (0-1)", 2]];
 
 function drawGenes(c) {  // the followed creature's genes as boxes, filled once when the panel opens
   const box = document.querySelector("#genes-panel .gene-boxes");
@@ -1609,14 +1610,13 @@ const WORKS_OUT = {
   body_radius: (v, s) => `${(2 * v * s).toFixed(2)} wide`,
   cruise_speed: (v, s, r) => `moves ${(v * BODY.top(s, r) / r.sprint_speed).toFixed(2)} a step`,
   sprint_speed: (v, s, r) => `bursts up to ${BODY.top(s, { ...r, sprint_speed: v }).toFixed(2)} a step`,
-  corpse_energy: (v, s) => `leaves ${(v * s).toFixed(1)} food when it dies`,
   step_cost: (v, s) => `pays ${(v * BODY.weight(s) ** 0.75).toFixed(3)} a step`,
   move_cost: (v, s) => `pays ${(v * BODY.weight(s) ** 0.68).toFixed(3)} a unit moved`,
 };
 const GENE_NOW = { size: "size", vision_width: "vision_width", vision_reach: "vision_reach", hearing: "hearing",
                    fear: "fear_of_death", love: "love_of_babies", learns: "learns_from_others", neurons: "neurons", grass_gut: "grass_gut", meat_gut: "meat_gut", calls: "calls", kin: "kin", gills: "gills",
                    lungs: "lungs", stealth: "stealth", armour: "armour", speed: "speed", stamina: "stamina",
-                   reserve: "reserve", strike: "strike", layers: "layers", eye_pixels: "eye_pixels",
+                   reserve: "reserve", strike: "strike", healing: "healing", layers: "layers", eye_pixels: "eye_pixels",
                    learning_speed: "learning_speed",
                    mutations: "mutations", mutation_size: "mutation_size" };
 let ruleNow = { sizes: null, genes: null, values: {} };  // the creatures alive now and the rules' values, for the examples
@@ -1911,7 +1911,8 @@ function drawPrice() {
       `<tr><td>a full tank lasts, standing</td><td>${Math.round(L.standing_steps)} steps on land, ${Math.round(W.standing_steps)} in water</td></tr>` +
       `<tr><td>speed</td><td>cruise ${e(L.cruise_speed)}, top ${e(L.top_speed)} on land; ${e(W.cruise_speed)} / ${e(W.top_speed)} in water</td></tr>` +
       `<tr><td>sprints</td><td>${p.sprint_steps} steps, then as many to rest</td></tr>` +
-      `<tr><td>a hit takes</td><td>${e(p.hit)}${p.strike_hit > p.hit ? `; a strike ${e(p.strike_hit)}, lunging ${e(p.lunge)}, then ${Math.round(p.strike_rest)} steps' rest` : ""}</td></tr>` +
+      `<tr><td>health</td><td>${e(p.max_health)}; heals ${e(p.heal_step)} a step at rest (full tank), ${e(p.heal_step * p.heal_cost)} energy</td></tr>` +
+      `<tr><td>a hit takes (health)</td><td>${e(p.hit)}${p.strike_hit > p.hit ? `; a strike ${e(p.strike_hit)}, lunging ${e(p.lunge)}, then ${Math.round(p.strike_rest)} steps' rest` : ""}</td></tr>` +
       `<tr><td>a bite eats</td><td>${e(p.bite)} at most</td></tr>` +
       `<tr><td>senses</td><td>sees ${e(p.sees)} far, ${Math.round(p.sees_width)}° wide, ${p.eye_pixels} pixels; hears ${e(p.hears)} far</td></tr></table>`;
     box.innerHTML = `<div>${costs}</div><div>${can}</div>`;
@@ -1973,6 +1974,7 @@ const NAME_GENES = [  // gene, its range, the root and word when it went up, the
   ["stamina", 0, 1, "dur", "durus", "fragil", "fragilis"],
   ["reserve", 0, 1, "pingu", "pinguis", "macr", "macer"],
   ["strike", 0, 1, "mord", "mordax", "mit", "mitis"],
+  ["healing", 0, 1, "san", "sanabilis", "vulner", "vulnerabilis"],
   ["vision_width", 30, 120, "circum", "circumspectus", "angust", "angustus"],
   ["vision_reach", 1, 30, "ocul", "oculatus", "myop", "myops"],
   ["hearing", 0, 4, "aur", "auritus", "surd", "surdus"],
@@ -2217,7 +2219,7 @@ function speciesCard(id) {
     ["what it is", `${eats(g)} (grass gut ${n(g.grass_gut)}, meat gut ${n(g.meat_gut)}); ${lives(g) === "both" ? "lives on land and in water" : `a ${lives(g)}`} (gills ${n(g.gills)}, lungs ${n(g.lungs)})${inWater(f) ? `; ${inWater(f)}` : ""}`],
     ["how smart", `earns ${n(f.smart)} energy for each 1 it spends; steers to food it sees ${f.to_food === null || f.to_food === undefined ? "-" : Math.round(f.to_food * 100) + " %"} of its moves`],
     ["brain", `${range(f.layers, 1)} layers, ${range(f.neurons, 0)} neurons (smallest · typical · largest); learns at ${(g.learning_speed || 0).toPrecision(2)}`],
-    ["body", `speed ${n(g.speed)}, stamina ${n(g.stamina)}, reserve ${n(g.reserve)}, strike ${n(g.strike)}`],
+    ["body", `speed ${n(g.speed)}, stamina ${n(g.stamina)}, reserve ${n(g.reserve)}, strike ${n(g.strike)}, healing ${n(g.healing)}`],
     ["size", `${range(f.size)} (smallest · typical · largest); tank ${n(f.tank, 0)}; runs ${n(f.speed)} a step`],
     ["armour, stealth", `armour ${n(g.armour)}, stealth ${n(g.stealth)}`],
     ["eyesight", `${Math.round(g.eye_pixels || 0)} pixels sharp, ${n(g.vision_width, 0)}° wide, sees ${n(g.vision_reach, 1)} far`],
@@ -2297,6 +2299,7 @@ function creatureDrawer(id) {
     ["doing", `${String(c.did).toLowerCase().replace("_", " ")} (${String(c.intent).toLowerCase()})`],
     ["family", `generation ${c.generation}; parent ${c.parent_id || "none (first life)"}; ${babies} living babies`],
     ["its life", `ate ${n(c.eaten, 0)}, earned ${n(c.earned, 0)}, spent ${n(c.spent, 0)} energy; ${c.age ? Math.round((100 * c.in_water) / c.age) : 0} % of its steps in water`],
+    ["health", `${Math.round((c.health ?? 1) * 100)} % of its most; heals ${n(c.healing)} (Healing)`],
     ["body", `size ${n(c.size)}; speed ${n(c.speed)}, stamina ${n(c.stamina)}, reserve ${n(c.reserve)}, strike ${n(c.strike)}; armour ${n(c.armour)}, stealth ${n(c.stealth)}`],
     ["eats, lives", `${eats(c)} (grass gut ${n(c.grass_gut)}, meat gut ${n(c.meat_gut)}); ${home === "both" ? "land and water" : home} (gills ${n(c.gills)}, lungs ${n(c.lungs)})`],
     ["senses", `${c.eye_pixels} pixels sharp, ${n(c.vision_width, 0)}° wide, sees ${n(c.vision_reach, 1)} far, hears ${n(c.hearing, 1)} far`],

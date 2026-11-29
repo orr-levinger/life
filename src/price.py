@@ -54,7 +54,11 @@ def price(genes: Mapping[str, Any], rules: Mapping[str, float]) -> Dict[str, Any
                       "move_cruise": c.move_cost(cruise, cruise, home, place), "move_top": c.move_cost(top, cruise, home, place),
                       "standing_steps": c.max_energy / living["total"] if living["total"] > 0 else None}
     land = _Place(rules, False)
+    c.health = 0.0  # wounded: what one rested step heals at a full tank
+    heal = c.heal_step()
+    c.health = c.max_health
     out.update(attack_cost=c.attack_cost(land), hit=c.hit(land, False), strike_hit=c.hit(land, c.strike > 0),
+               max_health=c.max_health, heal_step=heal, heal_cost=rules["heal_cost"],
                eat_miss=land.cost("eat_miss"), tank=c.max_energy, sprint_steps=c.sprint_steps(),
                bite=body.bite(c.size, rules), lunge=c.lunge(), strike_rest=rules["strike_rest"],
                sees=c.vision_reach, sees_width=c.vision_width, hears=c.hearing, eye_pixels=c.eye_pixels, size=c.size)

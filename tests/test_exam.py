@@ -28,7 +28,7 @@ class TestExam(unittest.TestCase):
         from src.exam import _exam_world
         changed = {**starting_rules(), "eat_miss": 0.25, "attack_damage": 20.0}  # the owner turned the living world's
         world = _exam_world("random", [None], [1.0], 0, changed)
-        today = {"sprint_power": 2.0, "eat_miss": 0.2, "attack_cost": 1.0, "attack_damage": 5.0, "bump_cost": 0.5,
+        today = {"sprint_power": 2.0, "eat_miss": 0.2, "attack_cost": 1.0, "bump_cost": 0.5,
                  "vision_cost": 0.05 / (math.pi * 9.0), "hearing_cost": 0.05 / (math.pi * 9.0), "neuron_cost": 0.0005,
                  "stealth_cost": 0.3, "armour_cost": 0.3, "move_cost": changed["exam_move_cost"],
                  "step_cost": changed["exam_step_cost"]}

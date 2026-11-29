@@ -300,7 +300,8 @@ function drawFood(picture, R, sensed, before, t) {
         mesh.setMatrixAt(i, o.matrix);
         return;
       }
-      const s = Math.max(0.12, f.radius * Math.sqrt(f.left ?? 1)) * (kind === "plant" || kind === "meat" ? 1.4 : 1.0);  // smaller as it is eaten
+      const s = kind === "meat" ? f.radius * Math.sqrt(f.left ?? 1)  // a corpse: the dead body's own size, shrinking as eaten
+        : Math.max(0.12, f.radius * Math.sqrt(f.left ?? 1)) * (kind === "plant" ? 1.4 : 1.0);  // smaller as it is eaten
       standOn(o, v3(f.p), R, s * 0.6); o.scale.setScalar(s); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
       if (kind === "plant") mesh.setColorAt(i, sun && v3(f.p).dot(sun) < 0 ? GRASS_DARK : GRASS_LIT);  // the sun's half: green
     });

@@ -469,7 +469,7 @@ class TestControlRoom(unittest.TestCase):
             "vision_reach": 5.0, "hearing": 2.0, "fear_of_death": 3.0, "love_of_babies": 20.0,
             "learns_from_others": 0.4, "learning_speed": 0.001, "mutations": 2, "mutation_size": 0.05, "calls": 1,
             "kin": 0.5, "stealth": 0.2, "armour": 0.6, "speed": 0.3, "stamina": 0.4, "reserve": 0.2, "strike": 0.1,
-            "layers": 2, "neurons": [12, 7]}
+            "healing": 0.5, "layers": 2, "neurons": [12, 7]}
 
     def test_place_is_written_for_the_world(self):
         """The owner, 2026-11-27: "spawn it if I wish in map where ever I click"."""
@@ -1019,7 +1019,7 @@ class TestControlRoom(unittest.TestCase):
         for words in ("Phyto", "Sarco", "Panto", "mys", "therium", "saurus", "ichthys", "cetus", "batrachus", "eats(", "lives("):
             self.assertIn(words, naming)
         table = page.split("const NAME_GENES = [", 1)[1].split("];\n", 1)[0]
-        self.assertEqual(table.count("\n  ["), 20)  # one row per gene of the spec's table, and the four body genes
+        self.assertEqual(table.count("\n  ["), 21)  # one row per gene of the spec's table, the four body genes, healing
         self.assertNotIn("`species ${", page)
         self.assertNotIn('"first life"', page)
         self.assertIn("number ${", self.function_of(page, "function speciesCard("))
@@ -1245,7 +1245,7 @@ class TestControlRoom(unittest.TestCase):
         answer = self.server.get("/knobs")
         self.assertNotIn("move_cost", {k["name"] for k in answer["knobs"]})  # not Auto's knobs
         costs = {c["name"]: c for c in answer["costs"]}
-        self.assertEqual(set(costs), {"move_cost", "step_cost", "sprint_power", "eat_miss", "attack_cost", "attack_damage",
+        self.assertEqual(set(costs), {"move_cost", "step_cost", "sprint_power", "eat_miss", "attack_cost",
                                       "bump_cost", "vision_cost", "hearing_cost", "neuron_cost", "stealth_cost",
                                       "armour_cost", "pixel_cost", "gut_cost", "breath_cost"})
         self.assertEqual((costs["vision_cost"]["label"][:14], costs["step_cost"]["low"], costs["step_cost"]["high"]),

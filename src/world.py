@@ -31,7 +31,7 @@ FOOD_SPOT_TRIES = 50  # tries for a food spot by the pond edges' thickness
 FREE_SPOT_TRIES = 1000  # tries to find a newcomer a spot that no obstacle covers
 BODY_GENES = ("vision_width", "vision_reach", "hearing", "fear_of_death", "love_of_babies", "learns_from_others",
               "grass_gut", "meat_gut", "calls", "kin", "gills", "lungs", "stealth", "armour", "eye_pixels", "mutations",
-              "mutation_size", "speed", "stamina", "reserve", "strike")  # a newcomer's genes besides its size and
+              "mutation_size", "speed", "stamina", "reserve", "strike", "healing")  # a newcomer's genes besides its size and
 # brain, in the order the soup draws them
 
 
@@ -39,7 +39,7 @@ class PlaceRefused(Exception):
     """Why the owner's creature cannot be placed there, in plain words."""
 GENES = ("size", "vision_width", "vision_reach", "hearing", "fear", "love", "learns", "learning_speed",
          "layers", "neurons", "weights", "mutations", "mutation_size", "grass_gut", "meat_gut", "calls", "kin", "gills",
-         "lungs", "stealth", "armour", "speed", "stamina", "reserve", "strike",
+         "lungs", "stealth", "armour", "speed", "stamina", "reserve", "strike", "healing",
          "eye_pixels")  # a baby changes its parent's `mutations` of them
 
 
@@ -139,12 +139,15 @@ class World:
         self.level = level
 
     def kill(self, creature: Creature, cause: str) -> None:
-        """A death, of any cause (hunger, old age, a hit): it leaves a corpse, meat worth its size × the corpse's
-        energy, where it died, lying its size × the corpse's steps (a big body lies longer)."""
-        corpse = Food(creature.p.copy(), remaining_duration=round(self.rules["corpse_steps"] * creature.size),
-                      energy=creature.size * self.rules["corpse_energy"], meat=True)
-        self.foods.append(corpse)
-        self.foods_created_this_step.add(id(corpse))
+        """A death, of any cause (hunger, old age, a hit): its corpse holds the energy it had, nothing more (the owner,
+        2026-11-29: "when a creature dies, all the energy it has is available for the eater"), where it died, at its
+        body's size, lying its size × the corpse's steps (a big body lies longer); a starved one leaves nothing."""
+        if creature.energy > 0:
+            corpse = Food(creature.p.copy(), remaining_duration=round(self.rules["corpse_steps"] * creature.size),
+                          energy=creature.energy, meat=True)
+            corpse.radius = creature.radius  # drawn and reached at its body's size
+            self.foods.append(corpse)
+            self.foods_created_this_step.add(id(corpse))
         self.creatures.remove(creature)
         self.species_book.died(creature.species, cause)
         self.deaths[cause] += 1
@@ -171,7 +174,7 @@ class World:
             "kin": drawn("kin"), "gills": drawn("gills"), "lungs": drawn("lungs"), "stealth": drawn("stealth"),
             "armour": drawn("armour"), "eye_pixels": whole("eye_pixels"), "mutations": whole("mutations"),
             "mutation_size": drawn("mutation_size"), "speed": drawn("speed"), "stamina": drawn("stamina"),
-            "reserve": drawn("reserve"), "strike": drawn("strike")})
+            "reserve": drawn("reserve"), "strike": drawn("strike"), "healing": drawn("healing")})
         if counted:
             self.newcomers += 1
         else:
@@ -560,7 +563,7 @@ class World:
         baby.lungs = self._inherited(parent.lungs, "lungs", picked, change)
         baby.stealth = self._inherited(parent.stealth, "stealth", picked, change)
         baby.armour = self._inherited(parent.armour, "armour", picked, change)
-        for gene in ("speed", "stamina", "reserve", "strike"):
+        for gene in ("speed", "stamina", "reserve", "strike", "healing"):
             setattr(baby, gene, self._inherited(getattr(parent, gene), gene, picked, change))
         baby.refresh_body()
         low, high = gene_limits(self.rules, "mutations")

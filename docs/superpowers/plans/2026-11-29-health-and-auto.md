@@ -32,14 +32,20 @@ costs as shares of living; how species start.
 `src/price.py`, `src/viewer.html`, `src/static/planet.js`. Tests: `tests/test_health.py` (new) and the older tests that
 hold the old hit and corpse.
 
-- [ ] Step 1: tests first (`tests/test_health.py`): hit takes health only; hitter gains nothing; health 0 kills, corpse =
+- [x] Step 1: tests first (`tests/test_health.py`): hit takes health only; hitter gains nothing; health 0 kills, corpse =
   victim's energy, at its body's size; hunger: no corpse; healing waits 20 steps then heals by the formula and pays;
   Healing's living cost; a meat bite takes 2 × a plant bite, gives meat gut × it; the fight table's hits (size 1 vs 1:
   3; size 4 vs 4: 9); energy never made in a world of hunting and corpses only. Run → FAIL.
-- [ ] Step 2: the changes; `python scripts/record_same_world.py` (the world changes on purpose). Run `python -m unittest
+  Done: FAIL (no `health`, no `heal_wait`; a starved one left a corpse; 5 hits for 3; the hunting-only world went
+  from 1,029 to 1,093 energy on the old code).
+- [x] Step 2: the changes; `python scripts/record_same_world.py` (the world changes on purpose). Run `python -m unittest
   tests.test_health tests.test_world_rules tests.test_guts tests.test_diet tests.test_body_genes tests.test_critters
   tests.test_saves tests.test_price tests.test_species tests.test_viewer tests.test_same_world` → OK.
-- [ ] Step 3: commit "Health, healing and honest corpses".
+  Done: `Ran 159 tests … OK` and `Ran 198 tests … OK` (with `test_costs`, `test_rules`, `test_exam`,
+  `test_scoreboard`, `test_kin`). The older tests that held a hit taking energy, corpses worth 40 × size, a starved
+  body's corpse, and attack damage as a cost now hold the new rules; the Healing gene is on Live, Make, Species and
+  in the Latin names; Make's table shows health and healing; the drawer shows health.
+- [x] Step 3: commit "Health, healing and honest corpses".
 
 ### Task 2: Auto moves every knob together
 

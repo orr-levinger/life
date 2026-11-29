@@ -83,7 +83,7 @@ class TestKin(unittest.TestCase):
         child = add(w, 11, 10, parent_id=parent.id, energy=40.0)
         parent.apply_action(("ATTACK", child), w)
         self.assertEqual(parent.last_action, "ATTACK")
-        self.assertLess(child.energy, 40.0)
+        self.assertLess(child.health, child.max_health)  # a hit takes health (2026-11-29)
 
     def test_family_is_seen_with_how_alike_it_is(self):
         w = make_world(NO_FOOD)

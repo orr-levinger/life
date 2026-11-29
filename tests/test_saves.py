@@ -113,8 +113,10 @@ class TestSaves(unittest.TestCase):
     def test_a_save_from_before_gets_the_new_meat(self):
         """A world saved before meat was worth double (2026-11-28) goes on with the new meat and corpses."""
         world, _, _ = load_world(Path(__file__).parent / "data" / "before_guts" / "save.npz", learner_seed=0)
-        self.assertEqual((world.rules["meat_value"], world.rules["corpse_energy"], world.rules["corpse_steps"]),
-                         (2.0, 40.0, 100.0))
+        self.assertEqual((world.rules["meat_value"], world.rules["corpse_steps"]), (2.0, 100.0))
+        self.assertNotIn("corpse_energy", world.rules)  # a corpse holds what the dead had (2026-11-29)
+        self.assertEqual(world.rules["attack_damage"], 10.0)  # a hit's health, a rule
+        self.assertTrue(all(c.health == c.max_health and c.healing == 0.0 for c in world.creatures))
 
     def test_a_save_from_before_has_no_water_steps(self):
         world, _, _ = load_world(Path(__file__).parent / "data" / "before_guts" / "save.npz", learner_seed=0)

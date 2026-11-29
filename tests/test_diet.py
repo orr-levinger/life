@@ -44,16 +44,18 @@ class TestDiet(unittest.TestCase):
         prey = add(w, 11, 10, energy=50.0)
         hunter.meat_gut = 0.5
         damage = hunter.attack_damage(w)
-        self.assertAlmostEqual(damage, hunter.size * w.rules["attack_damage"] * (1 + 0.5 * w.rules["diet_bite"]))
+        self.assertAlmostEqual(damage, w.rules["attack_damage"] * hunter.size ** 2.1 * (1 + 0.5 * w.rules["diet_bite"]))
         hunter.apply_action(("ATTACK", prey), w)
-        self.assertAlmostEqual(prey.energy, 50.0 - damage)
-        self.assertAlmostEqual(hunter.energy, 20.0 + damage * 0.5)  # its meat gut × what the hit took (2026-11-29)
+        self.assertAlmostEqual(prey.health, prey.max_health - damage)  # health, never energy (2026-11-29)
+        self.assertAlmostEqual(prey.energy, 50.0)
+        self.assertAlmostEqual(hunter.energy, 20.0)  # the hitter gets nothing
         self.assertNotIn("hunter_share", w.rules)  # no 0.8
 
     def test_a_corpse_is_meat(self):
         w = quiet(make_world(NO_FOOD_ATTACKS))
         hunter = add(w, 10, 10, energy=20.0)
         prey = add(w, 11, 10, energy=0.5)
+        prey.health = 1.0  # one hit kills it
         hunter.apply_action(("ATTACK", prey), w)
         self.assertEqual([f.meat for f in w.foods], [True])
 

@@ -343,40 +343,38 @@ class TestEating(unittest.TestCase):
 
 
 class TestHunting(unittest.TestCase):
-    def test_a_full_meat_gut_gains_what_the_hit_took(self):  # 2026-11-29: no 0.8, no × 2 on a hit
+    def test_a_hit_feeds_nothing(self):  # 2026-11-29: a hit takes health; the hunter eats the body when it dies
         w = make_world(NO_FOOD_ATTACKS)
         hunter = add(w, 10, 10, size=2.0, energy=100.0)
-        hunter.meat_gut = 1.0  # a meat eater: a hit feeds it in full
-        hunter.rules["diet_bite"] = 0.0  # this test: the share it keeps, not the harder bite
+        hunter.meat_gut = 1.0
         prey = add(w, 11, 10, size=1.0, energy=50.0)
+        prey.health = 1000.0  # it lives through the hit
         hunter.apply_action(("ATTACK", prey), w)
-        self.assertAlmostEqual(prey.energy, 40.0)
-        self.assertAlmostEqual(hunter.energy, 100.0 + 10.0 - 2.0 - living(2.0))  # what the prey lost, no more
-        self.assertAlmostEqual(w.energy_earned, 10.0)
+        self.assertAlmostEqual(prey.energy, 50.0)
+        self.assertAlmostEqual(hunter.energy, 100.0 - 2.0 - living(2.0))  # the attack and its living, nothing back
+        self.assertAlmostEqual(w.energy_earned, 0.0)
         self.assertAlmostEqual(w.energy_spent, 2.0 + living(2.0))
 
     def test_kill_leaves_corpse_and_counts_attack_death(self):
         w = make_world(NO_FOOD_ATTACKS)
         hunter = add(w, 10, 10, size=2.0, energy=100.0)
         prey = add(w, 11, 10, size=1.0, energy=5.0)
+        prey.health = 1.0  # one hit kills it
         hunter.apply_action(("ATTACK", prey), w)
         self.assertNotIn(prey, w.creatures)
         self.assertEqual(w.deaths["attack"], 1)
         self.assertIn(prey, w.dead_this_step)
         corpse = w.foods[-1]
         np.testing.assert_allclose(corpse.p, at(11, 10))
-        self.assertEqual((corpse.energy, corpse.remaining_duration), (40.0, 100))  # size 1: 40 food, 100 steps
+        self.assertEqual((corpse.energy, corpse.remaining_duration), (5.0, 100))  # the 5 it had; size 1: 100 steps
 
-    def test_a_hungry_death_leaves_a_corpse(self):  # the owner, 2026-11-27: "the same if they die of hunger or old age"
+    def test_a_hungry_death_leaves_nothing(self):  # the owner, 2026-11-27: "the same if they die of hunger or old age"
         w = make_world()
         crowd(w)
         c = add(w, 10, 10, size=1.0, energy=0.01, policy="brain", brain=fixed_brain(STAY))
         w.step()
         self.assertEqual(w.deaths["hunger"], 1)
-        corpses = [f for f in w.foods if f.meat]
-        self.assertEqual(len(corpses), 1)
-        np.testing.assert_allclose(corpses[0].p, c.p)
-        self.assertEqual((corpses[0].energy, corpses[0].remaining_duration), (40.0, 100))  # size 1: 40 food, 100 steps
+        self.assertEqual([f for f in w.foods if f.meat], [])  # a starved body holds nothing (2026-11-29)
 
     def test_an_old_death_leaves_a_corpse(self):
         w = make_world()
@@ -388,7 +386,7 @@ class TestHunting(unittest.TestCase):
         corpses = [f for f in w.foods if f.meat]
         self.assertEqual(len(corpses), 1)
         np.testing.assert_allclose(corpses[0].p, c.p)
-        self.assertEqual((corpses[0].energy, corpses[0].remaining_duration), (40.0, 100))  # size 1: 40 food, 100 steps
+        self.assertEqual((corpses[0].energy, corpses[0].remaining_duration), (c.energy, 100))  # what it had; 100 steps
 
     def test_a_creature_hit_feels_it(self):
         from src.senses import sense
@@ -400,7 +398,8 @@ class TestHunting(unittest.TestCase):
         v = sense(prey, w).vector
         self.assertEqual(v.shape, (N_SENSES,))
         self.assertEqual(v[16], 1.0)  # hit
-        self.assertAlmostEqual(v[17], 0.1)  # 10 of its 100 taken
+        taken = min(1.0, hunter.attack_damage(w) * (1 - prey.armour * w.rules["armour_strength"]) / prey.max_health)
+        self.assertAlmostEqual(v[17], taken)  # the share of its most health taken (2026-11-29)
         self.assertAlmostEqual(v[18], 1.0)  # from the east, where the hunter is
         self.assertAlmostEqual(v[19], 0.0)
 
@@ -438,22 +437,22 @@ class TestMeat(unittest.TestCase):
         self.assertAlmostEqual(bite(0.5, 0.5, meat=True), 2 * bite(0.5, 0.5))  # the same gut, a bite of meat: twice
         self.assertEqual(make_world().rules["meat_value"], 2.0)
 
-    def test_a_hit_is_not_worth_meat_value(self):  # meat counts double only when eaten (2026-11-29)
+    def test_a_hit_is_worth_nothing(self):  # a hit takes health; meat is what is eaten (2026-11-29)
         from tests.test_guts import quiet
         w = quiet(make_world(NO_FOOD_ATTACKS))
         hunter, prey = add(w, 10, 10, energy=20.0), add(w, 11, 10, energy=50.0)
         hunter.grass_gut, hunter.meat_gut = 1.0, 0.5
-        damage = hunter.attack_damage(w)
         hunter.apply_action(("ATTACK", prey), w)
-        self.assertAlmostEqual(hunter.energy, 20.0 + damage * 0.5)  # its meat gut × what it took
+        self.assertAlmostEqual(hunter.energy, 20.0)
 
     def test_a_corpse_lasts_by_its_size(self):
-        for size, energy, steps in ((1.0, 40.0, 100), (0.5, 20.0, 50), (2.0, 80.0, 200)):
+        for size, steps in ((1.0, 100), (0.5, 50), (2.0, 200)):
             w = make_world(NO_FOOD)
             c = add(w, 10, 10, size=size)
-            w.kill(c, "hunger")
+            w.kill(c, "age")
             corpse = w.foods[-1]
-            self.assertEqual((corpse.meat, corpse.energy, corpse.remaining_duration), (True, energy, steps), size)
+            self.assertEqual((corpse.meat, corpse.energy, corpse.remaining_duration), (True, c.energy, steps), size)
+            self.assertAlmostEqual(corpse.radius, c.radius)  # its body's size
 
 
 class TestLifeAndDeath(unittest.TestCase):
@@ -753,7 +752,7 @@ class TestLearnersInWorld(unittest.TestCase):
         w = make_world(NO_FOOD_ATTACKS, learner=learner, species="learner")
         crowd(w)
         prey = self.born(w, learner, 10, 10, energy=5.0)
-        prey.fear_of_death = 3.0
+        prey.fear_of_death, prey.health = 3.0, 1.0
         hunter = add(w, 11, 10, size=2.0, energy=100.0)
         real = decide_all
 

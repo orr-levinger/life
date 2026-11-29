@@ -28,7 +28,7 @@ SEEN_GENES = ("size", "meat_gut", "gills", "stealth", "armour", "vision_width", 
 FIRST_SEEN = 18  # the seen genes a brain had before the grass gut and lungs
 GENE_ATTRS = {"fear": "fear_of_death", "love": "love_of_babies", "learns": "learns_from_others"}  # a gene's name on a
 # creature, where it differs
-BODY_ONLY = ("speed", "stamina", "reserve", "strike")  # genes of the body others do not see (2026-11-28)
+BODY_ONLY = ("speed", "stamina", "reserve", "strike", "healing")  # genes of the body others do not see (2026-11-28)
 
 
 def genes_table(creatures: Sequence["Creature"], world: Any) -> np.ndarray:
@@ -147,6 +147,9 @@ class Creature:
         self.stamina = HAND_MADE["stamina"]  # sprint steps in a row 3 + 27 × this; living × (1 + this): a gene
         self.reserve = HAND_MADE["reserve"]  # fat: tank × (1 + this); moving × (1 + this ÷ 2): a gene
         self.strike = HAND_MADE["strike"]  # a lunge and a hard bite, then a rest; living × (1 + 0.3 × this): a gene
+        self.healing = HAND_MADE["healing"]  # how fast its wounds heal after a rest; living × (1 + 0.3 × this): a gene
+        self.health = body.max_health(size, self.rules)  # a hit takes it; none left: it dies
+        self.since_hit = round(self.rules["heal_wait"])  # steps since it was last hit (a newborn is rested)
         self.sprinted = 0  # sprint steps lately (a cruising step takes one back)
         self.tired = 0  # steps left of its rest after its sprints ran out: it can only cruise
         self.strike_rest = 0  # steps left before it can strike again
@@ -183,6 +186,10 @@ class Creature:
         """Sprinting: by the animals' running curve for its weight (src/body.py); never below cruising."""
         return max(self.velocity, body.top_speed(self.size, self.rules) * self._armoured() * (1.0 + self.speed))
 
+    @property
+    def max_health(self) -> float:
+        return body.max_health(self.size, self.rules)
+
     def sprint_steps(self) -> int:
         """How many sprint steps it can take before it must cruise to rest: 3 to 30 by its stamina."""
         return round(3 + 27 * self.stamina)
@@ -193,14 +200,15 @@ class Creature:
         self.armour = min(self.armour, 1.0 - self.speed)
         self.max_energy = body.tank(self.size, self.rules) * (1.0 + self.reserve)
         self.energy = min(self.energy, self.max_energy)
+        self.health = min(self.health, self.max_health)
 
     def _armoured(self) -> float:
         """Its speed's share for its armour: 1 - armour × the armour slowness."""
         return 1.0 - self.armour * self.rules["armour_slow"]
 
     def attack_damage(self, world: Any) -> float:
-        """What its hit takes, by the world's cost: × its size, more for a meat eater."""
-        return self.size * world.cost("attack_damage") * (1.0 + self.meat_gut * self.rules["diet_bite"])
+        """The health its hit takes: the rule × its weight^0.7, more for a meat eater."""
+        return self.rules["attack_damage"] * body.hit_scale(self.size) * (1.0 + self.meat_gut * self.rules["diet_bite"])
 
     def attack_cost(self, world: Any) -> float:
         """What an attack costs it, by the world's cost: × its size."""
@@ -235,6 +243,8 @@ class Creature:
         self.moved = self.bumped = False
         self.called = None
         self.tired, self.strike_rest = max(0, self.tired - 1), max(0, self.strike_rest - 1)  # resting, a step at a time
+        self.since_hit += 1
+        self._heal(world)
         if kind == "MOVE":
             self._move(param, world)
         elif kind == "EAT":
@@ -257,6 +267,7 @@ class Creature:
         total = cost("step_cost") * body.living_scale(self.size)
         parts = {"body": total}
         for name, factor in (("stamina", 1.0 + self.stamina), ("strike", 1.0 + 0.3 * self.strike),
+                             ("healing", 1.0 + 0.3 * self.healing),
                              ("stealth", 1.0 + self.stealth * cost("stealth_cost")),
                              ("armour", 1.0 + self.armour * cost("armour_cost")),
                              ("guts", 1.0 + (self.grass_gut + self.meat_gut) * cost("gut_cost")),
@@ -270,6 +281,25 @@ class Creature:
         home = self._home_factor(world)
         return {**{name: part * home for name, part in parts.items()}, "total": total * home}
 
+    def heal_step(self) -> float:
+        """How much health it heals in a rested step: the heal rate × its Healing × how full its tank is × its
+        weight^-0.25 × its most health, never past its most."""
+        rate = (self.rules["heal_rate"] * self.healing * max(self.energy, 0.0) / self.max_energy
+                * body.heal_scale(self.size) * self.max_health)
+        return min(rate, self.max_health - self.health)
+
+    def _heal(self, world: Any) -> None:
+        """Wounds heal after `heal_wait` steps without a hit, paid in energy (the owner, 2026-11-29)."""
+        if self.since_hit < self.rules["heal_wait"] or self.health >= self.max_health:
+            return
+        healed = self.heal_step()
+        if healed <= 0:
+            return
+        self.health += healed
+        cost = healed * self.rules["heal_cost"]
+        self.energy -= cost
+        self._spend(cost, world)
+
     def move_cost(self, distance: float, cruise: float, home: float, world: Any) -> float:
         """What moving `distance` in a step costs: by its weight^0.68, faster than cruising costs more, priced where it
         starts (`home`), and its fat to carry."""
@@ -282,7 +312,7 @@ class Creature:
         return 3.0 * self.strike * 2.0 * self.radius
 
     def hit(self, world: Any, striking: bool) -> float:
-        """What its hit takes before armour: a strike × (1 + 2 × its strike)."""
+        """The health its hit takes before armour: a strike × (1 + 2 × its strike)."""
         return self.attack_damage(world) * ((1.0 + 2.0 * self.strike) if striking else 1.0)
 
     def _home_factor(self, world: World) -> float:
@@ -316,12 +346,13 @@ class Creature:
             self._spend(world.cost("eat_miss"), world)
             self.last_action = "EAT_MISS"
             return
-        amount = min(body.bite(self.size, self.rules), food.energy)  # a bigger mouth takes more
+        amount = min(body.bite(self.size, self.rules) * (self.rules["meat_value"] if food.meat else 1.0),
+                     food.energy)  # a bigger mouth takes more; meat is eaten faster (never worth more than it held)
         food.energy -= amount
         if food.critter:  # caught: it lies still as a corpse (src/critters.py)
             food.critter, food.heading = None, None
             food.remaining_duration = round(self.rules["corpse_steps"] * 0.5)
-        gained = amount * (self.meat_gut * self.rules["meat_value"] if food.meat else self.grass_gut)  # its gut for that food; meat richer
+        gained = amount * (self.meat_gut if food.meat else self.grass_gut)  # its gut for that food
         self.energy += gained
         self.food_eaten += gained
         world.total_bites += 1
@@ -374,7 +405,7 @@ class Creature:
         striking = self.strike > 0 and not self.strike_rest
         lunge = self.lunge() if striking else 0.0  # in the same step
         away = float(arc(self.p, target.p, world.radius))
-        if target not in world.creatures or target.energy <= 0 or away > reach + lunge:
+        if target not in world.creatures or target.health <= 0 or away > reach + lunge:
             self.last_action = "ATTACK_MISS"
             return
         if away > reach:  # the lunge: it ends within reach of its prey
@@ -384,18 +415,16 @@ class Creature:
         damage = self.hit(world, striking)
         if striking:
             self.strike_rest = round(self.rules["strike_rest"])
-        taken = min(target.energy, damage * (1.0 - target.armour * self.rules["armour_strength"]))
-        target.energy -= taken
+        taken = min(target.health, damage * (1.0 - target.armour * self.rules["armour_strength"]))
+        target.health -= taken  # a hit takes health, never energy, and gives the hitter nothing (the owner, 2026-11-29)
+        target.since_hit = 0
         ahead, left = bearing(target.p, target.facing, self.p)  # in the one hit's own view: where the hitter stands
-        target.hurt = (taken / target.max_energy, float(ahead), float(left),  # how much, and where the hitter stands
+        target.hurt = (taken / target.max_health, float(ahead), float(left),  # how much, and where the hitter stands
                        float(arc(self.p, target.p, world.radius)), *map(float, genes_seen(self, world)))  # how far, who
-        gained = taken * self.meat_gut  # its meat gut × what the hit took: never more than the prey lost (2026-11-29)
-        self.energy += gained
-        self._earn(gained, world)
         self.last_action = "ATTACK"
         target.last_action = "HIT_BY_ATTACK"
-        if target.energy <= 0:
-            world.kill(target, "attack")  # which leaves its corpse
+        if target.health <= 0:
+            world.kill(target, "attack")  # its corpse holds the energy it had: the hunter's meal
 
     def get_color(self) -> str:
         return "purple" if self.policy in ("brain", "learner") else "green"

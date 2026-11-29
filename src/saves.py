@@ -92,6 +92,7 @@ def save_world(path: Path, world: World, dial: Dial, extra: Dict[str, Any]) -> N
                        "kin": c.kin, "gills": c.gills, "lungs": c.lungs, "moved": c.moved, "stealth": c.stealth,
                        "armour": c.armour, "speed": c.speed, "stamina": c.stamina, "reserve": c.reserve,
                        "strike": c.strike, "sprinted": c.sprinted, "tired": c.tired, "strike_rest": c.strike_rest,
+                       "healing": c.healing, "health": c.health, "since_hit": c.since_hit,
                        "eye_pixels": c.eye_pixels, "species": c.species,
                        "hurt": None if c.hurt is None else list(c.hurt)}
                       for c, brain in zip(world.creatures, brain_of)],
@@ -161,6 +162,22 @@ def _no_body_genes(about: Dict[str, Any]) -> None:
     for saved in about["creatures"]:
         for name in ("speed", "stamina", "reserve", "strike", "sprinted", "tired", "strike_rest"):
             saved.setdefault(name, 0)
+
+
+def _health(about: Dict[str, Any]) -> None:
+    """A save of before health (2026-11-29): its creatures are whole and rested, with no Healing; a hit is its new rule
+    (10 × weight^0.7 of health, no longer a cost Auto turned); a corpse holds what the dead had (its rule dropped)."""
+    for saved in about["creatures"]:
+        saved.setdefault("healing", 0.0)
+        saved.setdefault("health", None)
+        saved.setdefault("since_hit", 10 ** 6)
+    rules = about["rules"]
+    if "health" not in rules:
+        rules.pop("attack_damage", None)
+        for settings in (about["settings"], *(about.get("dial") or {}).get("taken", [])):
+            if settings is not None:
+                settings.pop("attack_damage", None)
+    rules.pop("corpse_energy", None)
 
 
 def _water_steps(about: Dict[str, Any]) -> None:
@@ -245,7 +262,7 @@ def _meat_and_corpses(about: Dict[str, Any]) -> None:
     meat "double the energy", corpses lying 100 steps × their size); its lying corpses keep the steps they had left."""
     rules = about["rules"]
     if "meat_value" not in rules:
-        rules.update(meat_value=2.0, corpse_energy=40.0, corpse_steps=100.0)
+        rules.update(meat_value=2.0, corpse_steps=100.0)
 
 
 def _two_guts(about: Dict[str, Any]) -> None:
@@ -285,6 +302,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
         learner.load_state({key[len(LEARNER):]: value for key, value in arrays.items() if key.startswith(LEARNER)})
     _two_guts(about)
     _water_steps(about)
+    _health(about)
     _no_body_genes(about)
     _meat_and_corpses(about)
     _fruit_room(about)
@@ -336,8 +354,9 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
         creature.gills, creature.lungs = saved["gills"], saved["lungs"]
         creature.moved = saved["moved"]  # a mover is heard next step
         creature.stealth, creature.armour = saved["stealth"], saved["armour"]
-        for name in ("speed", "stamina", "reserve", "strike", "sprinted", "tired", "strike_rest"):
+        for name in ("speed", "stamina", "reserve", "strike", "sprinted", "tired", "strike_rest", "healing", "since_hit"):
             setattr(creature, name, saved[name])
+        creature.health = creature.max_health if saved["health"] is None else saved["health"]
         energy = creature.energy
         creature.refresh_body()  # its tank by its reserve
         creature.energy = energy

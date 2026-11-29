@@ -54,10 +54,10 @@ class TestPrice(unittest.TestCase):
     def test_an_attack_is_what_the_world_charges(self):
         w = make_world(NO_FOOD_ATTACKS)
         hunter, prey = made(w, 10, 10), add(w, 10.8, 10, energy=90.0)
-        prey.armour = 0.0
+        prey.armour, prey.health = 0.0, 1000.0
         table = price(GENES, w.rules)
         hunter.apply_action(("ATTACK", prey), w)  # its first: a strike
-        self.assertAlmostEqual(90.0 - prey.energy, table["strike_hit"])
+        self.assertAlmostEqual(1000.0 - prey.health, table["strike_hit"])
         self.assertAlmostEqual(table["attack_cost"], hunter.attack_cost(w))
         self.assertGreater(table["strike_hit"], table["hit"])  # a strike takes more than a plain hit
 

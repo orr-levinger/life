@@ -1,0 +1,74 @@
+# History Charts in Groups, with a Heatmap for Each Gene, Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
+> Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** History's charts in World, Intelligence and creatures, and Genes; the new world counts charted over time; one
+heatmap for each gene with its average and a hover distribution.
+
+**Architecture:** `src/counts.py` (new): `food_counts(world)`, `creature_counts(world)` (species alive, health and
+wounded, ages of the living and at death since a step), used by `world_now` and by the scoreboard. `src/scoreboard.py`:
+twelve new columns at the end; `BEFORE_HISTORY_GROUPS` in `OLDER_LAYOUTS`. `src/evolve.py`: `gene_counts(world)` (each
+gene's lowest, highest and 20 counts, by `_gene_values`); `genes.jsonl` written at each chart point and copied up to the
+save on a resume. `src/viewer.py`: `/genes?run=&from=&points=`. `src/upload.py`: `genes.jsonl` among the whole files.
+`src/viewer.html`: `PANELS` gain a `group`; `drawCharts` draws the three headings; `drawPanel` draws a panel of several
+series of one world (`series`), a stacked one (`stacked`) and a band (`band`); `drawHeat` draws a gene's heatmap with
+its average and hover; the Genes group follows Live's gene headings (`LIVE_GROUPS`, one list).
+
+**Tech Stack:** Python 3.12 (unittest), JavaScript (SVG; the heatmap on a canvas).
+
+**Spec:** `docs/superpowers/specs/2026-11-29-history-charts-grouped-design.md`.
+
+## Global Constraints
+
+- One commit per task; tests small (hand-made worlds, short runs as the existing run tests do); suite < 300 s or each file
+  alone, said plainly. Nothing measured at a chart point changes the world.
+
+## Review Focus
+
+A scoreboard of before still reads and resumes; `/genes` never sends more than `points` lines.
+
+### Task 1: The world writes the counts and the gene lines
+
+**Files:** `src/counts.py` (new), `src/evolve.py`, `src/scoreboard.py`, `src/viewer.py`, `src/upload.py`. Tests:
+`tests/test_history_groups.py` (new); `tests/test_live_groups.py` stays as it is (the same counts, now from
+`src/counts.py`).
+
+- [ ] Step 1: tests first: a row on a small hand-made world carries the twelve columns with the world's counts (ages at
+  death of the window only); a scoreboard of the layout before reads with them empty and is brought up to date on a
+  resume; `gene_counts` gives each gene 20 counts summing to the creatures that have it, a value at its highest in the
+  last step, learners only for a learning gene; a 500-step small run writes one `genes.jsonl` line per chart point; a
+  run resumed from a save starts with the old lines up to the save; `/genes` gives at most `points` lines from `from`,
+  404 for an unknown world; the uploader names `genes.jsonl`. Run `python -m unittest tests.test_history_groups` → FAIL.
+- [ ] Step 2: the changes. Run `python -m unittest tests.test_history_groups tests.test_live_groups tests.test_evolve_runs
+  tests.test_scoreboard tests.test_saves tests.test_upload tests.test_viewer` → OK.
+- [ ] Step 3: measure a `genes.jsonl` line's size in the 500-step run (`wc -c`) and write it in the spec's place of the
+  arithmetic.
+- [ ] Step 4: commit "The world writes its counts and gene distributions".
+
+### Task 2: The charts in three groups and the gene heatmaps
+
+**Files:** `src/viewer.html`. Tests: `tests/test_history_groups.py` (the page part), `tests/test_viewer.py`.
+
+- [ ] Step 1: tests first: `PANELS` name the three groups in order, each panel in one; the new panels (species alive,
+  born, deaths stacked by cause, food, small animals, health, age at death) exist with their keys; no gene average panel
+  is left; a heatmap for every gene of `GENE_TILES`, under Live's gene headings; the heatmap reads `/genes` and shows a
+  hover distribution; Difficulty's note says 2 %; in node, the heatmap's bins for a made-up line put each count in its
+  cell (the darkest where most are). Run → FAIL.
+- [ ] Step 2: the changes. Run `python -m unittest tests.test_history_groups tests.test_viewer` → OK.
+- [ ] Step 3: a half-size check world (radius 18.5, 100 creatures) to 3,000 steps with History open: the three groups
+  drawn, every heatmap filled, a hover shows its distribution; screenshots; the pane closed. `python
+  scripts/run_tests.py` → OK under 300 s (or each file OK alone, said plainly).
+- [ ] Step 4: commit "History charts in three groups, a heatmap for each gene". Pushed when the owner says so.
+
+## Must be completed to mark this as done
+
+| # | Item | Command or check | What it must show |
+|---|------|------------------|-------------------|
+| 1 | Counts and gene lines written, kept on resume | `python -m unittest tests.test_history_groups` | `OK` |
+| 2 | Old scoreboards still work | `python -m unittest tests.test_scoreboard tests.test_saves` | `OK` |
+| 3 | The page in three groups, every gene a heatmap | `python -m unittest tests.test_viewer tests.test_history_groups` | `OK` |
+| 4 | It runs | Task 2 Step 3 | screenshots of the three groups and a hover |
+| 5 | Everything else works | `python scripts/run_tests.py` | `OK`, or each file OK alone |
+
+Anything not done or not proven is reported as such, first.

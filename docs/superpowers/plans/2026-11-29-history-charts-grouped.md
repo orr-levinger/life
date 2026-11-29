@@ -78,11 +78,14 @@ A scoreboard of before still reads and resumes; `/genes` never sends more than `
 
 **Files:** `src/viewer.html`. Tests: `tests/test_live_groups.py`, `tests/test_viewer.py`.
 
-- [ ] Step 1: tests first: Live's tiles have no energy line (`line-note`, its SVG); the tree has a "Hide extinct" switch
+- [x] Step 1: tests first: Live's tiles have no energy line (`line-note`, its SVG); the tree has a "Hide extinct" switch
   checked at first; with it on, an extinct species with no living descendant is not drawn and an extinct ancestor of a
   living one is (node, a made-up book). Run → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_live_groups tests.test_viewer` → OK.
-- [ ] Step 3: commit "Live without the energy line; the tree hides the extinct".
+  Done: FAIL (an `<svg` in `makeTiles`; no `hide-extinct` switch; no `treeSpecies`).
+- [x] Step 2: the changes. Run `python -m unittest tests.test_live_groups tests.test_viewer` → OK.
+  Done: `Ran 139 tests … OK`; the page's script parses (`node --check`). The tree's layout draws `treeSpecies(...)`; the
+  list, the totals and the card keep every species.
+- [x] Step 3: commit "Live without the energy line; the tree hides the extinct".
 
 ### Task 4: Performance and each species' history, written (amendment, 2026-11-29)
 

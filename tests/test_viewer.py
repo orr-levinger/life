@@ -1329,6 +1329,27 @@ class TestControlRoom(unittest.TestCase):
             self.assertIn(words, page)
 
 
+class TestTreeHidesTheExtinct(unittest.TestCase):
+    """The owner, 2026-11-29: "add hid ixtinct and should by defult be turned on (hide extincted)"."""
+    PAGE = (Path(__file__).resolve().parent.parent / "src" / "viewer.html").read_text(encoding="utf-8")
+
+    def test_a_switch_on_at_first(self):
+        self.assertRegex(self.PAGE, r'<input type="checkbox" id="hide-extinct" checked>\s*Hide extinct')
+        tree = self.PAGE.split("async function drawSpecies(", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("treeSpecies(", tree)  # the tree draws only what the switch leaves
+
+    def test_an_extinct_ancestor_of_the_living_stays(self):
+        source = "function treeSpecies(" + self.PAGE.split("function treeSpecies(", 1)[1].split("\n}\n", 1)[0] + "\n}\n"
+        book = [{"id": 1, "parent": None, "ended": 500}, {"id": 2, "parent": 1, "ended": None},
+                {"id": 3, "parent": 1, "ended": 800}, {"id": 4, "parent": 3, "ended": 900},
+                {"id": 5, "parent": 2, "ended": None}]
+        script = source + f"const all = {json.dumps(book)};\n" + "console.log(JSON.stringify([treeSpecies(all, true).map((s) => s.id), treeSpecies(all, false).map((s) => s.id)]));"
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout
+        hidden, shown = json.loads(out)
+        self.assertEqual(hidden, [1, 2, 5])  # 1 is extinct but the root of the living; 3 and 4 left no one
+        self.assertEqual(shown, [1, 2, 3, 4, 5])
+
+
 class TestThreeDSurfaces(unittest.TestCase):
     """The white screen (2026-11-29, after "Follow in Live"): a browser keeps about 16 3D drawing surfaces and takes the
     oldest, the planet's, when more are asked for; each body view asked for one and never gave it back."""

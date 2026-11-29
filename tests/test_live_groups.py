@@ -95,6 +95,11 @@ class TestThePageDrawsThreeGroups(unittest.TestCase):
             self.assertIn(f'set("{key}"', filled, key)
         self.assertNotIn("const TILES = [", PAGE)  # one list, in its groups
 
+    def test_no_energy_line_on_live(self):  # the owner, 2026-11-29: "too streached and out of place.. lets just drop it"
+        tiles = PAGE.split("function makeTiles(", 1)[1].split("\n}\n", 1)[0]
+        self.assertNotIn("<svg", tiles)
+        self.assertNotIn("line-note", PAGE)
+
 
 if __name__ == "__main__":
     unittest.main()

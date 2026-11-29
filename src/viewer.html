@@ -50,8 +50,6 @@
   .tile > span { display: block; color: var(--muted); font-size: 12px; }
   .tile strong { display: block; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.25; }
   .tile small { color: var(--muted); font-size: 11px; }
-  .tiles svg { grid-column: 1 / -1; width: 100%; height: 56px; }
-  .tiles .line-note { grid-column: 1 / -1; color: var(--muted); font-size: 11px; margin-top: -6px; }
   @media (max-width: 760px) { .world { grid-template-columns: 1fr; } .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .world .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   .world .top b { font-weight: 600; margin-right: auto; }
@@ -254,7 +252,8 @@
   <div id="sp-totals" class="sp-totals"></div>
   <div class="sp-top">
     <div class="panel"><h2>The tree of life <small>scroll to zoom, drag to move; a circle as big as how many are alive; its rim: blue water, brown land</small>
-      <span class="sp-zoom"><button type="button" class="act" data-zoom="out" aria-label="Zoom out">−</button><button type="button" class="act" data-zoom="in" aria-label="Zoom in">+</button><button type="button" class="act" data-zoom="fit">Fit</button></span></h2>
+      <span class="sp-zoom"><button type="button" class="act" data-zoom="out" aria-label="Zoom out">−</button><button type="button" class="act" data-zoom="in" aria-label="Zoom in">+</button><button type="button" class="act" data-zoom="fit">Fit</button></span>
+      <label class="sp-hide"><input type="checkbox" id="hide-extinct" checked> Hide extinct</label></h2>
       <div id="species-tree"></div></div>
     <div class="panel"><h2>Species <small>click a heading to sort, a row to pick</small></h2><div class="sp-list"><table id="species-table"></table></div></div>
   </div>
@@ -799,7 +798,7 @@ function drawWorlds(running) {
 }
 
 // ---- Live tiles: the world's numbers right now, every second ----
-const NOW_EVERY_MS = 1000, SAMPLES_KEPT = 300;  // one look a second; the energy line covers the last 5 minutes
+const NOW_EVERY_MS = 1000, SAMPLES_KEPT = 300;  // one look a second, the last 5 minutes kept (the speed, born and died of the last 1,000 steps)
 // The owner, 2026-11-29: "1. genes, all the min max avereage 2. worls params ... 3. inteligence, average life span min
 // max, general statistics about the creatures": the world, then intelligence and the creatures, then the genes by kind.
 const LIVE_GROUPS = [
@@ -828,12 +827,10 @@ function makeTiles(state) {
   box.className = "tiles";
   const tiles = (list) => list.map(([key, label]) =>
     `<div class="tile" data-tile="${key}"><span>${label}</span><strong data-tip="">-</strong><small></small></div>`).join("");
-  const line = '<svg viewBox="0 0 300 56" preserveAspectRatio="none" role="img" aria-label="Average energy over the last minutes"></svg>' +
-    '<small class="line-note"></small>';  // the energy line closes the creatures' group
   box.innerHTML = '<div class="head">Right now · updates every second</div>' + LIVE_GROUPS.map(([name, list]) =>
     `<h3 class="group-head">${name}</h3>` + (name === "Genes"
       ? list.map(([part, genes]) => `<div class="sub-head">${part}</div>` + tiles(genes)).join("")
-      : tiles(list) + (name === "Intelligence and creatures" ? line : ""))).join("");
+      : tiles(list))).join("");
   state.tiles = box;
   return box;
 }
@@ -988,15 +985,6 @@ function updateTiles(state) {
   geneTile("caution", "caution", 2, "", "Caution: the most one learning round may change how it acts (0.2 = 20 %)");
   geneTile("curiosity", "curiosity", 3, "", "Curiosity: how much it is pushed to try new things (0: no push)");
   geneTile("passes", "passes", 1, "", "Passes: how many times it goes over each 64 steps when it learns (1-4)");
-  const points = state.samples.filter((x) => x.energy !== null);
-  const svg = state.tiles.querySelector("svg");
-  if (points.length > 1) {
-    const x0 = points[0].step, x1 = points[points.length - 1].step || x0 + 1;
-    const line = points.map((p) => `${((p.step - x0) / Math.max(1, x1 - x0) * 300).toFixed(1)},${(52 - p.energy * 48).toFixed(1)}`).join(" ");
-    svg.innerHTML = `<line x1="0" x2="300" y1="${52 - 0.7 * 48}" y2="${52 - 0.7 * 48}" stroke="var(--grid)" stroke-dasharray="3 3"/>` +
-      `<polyline points="${line}" fill="none" stroke="${colorOf(run.kind)}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
-    state.tiles.querySelector(".line-note").textContent = `Average energy, the last ${Math.round((points[points.length - 1].time - points[0].time) / 60) || "<1"} min (dashed: 70 %, enough for a baby)`;
-  }
 }
 
 // ---- Saves: every world saves itself every 2,000 steps; any save can go on as a new world ----
@@ -2088,6 +2076,17 @@ function speciesWords(g) {  // its typical member in a few words
   return `${eats(g)}, ${lives(g) === "both" ? "land and water" : lives(g)}, size ${g.size.toFixed(2)}, eye ${Math.round(g.eye_pixels)} px`;
 }
 
+// The species the tree draws (the owner, 2026-11-29: "add hid ixtinct and should by defult be turned on"): with `hide`,
+// a species gone is left out unless a living one descends from it (so the tree stays one tree).
+function treeSpecies(all, hide) {
+  if (!hide) return all;
+  const byId = new Map(all.map((s) => [s.id, s])), kept = new Set();
+  for (const s of all.filter((x) => x.ended === null)) {
+    for (let at = s; at && !kept.has(at.id); at = byId.get(at.parent)) kept.add(at.id);
+  }
+  return all.filter((s) => kept.has(s.id));
+}
+
 async function drawSpecies() {
   const run = data.find((r) => r.status === "running") || data.find((r) => r.name === picked) || data[0];
   const tree = document.getElementById("species-tree");
@@ -2105,12 +2104,13 @@ async function drawSpecies() {
   }
   bookNames = speciesNames(speciesBook);
   const all = speciesBook.species, byId = new Map(all.map((s) => [s.id, s]));
+  const shown = treeSpecies(all, document.getElementById("hide-extinct").checked), inTree = new Set(shown.map((s) => s.id));
   // The tree of life, as the owner's poster (2026-11-28): one root at the bottom, each species a circle holding its
   // body, branches fanning up from its parent; each daughter of the first life gives its branch a colour its own
   // daughters keep; a circle as big as how many are alive; an ended species grey and faded, marked †.
-  const children = new Map(all.map((s) => [s.id, []]));
-  for (const s of all) if (s.parent !== null && children.has(s.parent)) children.get(s.parent).push(s.id);
-  const roots = all.filter((s) => s.parent === null || !byId.has(s.parent)).map((s) => s.id);
+  const children = new Map(shown.map((s) => [s.id, []]));
+  for (const s of shown) if (s.parent !== null && children.has(s.parent)) children.get(s.parent).push(s.id);
+  const roots = shown.filter((s) => s.parent === null || !inTree.has(s.parent)).map((s) => s.id);
   // Laid out as a fan: the root at the bottom middle, each generation of species on an arc further out, leaves spread
   // over the half circle and a parent at the middle of its daughters' angles; many sisters alternate between 3 arcs.
   const depth = new Map(), slot = new Map(), hue = new Map(), lift = new Map();
@@ -2122,23 +2122,23 @@ async function drawSpecies() {
     slot.set(id, kids.length ? kids.reduce((a, k) => a + slot.get(k), 0) / kids.length : leaves++);
   };
   roots.forEach((id) => place(id, 0, "var(--muted)"));
-  const most = Math.max(1, ...all.map((s) => (s.facts && s.ended === null ? s.facts.alive : 0)));
+  const most = Math.max(1, ...shown.map((s) => (s.facts && s.ended === null ? s.facts.alive : 0)));
   const arcs = [...lift.values()].some((v) => v > 0) ? 3 : 1, sub = 70, ring = 150;  // sisters spread over up to 3 arcs
   const first = Math.max(240, (Math.max(1, leaves) * 110) / (Math.PI * arcs));  // the first arc: room for every leaf and its name
   const reach = (id) => (depth.get(id) === 0 ? 0 : first + (depth.get(id) - 1) * (ring + (arcs - 1) * sub) + (lift.get(id) || 0) * sub);
-  const far = Math.max(320, ...all.map((s) => reach(s.id))), W = 2 * far + 260, H = far + 150;  // names never blown up
+  const far = Math.max(320, ...shown.map((s) => reach(s.id))), W = 2 * far + 260, H = far + 150;  // names never blown up
   const angle = (id) => Math.PI - ((slot.get(id) + 0.5) / Math.max(1, leaves)) * Math.PI;
   const px = (id) => W / 2 + reach(id) * Math.cos(angle(id)), py = (id) => H - 70 - reach(id) * Math.sin(angle(id));
   const room = (id) => (depth.get(id) === 0 ? 40 : 0.45 * (reach(id) * Math.PI / Math.max(1, leaves)) * arcs);
   const radius = (s) => Math.max(9, Math.min(room(s.id), s.ended !== null ? 14 : 18 + 16 * Math.sqrt((s.facts ? s.facts.alive : 0) / most)));
   let svg = `<svg viewBox="0 0 ${W} ${H}" data-full="${W} ${H}" role="img" aria-label="The tree of life: click a species">`;
-  for (const s of all) {  // the branch from its parent's circle up to its own
-    if (s.parent === null || !byId.has(s.parent)) continue;
+  for (const s of shown) {  // the branch from its parent's circle up to its own
+    if (s.parent === null || !inTree.has(s.parent)) continue;
     const [x0, y0, x1, y1] = [px(s.parent), py(s.parent), px(s.id), py(s.id)], mid = (y0 + y1) / 2;
     svg += `<path d="M${x0},${y0} C${x0},${mid} ${x1},${mid} ${x1},${y1}" stroke="${s.ended !== null ? "var(--muted)" : hue.get(s.id)}"` +
       ` stroke-width="${s.ended !== null ? 2 : 5}" fill="none" opacity="${s.ended !== null ? 0.45 : 0.9}"/>`;
   }
-  for (const s of all) {  // its circle: its body inside, a rim by where its genes make it live, its name under it
+  for (const s of shown) {  // its circle: its body inside, a rim by where its genes make it live, its name under it
     const cx = px(s.id), cy = py(s.id), r = radius(s), home = s.now ? lives(s.now) : "both", ended = s.ended !== null;
     const around = 2 * Math.PI * r, water = "#3a7bd5", land = "#a0703c";
     const picture = window.Planet && s.now ? Planet.speciesPicture(s.now, 96).toDataURL() : null;
@@ -2241,6 +2241,7 @@ function treePoint(event) {  // the tree's own coordinates under the pointer
     if (button.dataset.zoom === "fit") fitTree(); else zoomTree(button.dataset.zoom === "in" ? 1 / 1.4 : 1.4);
   }));
   document.getElementById("sp-find").addEventListener("input", () => drawCreatures());
+  document.getElementById("hide-extinct").addEventListener("change", () => { treeView = null; drawSpecies(); });
 })();
 
 // How many of a species were alive at each chart point since it began (its growth and falls).

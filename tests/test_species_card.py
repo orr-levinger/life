@@ -1,6 +1,7 @@
 """The species card as a game card (the owner, 2026-11-29: "make it cooler with gages, meet and fruites are not even
 here"; to the mockup: "NICE!! do this"): each species' diet counted, and the card."""
 import unittest
+from pathlib import Path
 
 from src.food import Food
 from src.scoreboard import Scoreboard
@@ -58,6 +59,34 @@ class TestTheDietCounted(unittest.TestCase):
         w.step_count = 50
         board.row(w, None, False)
         self.assertEqual(board.species_now[1]["diet"], {**{k: 0 for k in KINDS}, "grass": 2})
+
+
+class TestTheCard(unittest.TestCase):
+    PAGE = (Path(__file__).resolve().parent.parent / "src" / "viewer.html").read_text(encoding="utf-8")
+
+    def function(self, name):
+        return f"function {name}(" + self.PAGE.split(f"function {name}(", 1)[1].split("\n}\n", 1)[0] + "\n}\n"
+
+    def test_the_card_has_every_part(self):
+        card = self.function("speciesCard")
+        for part in ("sp-badges", "sp-record", "sp-perf", "sp-diet", "sp-habitat", "sp-stats", "sp-abilities", "sp-history"):
+            self.assertIn(part, card, part)
+        self.assertIn("GENE_CATEGORIES", self.function("speciesStats"))  # a bar per gene, in the four categories
+        history = self.function("drawSpeciesHistory")
+        self.assertIn("perfGauge(", history)
+        self.assertIn("dietRing(", history)
+        ring = self.function("dietRing")
+        for kind in KINDS:
+            self.assertIn(f'"{kind}"', ring, kind)
+
+    def test_abilities_from_genes(self):
+        import json
+        import subprocess
+        script = self.function("abilities") + """
+          console.log(JSON.stringify(abilities({ armour: 0.7, healing: 0.71, stamina: 0.86, strike: 0.56, speed: 0.3,
+            stealth: 0.25, gills: 0.19, lungs: 0.63, vision_width: 116, vision_reach: 8.8 }).map(([, name]) => name)));"""
+        names = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(names, ["Armoured", "Healer", "Long runner", "Walker", "Wide eyes"])
 
 
 if __name__ == "__main__":

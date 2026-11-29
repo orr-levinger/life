@@ -126,6 +126,22 @@
   .sp-card-grid { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 14px; align-items: start; }
   .sp-body-view { border-radius: 8px; background: var(--page); overflow: hidden; }
   .sp-chart svg { width: 100%; height: 150px; display: block; }
+  .sp-badges .badge { display: inline-block; font-size: 12px; padding: 3px 10px; border-radius: 999px; margin: 0 6px 6px 0; background: var(--page); border: 1px solid var(--grid); }
+  .sp-badges .badge.best { border-color: var(--learning); }
+  .sp-record { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 4px 0 8px; }
+  .sp-record div { background: var(--page); border-radius: 8px; padding: 8px; } .sp-record b { display: block; font-size: 20px; } .sp-record span { font-size: 11px; color: var(--muted); }
+  .sp-trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+  .sp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
+  .sp-box { border: 1px solid var(--grid); border-radius: 10px; padding: 10px 12px; }
+  .sp-box h3 { font-size: 13px; margin: 0 0 6px; font-weight: 600; } .sp-box svg { width: 100%; height: 110px; display: block; }
+  .sp-box svg text { font-size: 9px; fill: var(--muted); } .sp-box svg text.big { font-size: 22px; fill: var(--ink); }
+  .sp-box .ring { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: center; font-size: 12px; } .sp-box .ring svg { height: 100px; }
+  .stat { display: grid; grid-template-columns: 120px 1fr 52px; align-items: center; gap: 6px; font-size: 12px; margin: 4px 0; }
+  .stat i { display: block; height: 8px; border-radius: 4px; background: var(--page); position: relative; overflow: hidden; }
+  .stat i u { position: absolute; inset: 0 auto 0 0; border-radius: 4px; } .stat em { font-style: normal; text-align: right; color: var(--muted); }
+  .sp-box .split { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin: 8px 0 4px; }
+  .sp-abilities { margin-top: 12px; } .sp-abilities .chip { display: inline-block; font-size: 12px; border: 1px solid var(--grid); border-radius: 999px; padding: 3px 10px; margin: 0 6px 6px 0; }
+  .sp-details { margin-top: 12px; } .sp-details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
   .sp-history { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; margin-top: 10px; }
   .sp-history .chart-group, .sp-history .sub-head { grid-column: 1 / -1; margin: 6px 0 0; }
   .sp-history .sub-head { color: var(--muted); font-size: 12px; font-weight: 400; }
@@ -2279,7 +2295,12 @@ async function drawSpecies() {
   if (!speciesBiggest || speciesBiggest.run !== run.name) {  // the biggest body this world allows: the live bodies' ring
     const rules = await fetch(`/rules?run=${encodeURIComponent(run.name)}`, { cache: "no-store" }).then((r) => r.json(), () => null);
     const high = rules && rules.rules ? rules.rules.find((r) => r.name === "gene.size.high") : null;
-    speciesBiggest = { run: run.name, size: high ? high.value : null };
+    const ranges = {};  // each gene's lowest and highest in this world (the card's bars)
+    for (const r of (rules && rules.rules) || []) {
+      const m = r.name.match(/^gene\.([a-z_]+)\.(low|high)$/);
+      if (m) (ranges[m[1]] = ranges[m[1]] || [0, 1])[m[2] === "low" ? 0 : 1] = r.value;
+    }
+    speciesBiggest = { run: run.name, size: high ? high.value : null, ranges };
   }
   bookNames = speciesNames(speciesBook);
   const all = speciesBook.species, byId = new Map(all.map((s) => [s.id, s]));
@@ -2449,6 +2470,11 @@ async function drawSpeciesHistory(box, id) {
     speciesHistory = { key, points };
   }
   if (!box.isConnected || speciesPicked !== id) return;
+  const points = speciesHistory.points, card = box.closest("#species-card");
+  if (card && points.length) {  // its latest Performance, and what it ate over its last 4 chart points (about 1,000 steps)
+    card.querySelector(".sp-perf").innerHTML = perfGauge(points[points.length - 1]);
+    card.querySelector(".sp-diet").innerHTML = dietRing(points.slice(-4).map((p) => p.diet || {}));
+  }
   const percent = (v) => (v === null || v === undefined ? null : v * 100);
   const rows = speciesHistory.points.map((p) => ({
     step: p.step, alive: p.alive, births: p.births, deaths_hunger: p.deaths.hunger, deaths_attack: p.deaths.attack,
@@ -2467,6 +2493,64 @@ async function drawSpeciesHistory(box, id) {
       const gene = TILE_GENES[tile] || tile;
       return panel({ key: `gene_${RULE_GENE[gene] || gene}`, title: label });  // a species' average is by the rules' name
     })]));
+}
+
+// A species' strengths, as a game's abilities: a body gene at 0.6 or more, eyes 100° wide or more, sight half its range.
+function abilities(g) {
+  const found = [], at = (v) => Number(v || 0).toFixed(2);
+  for (const [gene, icon, name] of [["armour", "shield", "Armoured"], ["healing", "first-aid-kit", "Healer"],
+    ["stamina", "run", "Long runner"], ["strike", "bolt", "Striker"], ["speed", "wind", "Fast"], ["stealth", "eye-off", "Stealthy"],
+    ["gills", "swimming", "Swimmer"], ["lungs", "walk", "Walker"]]) if ((g[gene] || 0) >= 0.6) found.push([icon, name, at(g[gene])]);
+  if ((g.vision_width || 0) >= 100) found.push(["eye", "Wide eyes", `${Math.round(g.vision_width)}°`]);
+  if ((g.vision_reach || 0) >= 15) found.push(["binoculars", "Far sight", Number(g.vision_reach).toFixed(1)]);
+  return found;
+}
+
+// A bar for every gene, in the four categories, from the world's lowest to its highest (the rules).
+function speciesStats(g) {
+  const genes = LIVE_GROUPS.find(([name]) => name === "Genes")[1], ranges = (speciesBiggest && speciesBiggest.ranges) || {};
+  const colours = { Body: "#7f77dd", Brain: "#1d9e75", Behavior: "#d4537e", Mutations: "#ba7517" };
+  return GENE_CATEGORIES.map((part) => {
+    const tiles = (genes.find(([name]) => name === part) || [null, []])[1];
+    return `<div class="sp-box"><h3>${part}</h3>` + tiles.map(([tile, label]) => {
+      const gene = TILE_GENES[tile] || tile, rule = RULE_GENE[gene] || gene, v = Number(g[rule] ?? g[gene] ?? 0);
+      let [lo, hi] = ranges[rule] || [0, 1];
+      if (gene === "neurons") hi *= (ranges.layers || [1, 3])[1];  // a brain's neurons: its total
+      const log = gene === "learning_speed" && lo > 0;
+      const share = hi > lo ? (log ? (Math.log10(v || lo) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo)) : (v - lo) / (hi - lo)) : 0;
+      const shown = log ? v.toPrecision(2) : Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2);
+      return `<div class="stat"><span>${label}</span><i><u style="width:${Math.round(100 * Math.max(0, Math.min(1, share)))}%;background:${colours[part]}"></u></i><em>${shown}</em></div>`;
+    }).join("") + "</div>";
+  }).join("");
+}
+
+// Its latest Performance as a half-circle gauge (0 to 1 across), its three parts under it.
+function perfGauge(point) {
+  const v = point.performance, f = (x, k = 2) => (x == null ? "-" : Number(x).toFixed(k));
+  const share = Math.max(0, Math.min(1, v || 0)), a = Math.PI * (1 - share), x = 80 + 65 * Math.cos(a), y = 80 - 65 * Math.sin(a);
+  return `<h3>Performance</h3><svg viewBox="0 0 160 96" role="img" aria-label="Performance ${f(v)}">` +
+    '<path d="M15 80 A65 65 0 0 1 145 80" fill="none" stroke="var(--grid)" stroke-width="12" stroke-linecap="round"/>' +
+    (v ? `<path d="M15 80 A65 65 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}" fill="none" stroke="#2a78d6" stroke-width="12" stroke-linecap="round"/>` : "") +
+    `<text x="80" y="74" text-anchor="middle" class="big">${f(v)}</text>` +
+    `<text x="80" y="93" text-anchor="middle">hardness ${f(point.hardness)} · spread ${f(point.spread)} · survival ${f(point.survival)}</text></svg>`;
+}
+
+// What its members ate over its last chart points, as a ring of shares of their bites.
+function dietRing(diets) {
+  const kinds = [["grass", "#3fa34d"], ["fruit", "#eb6834"], ["algae", "#1baf7a"], ["crickets", "#eda100"], ["plankton", "#6250d6"], ["meat", "#e34948"]];
+  const totals = kinds.map(([kind]) => diets.reduce((sum, d) => sum + (d[kind] || 0), 0)), all = totals.reduce((a, b) => a + b, 0);
+  if (!all) return "<h3>Diet</h3><small>no bites counted yet (a world of before counts from its next chart point)</small>";
+  const C = 2 * Math.PI * 32;
+  let at = 0;
+  const arcs = kinds.map(([, colour], k) => {
+    const len = (C * totals[k]) / all, arc = `<circle r="32" fill="none" stroke="${colour}" stroke-width="12" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-at).toFixed(1)}" transform="rotate(-90)"/>`;
+    at += len;
+    return totals[k] ? arc : "";
+  }).join("");
+  return `<h3>Diet <small>its last ${diets.length * 250} steps</small></h3><div class="ring"><svg viewBox="-46 -46 92 92" role="img" aria-label="What it ate">` +
+    `<circle r="32" fill="none" stroke="var(--grid)" stroke-width="12"/>${arcs}</svg><div>` +
+    kinds.map(([kind, colour], k) => `<div><i class="swatch" style="background:${colour}"></i>${kind} ${Math.round((100 * totals[k]) / all)} %</div>`).join("") +
+    `</div></div>`;
 }
 
 // How many of a species were alive at each chart point since it began (its growth and falls).
@@ -2515,8 +2599,12 @@ function speciesCard(id) {
   if (fresh || card.dataset.species !== String(id)) {
     card.dataset.species = String(id);
     card.innerHTML = `<h2><span style="color:${speciesColour(id)}">■</span> <i>${speciesName(id)}</i>${s.ended !== null ? " † (extinct)" : ""} <small>number ${id} in this world</small></h2>` +
-      `<div class="sp-card-grid"><div><div class="sp-body-view"></div><div class="sp-actions"></div></div><div><div class="sp-chart"></div><dl></dl></div></div>` +
-      '<div class="sp-history"></div>';
+      `<div class="sp-card-grid"><div><div class="sp-body-view"></div><div class="sp-actions"></div></div>` +
+      `<div><div class="sp-badges"></div><div class="sp-record"></div><div class="sp-chart"></div></div></div>` +
+      '<div class="sp-trio"><div class="sp-box sp-perf"><h3>Performance</h3><small>at its next chart point</small></div>' +
+      '<div class="sp-box sp-diet"><h3>Diet</h3><small>at its next chart point</small></div><div class="sp-box sp-habitat"></div></div>' +
+      '<div class="sp-stats"></div><div class="sp-box sp-abilities"></div>' +
+      '<details class="sp-details"><summary>All its details</summary><dl></dl></details><div class="sp-history"></div>';
     const actions = card.querySelector(".sp-actions");
     if (s.ended !== null && s.now) {  // the owner, 2026-11-28: "able to bring a instikt creature back"
       actions.innerHTML = '<button type="button" class="act bring-back">Bring it back</button> <small>opens Make at its last typical member; its brain is new (the brains died with them)</small>';
@@ -2531,6 +2619,22 @@ function speciesCard(id) {
   }
   card.querySelector(".sp-chart").innerHTML = growthChart(s.counts, s.ended !== null ? "var(--muted)" : speciesColour(id));
   card.querySelector("dl").innerHTML = facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  const home = lives(g), water = f.in_water ?? 0;  // its badges: what it eats, where it lives, its two best abilities
+  card.querySelector(".sp-badges").innerHTML = `<span class="badge eats">${eats(g)}</span>` +
+    `<span class="badge lives">${home === "both" ? "land and water" : home} · ${Math.round(water * 100)} % in water</span>` +
+    abilities(g).slice(0, 2).map(([, name]) => `<span class="badge best">${name}</span>`).join("");
+  const record = [[f.alive ?? 0, `alive · ${s.largest || 0} at most`], [s.births || 0, "born"],
+    [(d.hunger || 0) + (d.attack || 0) + (d.age || 0), "died"], [f.smart == null ? "-" : `${n(f.smart)}×`, "energy earned ÷ spent"]];
+  card.querySelector(".sp-record").innerHTML = record.map(([v, words]) => `<div><b>${v}</b><span>${words}</span></div>`).join("");
+  const bar = (label, v, colour) => `<div class="stat"><span>${label}</span><i><u style="width:${Math.round(100 * Math.max(0, Math.min(1, v || 0)))}%;background:${colour}"></u></i><em>${n(v)}</em></div>`;
+  card.querySelector(".sp-habitat").innerHTML = "<h3>Habitat</h3>" + bar("Lungs (land)", g.lungs, "#ba7517") + bar("Gills (water)", g.gills, "#378add") +
+    `<div class="split"><div style="width:${Math.round((1 - water) * 100)}%;background:#ba7517"></div><div style="width:${Math.round(water * 100)}%;background:#378add"></div></div>` +
+    `<small>land ${Math.round((1 - water) * 100)} % · water ${Math.round(water * 100)} % of its steps</small>`;
+  card.querySelector(".sp-stats").innerHTML = speciesStats(g);
+  const chips = abilities(g);
+  card.querySelector(".sp-abilities").innerHTML = "<h3>Abilities</h3>" + (chips.length
+    ? chips.map(([, name, value]) => `<span class="chip">${name} (${value})</span>`).join("")
+    : "<small>none yet: a strength shows when its gene reaches 0.6</small>");
   drawSpeciesHistory(card.querySelector(".sp-history"), id);
   document.querySelectorAll("#species-table tr[data-species]").forEach((tr) => tr.classList.toggle("picked", Number(tr.dataset.species) === id));
   if (fresh) drawCreatures();

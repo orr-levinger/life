@@ -349,6 +349,7 @@ class Creature:
         amount = min(body.bite(self.size, self.rules) * (self.rules["meat_value"] if food.meat else 1.0),
                      food.energy)  # a bigger mouth takes more; meat is eaten faster (never worth more than it held)
         food.energy -= amount
+        world.bites_by[(self.species, food.kind)] += 1  # its species' diet (the species card), before a catch makes it meat
         if food.critter:  # caught: it lies still as a corpse (src/critters.py)
             food.critter, food.heading = None, None
             food.remaining_duration = round(self.rules["corpse_steps"] * 0.5)

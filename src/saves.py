@@ -78,6 +78,7 @@ def save_world(path: Path, world: World, dial: Dial, extra: Dict[str, Any]) -> N
                      "total_bites": world.total_bites, "energy_earned": world.energy_earned,
                      "energy_spent": world.energy_spent, "creature_steps": world.creature_steps,
                      "food_grown": world.food_grown,
+                     "bites_by": [[species, kind, n] for (species, kind), n in world.bites_by.items()],
                      "next_id": world._next_id},  # the id the next creature will get
         "random": {"rng": random_state(world.rng), "food_rng": random_state(world.food_rng),
                    "np_rng": world.np_rng.bit_generator.state},
@@ -221,8 +222,10 @@ def _gentler_auto(about: Dict[str, Any]) -> None:
 
 
 def _no_food_grown(about: Dict[str, Any]) -> None:
-    """A save of before the world counted the food it grows (2026-11-29): it counts from its load on."""
+    """A save of before the world counted the food it grows and each species' bites (2026-11-29): it counts from its
+    load on."""
     about["counters"].setdefault("food_grown", 0.0)
+    about["counters"].setdefault("bites_by", [])
 
 
 def _water_steps(about: Dict[str, Any]) -> None:
@@ -381,6 +384,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
     world.deaths.update(counters["deaths"])
     world.energy_earned, world.energy_spent = counters["energy_earned"], counters["energy_spent"]
     world.creature_steps, world.food_grown = counters["creature_steps"], counters["food_grown"]
+    world.bites_by.update({(species, kind): n for species, kind, n in counters["bites_by"]})
     world._next_id = counters["next_id"]
     for saved in about["creatures"]:
         brain = None if saved["brain"] is None else Brain(*(arrays[f"brain.{part}"][saved["brain"]] for part in BRAIN_PARTS))

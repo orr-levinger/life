@@ -53,6 +53,7 @@ DEATH_CAUSES = ("hunger", "attack", "age")
 Value = Union[int, float, None]
 
 
+FOOD_KINDS = ("grass", "fruit", "algae", "crickets", "plankton", "meat")  # a species' diet (src/food.py Food.kind)
 SPREAD_STEPS = 1000  # Spread and Survival count the births and deaths of this many last steps
 
 
@@ -119,6 +120,7 @@ class Scoreboard:
         # 1,000 steps' spread
         self._species_seen: Dict[int, tuple] = {}  # each species' births and deaths by cause at the last row
         self.species_now: Dict[int, Dict] = {}  # each living species' numbers at the last row (species_history.jsonl)
+        self._bites_seen: Dict[tuple, int] = {}
 
     def start_at(self, world: World) -> None:
         """The first window starts at the world's step now (a resumed world's counters do not start at zero)."""
@@ -137,6 +139,7 @@ class Scoreboard:
         while len(self._ledger) > 1 and self._ledger[1][0] <= world.step_count - SPREAD_STEPS:
             self._ledger.popleft()
         self._species_seen = {n: (e["births"], dict(e["deaths"])) for n, e in book.items()}
+        self._bites_seen = dict(world.bites_by)  # each species' bites by kind at this row
 
     def _past(self, world: World) -> tuple:
         """The row the spread counts from: the last at or before 1,000 steps ago, else the oldest kept."""
@@ -171,6 +174,7 @@ class Scoreboard:
                 "hardness": r(hardness), "spread": r(spread), "survival": r(survival),
                 "performance": r(counts.performance(hardness, spread, survival)),
                 "genes": {gene: r(value) for gene, value in typical(mine, world).items()},
+                "diet": {kind: world.bites_by[(number, kind)] - self._bites_seen.get((number, kind), 0) for kind in FOOD_KINDS},
             }
         return out
 

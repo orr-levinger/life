@@ -93,6 +93,7 @@ class World:
         self.death_ages: deque = deque()  # (step, age, lifespan, species) of each death of the last DEATH_AGES_STEPS steps (or a chart
         # point's window, if longer), for Live and History (a save does not keep them: after a resume they fill again)
         self.births = 0
+        self.bites_by: Counter = Counter()  # bites so far by (species, food kind): each species' diet (a save keeps it)
         self.food_grown = 0.0  # the energy of every grass, fruit, algae and small animal grown so far (never a corpse):
         # Performance's hardness (src/scoreboard.py), kept by a save
         self.newcomers = 0

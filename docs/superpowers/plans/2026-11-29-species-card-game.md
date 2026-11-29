@@ -28,10 +28,13 @@ A bite is counted once, under the eater's species and the food's kind.
 
 **Files:** `src/creature.py`, `src/world.py`, `src/scoreboard.py`. Tests: `tests/test_species_card.py` (new).
 
-- [ ] Step 1: tests first: bites of grass, fruit, algae, a cricket, plankton and a corpse by creatures of two species are
+- [x] Step 1: tests first: bites of grass, fruit, algae, a cricket, plankton and a corpse by creatures of two species are
   counted by species and kind; a species row's "diet" holds the counts since the last row. Run → FAIL.
-- [ ] Step 2: the change. Run `python -m unittest tests.test_species_card tests.test_performance tests.test_guts
+  Done: FAIL (no `bites_by`; no "diet").
+- [x] Step 2: the change. Run `python -m unittest tests.test_species_card tests.test_performance tests.test_guts
   tests.test_diet` → OK; commit "Each species' diet, counted".
+  Done: all OK (and `test_saves` 22: a save keeps the counts, a save of before counts from its load). A caught cricket's
+  first bite is a cricket, its next ones meat (`Food.kind`).
 
 ### Task 2: The card
 

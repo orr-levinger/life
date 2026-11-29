@@ -50,6 +50,13 @@ class Food:
         self.remaining_duration = remaining_duration
 
     @property
+    def kind(self) -> str:
+        """What it is, for a species' diet: a small animal on the move (crickets, plankton), a corpse (meat; a caught
+        small animal too), fruit, algae, or grass."""
+        return {"land": "crickets", "water": "plankton"}.get(self.critter or "") or (
+            "meat" if self.meat else "fruit" if self.fruit else "algae" if self.algae else "grass")
+
+    @property
     def left(self) -> float:
         """The share of its energy left, against what it was made with."""
         return self.energy / self.full if self.full > 0 else 0.0

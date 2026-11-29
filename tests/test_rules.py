@@ -133,8 +133,7 @@ class TestRules(unittest.TestCase):
         self.assertEqual([g for g, _ in GROUPS], ["costs", "knobs", "world", "body", "senses", "birth", "genes", "learning", "auto", "exam", "runner"])
         for r in RULES:
             self.assertIn(r.group, dict(GROUPS))
-        for name in ("learn_rollout", "learn_passes", "learn_clip", "learn_discount", "learn_credit", "learn_explore",
-                     "learn_guess", "learn_spread", "auto_per_creatures", "auto_per_alive_rate", "auto_per_energy_rate",
+        for name in ("learn_rollout", "learn_guess", "learn_spread", "auto_per_creatures", "auto_per_alive_rate", "auto_per_energy_rate",
                      "auto_max_nudges", "auto_measure", "gene.weights.share", "gene.weights.size", "gene.layers.low",
                      "gene.neurons.low"):
             self.assertIn(name, starting_rules())

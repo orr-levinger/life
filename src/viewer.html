@@ -809,6 +809,7 @@ const TILES = [
   ["gills", "Gills"], ["lungs", "Lungs"], ["stealth", "Stealth"],
   ["armour", "Armour"], ["speed", "Speed"], ["stamina", "Stamina"], ["reserve", "Reserve"], ["strike", "Strike"], ["healing", "Healing"],
   ["layers", "Brain layers"], ["eye_pixels", "Eye sharpness"], ["learning_speed", "Learning speed"],
+  ["patience", "Patience"], ["credit", "Credit"], ["caution", "Caution"], ["curiosity", "Curiosity"], ["passes", "Passes"],
 ];
 
 function makeTiles(state) {
@@ -945,6 +946,11 @@ function updateTiles(state) {
   geneTile("layers", "layers", 1, "", "Brain layers (a learner's brain)");
   geneTile("eye_pixels", "eye_pixels", 0, "", "Eye sharpness: pixels across its field of vision (each costs energy)");
   geneTile("learning_speed", "learning_speed", 5, "", "Learning speed: how fast its brain learns from each step");
+  geneTile("patience", "patience", 3, "", "Patience: how much a reward one step later counts (0.99: about 100 steps ahead)");
+  geneTile("credit", "credit", 2, "", "Credit: how far back a reward is credited to the moves before it (1: all the way)");
+  geneTile("caution", "caution", 2, "", "Caution: the most one learning round may change how it acts (0.2 = 20 %)");
+  geneTile("curiosity", "curiosity", 3, "", "Curiosity: how much it is pushed to try new things (0: no push)");
+  geneTile("passes", "passes", 1, "", "Passes: how many times it goes over each 64 steps when it learns (1-4)");
   const points = state.samples.filter((x) => x.energy !== null);
   const svg = state.tiles.querySelector("svg");
   if (points.length > 1) {
@@ -1201,7 +1207,10 @@ const GENE_BOXES = [["size", "Size", 2], ["vision_width", "Vision width (degrees
   ["grass_gut", "Grass gut (0-1)", 2], ["meat_gut", "Meat gut (0-1)", 2], ["calls", "Calls it can make (0-10)", 0],
   ["kin", "Care for kin (0-1)", 2], ["gills", "Gills (0-1)", 2], ["lungs", "Lungs (0-1)", 2],
   ["stealth", "Stealth (0-1)", 2], ["armour", "Armour (0-1)", 2], ["speed", "Speed: fast muscles (0-1)", 2],
-  ["stamina", "Stamina: long sprints (0-1)", 2], ["reserve", "Reserve: fat (0-1)", 2], ["strike", "Strike: lunge and bite (0-1)", 2], ["healing", "Healing: wounds heal at rest (0-1)", 2]];
+  ["stamina", "Stamina: long sprints (0-1)", 2], ["reserve", "Reserve: fat (0-1)", 2], ["strike", "Strike: lunge and bite (0-1)", 2], ["healing", "Healing: wounds heal at rest (0-1)", 2],
+  ["patience", "Patience: how far ahead it cares", 3], ["credit", "Credit: how far back a reward counts", 2],
+  ["caution", "Caution: most one round changes it", 2], ["curiosity", "Curiosity: push to try new things", 3],
+  ["passes", "Passes: times it studies its steps (1-4)", 0]];
 
 function drawGenes(c) {  // the followed creature's genes as boxes, filled once when the panel opens
   const box = document.querySelector("#genes-panel .gene-boxes");
@@ -1619,7 +1628,8 @@ const GENE_NOW = { size: "size", vision_width: "vision_width", vision_reach: "vi
                    fear: "fear_of_death", love: "love_of_babies", learns: "learns_from_others", neurons: "neurons", grass_gut: "grass_gut", meat_gut: "meat_gut", calls: "calls", kin: "kin", gills: "gills",
                    lungs: "lungs", stealth: "stealth", armour: "armour", speed: "speed", stamina: "stamina",
                    reserve: "reserve", strike: "strike", healing: "healing", layers: "layers", eye_pixels: "eye_pixels",
-                   learning_speed: "learning_speed",
+                   learning_speed: "learning_speed", patience: "patience", credit: "credit", caution: "caution",
+                   curiosity: "curiosity", passes: "passes",
                    mutations: "mutations", mutation_size: "mutation_size" };
 let ruleNow = { sizes: null, genes: null, values: {} };  // the creatures alive now and the rules' values, for the examples
 
@@ -1836,7 +1846,8 @@ function setMade(typical) {  // the sliders at a species' typical member (or the
   const { limit } = made, clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   for (const [name] of GENE_BOXES) {
     const lo = limit(name, "low"), hi = limit(name, "high");
-    made.genes[name] = clamp(typical && typical[name] !== undefined ? Number(typical[name]) : (lo + hi) / 2, lo, hi);
+    const v = clamp(typical && typical[name] !== undefined ? Number(typical[name]) : (lo + hi) / 2, lo, hi);
+    made.genes[name] = GENE_BOXES.find(([n]) => n === name)[2] === 0 ? Math.round(v) : v;  // a count is whole
   }
   made.layers = clamp(Math.round(typical ? typical.layers : 1), limit("layers", "low"), limit("layers", "high"));
   const each = clamp(Math.round((typical ? typical.neurons : 32) / made.layers), limit("neurons", "low"), limit("neurons", "high"));
@@ -1990,6 +2001,11 @@ const NAME_GENES = [  // gene, its range, the root and word when it went up, the
   ["mutation_size", 0.01, 0.2, "vari", "varius", "fidel", "fidelis"],
   ["neurons", 1, 64, "cerebr", "cerebrosus", "simplic", "simplex"],
   ["layers", 1, 3, "profund", "profundus", "plan", "planus"],
+  ["patience", 0.9, 0.999, "patient", "patiens", "impatient", "impatiens"],
+  ["credit", 0.8, 1, "memor", "memor", "immemor", "immemor"],
+  ["caution", 0.05, 0.3, "temerari", "temerarius", "caut", "cautus"],
+  ["curiosity", 0, 0.05, "curios", "curiosus", "secur", "securus"],
+  ["passes", 1, 4, "studios", "studiosus", "neglegent", "neglegens"],
 ];
 function speciesNames(book) {  // each species' Latin name, in the order they were born (a later one never renames an earlier)
   const share = (gene, low, high, v) => (gene === "learning_speed"
@@ -2221,6 +2237,7 @@ function speciesCard(id) {
     ["what it is", `${eats(g)} (grass gut ${n(g.grass_gut)}, meat gut ${n(g.meat_gut)}); ${lives(g) === "both" ? "lives on land and in water" : `a ${lives(g)}`} (gills ${n(g.gills)}, lungs ${n(g.lungs)})${inWater(f) ? `; ${inWater(f)}` : ""}`],
     ["how smart", `earns ${n(f.smart)} energy for each 1 it spends; steers to food it sees ${f.to_food === null || f.to_food === undefined ? "-" : Math.round(f.to_food * 100) + " %"} of its moves`],
     ["brain", `${range(f.layers, 1)} layers, ${range(f.neurons, 0)} neurons (smallest · typical · largest); learns at ${(g.learning_speed || 0).toPrecision(2)}`],
+    ["learning", `patience ${n(g.patience, 3)}, credit ${n(g.credit)}, caution ${n(g.caution)}, curiosity ${n(g.curiosity, 3)}, passes ${n(g.passes, 1)}`],
     ["body", `speed ${n(g.speed)}, stamina ${n(g.stamina)}, reserve ${n(g.reserve)}, strike ${n(g.strike)}, healing ${n(g.healing)}`],
     ["size", `${range(f.size)} (smallest · typical · largest); tank ${n(f.tank, 0)}; runs ${n(f.speed)} a step`],
     ["armour, stealth", `armour ${n(g.armour)}, stealth ${n(g.stealth)}`],
@@ -2307,6 +2324,7 @@ function creatureDrawer(id) {
     ["senses", `${c.eye_pixels} pixels sharp, ${n(c.vision_width, 0)}° wide, sees ${n(c.vision_reach, 1)} far, hears ${n(c.hearing, 1)} far`],
     ["mind", `${c.layers} layers, ${c.neurons} neurons${c.learning_speed ? `, learns at ${Number(c.learning_speed).toPrecision(2)}` : ""}; fear ${n(c.fear_of_death, 1)}, love ${n(c.love_of_babies, 1)}, learns from others ${n(c.learns_from_others)}`],
     ["voice, kin", `${c.calls} calls; cares for kin ${n(c.kin)}`],
+    ["learning", c.patience == null ? "-" : `patience ${n(c.patience, 3)}, credit ${n(c.credit)}, caution ${n(c.caution)}, curiosity ${n(c.curiosity, 3)}, passes ${c.passes}`],
   ];
   if (fresh || drawer.dataset.id !== String(id)) {
     drawer.dataset.id = String(id);

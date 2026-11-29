@@ -41,7 +41,7 @@ from .saves import (SaveError, load_world, random_state, save_header, save_path,
 from .terrain import make_terrain
 from .scoreboard import ROW_KEYS, Scoreboard, Value, migrate_scoreboard, read_rows
 from .report import Reporter, knob_changes
-from .rules import COST_NAMES, ROOM_SLOTS, starting_rules
+from .rules import COST_NAMES, LEARNER_GENES, ROOM_SLOTS, starting_rules
 from .world import INHERIT, PlaceRefused, World
 
 DEFAULT_STEPS = 100000
@@ -116,7 +116,7 @@ def _creature_view(c: Creature, world: World) -> Dict[str, Any]:
             "mutation_size": round(c.mutation_size, 4), "grass_gut": round(c.grass_gut, 3), "meat_gut": round(c.meat_gut, 3), "calls": c.calls, "kin": round(c.kin, 3), "gills": round(c.gills, 3), "lungs": round(c.lungs, 3), "stealth": round(c.stealth, 3), "armour": round(c.armour, 3), "speed": round(c.speed, 3), "stamina": round(c.stamina, 3), "reserve": round(c.reserve, 3), "strike": round(c.strike, 3), "healing": round(c.healing, 3), "health": round(max(c.health, 0.0) / c.max_health, 3),
             "call": None if c.called is None else [c.called[0], round(c.called[1], 2)],
             "brain": world.learner.brain_size(c.slot) if c.policy == "learner" else None,
-            "learning_speed": world.learner.lr(c.slot) if c.policy == "learner" else None}
+            **{gene: world.learner.gene(c.slot, gene) if c.policy == "learner" else None for gene in LEARNER_GENES}}
 
 
 def world_alive(world: World) -> Dict[str, Any]:
@@ -170,15 +170,15 @@ def world_now(world: World) -> Dict[str, Any]:
 GENE_TILES = ("size", "neurons", "vision_width", "vision_reach", "hearing", "fear_of_death", "love_of_babies",
               "learns_from_others", "mutations", "mutation_size", "grass_gut", "meat_gut", "calls", "kin", "gills",
               "lungs", "stealth", "armour", "speed", "stamina", "reserve", "strike", "healing", "layers", "eye_pixels",
-              "learning_speed")  # every gene of the world (tests/test_viewer.py holds it)
+              *LEARNER_GENES)  # every gene of the world (tests/test_viewer.py holds it)
 
 
 def _gene_values(world: World, key: str) -> List[float]:
     """Each living creature's value of a gene: a brain's neurons only for a learner's (one that grows a brain), the
-    learning speed as the learner holds it."""
-    if key == "learning_speed":
+    learning genes as the learner holds them."""
+    if key in LEARNER_GENES:
         learner = world.learner
-        return [learner.lr(c.slot) for c in world.creatures if learner is not None and c.policy == "learner"
+        return [learner.gene(c.slot, key) for c in world.creatures if learner is not None and c.policy == "learner"
                 and c.slot is not None]
     return [getattr(c, key) for c in world.creatures if key not in ("neurons", "layers") or c.layers]
 

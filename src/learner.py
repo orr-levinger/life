@@ -1,20 +1,21 @@
 """Learning during life: each creature's own actor-critic network, trained with PPO. TensorFlow lives only here.
 
 All slots' networks are stored together, so one TensorFlow call acts for every learning creature and one updates
-every slot whose rollout is full. Each slot keeps its own weights, its own Adam state and its own learning rate.
+every slot whose rollout is full. Each slot keeps its own weights, its own Adam state, its own learning rate and its own
+learning genes (patience, credit, caution, curiosity, passes: src/rules.py STUDY_GENES).
 """
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass, fields
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 import tensorflow as tf
 
 from .brain import N_SENSES, jitter
-from .rules import HAND_MADE, rule, starting_rules
+from .rules import HAND_MADE, STUDY_GENES, rule, starting_rules
 from .senses import CALL_FIRST, N_CALLS
 
 N_IN = N_SENSES
@@ -224,6 +225,7 @@ class Learner:
         self._unwritten: Dict[int, Tuple[NetWeights, bool]] = {}  # brains waiting to go in (and whether fresh: no moments)
         self._t = np.zeros(slots)
         self._lr = np.zeros(slots)
+        self._study = {gene: np.zeros(slots) for gene in STUDY_GENES}  # each slot's learning genes
         self._inborn: List[Optional[NetWeights]] = [None] * slots
         self._buffers: List[List[dict]] = [[] for _ in range(slots)]
         self._pending: Dict[int, dict] = {}
@@ -277,15 +279,18 @@ class Learner:
     def _read_math(self, idx):
         return {name: tf.gather(var, idx) for name, var in self._store["params"].items()}
 
-    def allocate(self, weights: NetWeights, lr: float) -> int:
+    def allocate(self, weights: NetWeights, lr: float, study: Optional[Mapping[str, float]] = None) -> int:
         """A newborn's network in the lowest free slot: these are its inborn weights, and its optimizer state and
-        experience start empty (nothing of the slot's last animal is left)."""
+        experience start empty (nothing of the slot's last animal is left). It learns at `lr`, by its learning genes
+        `study` (a gene it does not name: one made by hand's, HAND_MADE)."""
         if not self._free:
             raise RuntimeError(f"all {self.slots} learner slots are taken")
         slot = self._free.pop(0)
         self._unwritten[slot] = (weights, True)  # written with the others before the brains are next used
         self._t[slot] = 0
         self._lr[slot] = lr
+        for gene in STUDY_GENES:
+            self._study[gene][slot] = HAND_MADE[gene] if study is None or gene not in study else study[gene]
         self._inborn[slot] = weights
         self._size[slot] = weights.size
         self._buffers[slot] = []
@@ -303,7 +308,7 @@ class Learner:
     def state(self) -> Dict[str, np.ndarray]:
         """What a save keeps: every slot's weights, inborn weights, optimizer moments and step counts, learning speeds,
         which slots are free, and the dice. Unfinished experience (fewer than a rollout's steps) is not kept."""
-        state = {"t": self._t.copy(), "lr": self._lr.copy(),
+        state = {"t": self._t.copy(), "lr": self._lr.copy(), **{f"gene.{g}": self._study[g].copy() for g in STUDY_GENES},
                  "free": np.array([slot in self._free for slot in range(self.slots)]),
                  "has_inborn": np.array([weights is not None for weights in self._inborn]),
                  "generator": self._gen.state.numpy(), "size": self._size.copy(),
@@ -326,6 +331,7 @@ class Learner:
             self._store["v"][name].assign(_with_new_senses(name, state[f"v.{name}"]))
         self._t = state["t"].copy()
         self._lr = state["lr"].copy()
+        self._study = {gene: state[f"gene.{gene}"].copy() for gene in STUDY_GENES}
         self._free = [slot for slot in range(self.slots) if state["free"][slot]]
         self._size = state["size"].copy()
         self._inborn = [NetWeights(**{name: _with_new_senses(name, state[f"inborn.{name}"][slot]) for name in SHAPES},
@@ -340,17 +346,19 @@ class Learner:
     def has_room(self) -> bool:
         return bool(self._free)
 
-    def newcomer(self, np_rng: np.random.Generator, lr: float, neurons: List[int], spread: float) -> int:
-        """A newcomer of the primordial soup: a random network with `neurons` in each of its layers, learning at `lr`."""
+    def newcomer(self, np_rng: np.random.Generator, lr: float, neurons: List[int], spread: float,
+                 study: Mapping[str, float]) -> int:
+        """A newcomer of the primordial soup: a random network with `neurons` in each of its layers, learning at `lr`
+        by its learning genes `study`."""
         weights = NetWeights.random(np_rng, len(neurons), neurons[0], spread)
         size = weights.size.copy()
         size[1:1 + len(neurons)] = neurons
-        return self.allocate(weights._with(size=size), lr)
+        return self.allocate(weights._with(size=size), lr, study)
 
     def baby(self, parent_slot: int, np_rng: np.random.Generator, lr: float, inherit: str, genes_changed: List[str],
-             rng, rules: Dict[str, float]) -> int:
+             rng, rules: Dict[str, float], study: Mapping[str, float]) -> int:
         """A baby's network: the parent's brain as it is now ("learned") or as the parent was born ("inborn"), with the
-        learning speed `lr`; each of its brain genes among the baby's changed genes changes:
+        learning speed `lr` and learning genes `study`; each of its brain genes among the baby's changed genes changes:
         "layers" a layer more or fewer, "neurons" a neuron more or fewer, "weights" a few weights a little. Otherwise
         the brain is an exact copy. Returns the baby's slot."""
         genes = self.current(parent_slot) if inherit == "learned" else self.inborn(parent_slot)
@@ -361,7 +369,7 @@ class Learner:
             genes = genes.grown(rng, 0.0, *limits)
         if "weights" in genes_changed:
             genes = genes.mutate(np_rng, rules["gene.weights.share"], rules["gene.weights.size"])
-        return self.allocate(genes, lr)
+        return self.allocate(genes, lr, study)
 
     def reshape(self, slot: int, layers: int, neurons: List[int]) -> None:
         """The owner's change to a living brain's size: `layers` layers of `neurons` each, its weights kept where they
@@ -386,6 +394,14 @@ class Learner:
     def set_lr(self, slot: int, lr: float) -> None:
         """The owner's change to a living creature's learning speed."""
         self._lr[slot] = lr
+
+    def set_gene(self, slot: int, gene: str, value: float) -> None:
+        """The owner's change to one of a living creature's learning genes (STUDY_GENES)."""
+        self._study[gene][slot] = value
+
+    def gene(self, slot: int, gene: str) -> float:
+        """One of the genes the learner keeps for a slot (src/rules.py LEARNER_GENES)."""
+        return float(self._lr[slot] if gene == "learning_speed" else self._study[gene][slot])
 
     def active_neurons(self, slot: int) -> int:
         """How many neurons a slot's brain uses: the neurons of each layer it has."""
@@ -498,7 +514,7 @@ class Learner:
         both = tf.constant(np.concatenate([obs, next_obs], axis=1), tf.float32)
         size = tf.constant(self._size[slots], tf.float32)
         value = self._values_graph(tf.constant(slots, dtype=tf.int32), both, size).numpy()
-        target = reward + self.rules["learn_discount"] * value[:, length:] * (1.0 - done)
+        target = reward + self._study["patience"][slots][:, None] * value[:, length:] * (1.0 - done)
         adv = target - value[:, :length]
         for k in range(len(slots)):
             known = mask[k] > 0
@@ -527,7 +543,8 @@ class Learner:
         return _heads(p, obs, tf.ones(tf.shape(obs)[:2]), tf.zeros(tf.shape(obs)[:2]), size)[3]
 
     def update(self) -> int:
-        """One PPO update for every slot with a full rollout (64 steps plus the one that bootstraps them)."""
+        """One PPO update for every slot with a full rollout (64 steps plus the one that bootstraps them), each by its
+        own learning genes: a pass takes only the slots that have not yet had all their passes."""
         self._flush()
         rollout = round(self.rules["learn_rollout"])
         full = [slot for slot in range(self.slots) if len(self._buffers[slot]) > rollout]
@@ -538,7 +555,7 @@ class Learner:
             steps = self._buffers[slot][:rollout]
             column = {key: np.array([s[key] for s in steps]) for key in steps[0]}
             adv, ret = gae(column["reward"], column["value"], column["done"], self._buffers[slot][rollout]["value"],
-                           self.rules["learn_discount"], self.rules["learn_credit"])
+                           float(self._study["patience"][slot]), float(self._study["credit"][slot]))
             batch["adv"].append((adv - adv.mean()) / (adv.std() + 1e-8))
             batch["ret"].append(ret)
             for key in ("obs", "choice", "move", "logp", "attacks", "calls"):
@@ -548,20 +565,28 @@ class Learner:
                    for key, values in batch.items()}
         lessons = self._lesson_batch(full)
         size = tf.constant(self._size[full], tf.float32)
-        for _ in range(round(self.rules["learn_passes"])):
-            self._ppo_step(full, tensors, lessons, size)
+        passes = np.round(self._study["passes"][full]).astype(int)
+        for done in range(int(passes.max())):
+            keep = np.flatnonzero(passes > done)
+            if len(keep) == len(full):
+                self._ppo_step(full, tensors, lessons, size)
+            else:  # the slots with a pass left: their rows of the batch
+                at = tf.constant(keep, tf.int32)
+                rows = lambda batch: {key: tf.gather(value, at) for key, value in batch.items()}  # noqa: E731
+                self._ppo_step([full[k] for k in keep], rows(tensors), None if lessons is None else rows(lessons),
+                               tf.gather(size, at))
         return len(full)
 
     def _ppo_step(self, slots: List[int], b: Dict[str, tf.Tensor], lessons: Optional[Dict[str, tf.Tensor]],
                   size: tf.Tensor) -> None:
-        """One PPO pass with its Adam step for `slots`, run as one compiled graph (the rules' numbers go in as values,
-        so changing them on the page never recompiles it)."""
+        """One PPO pass with its Adam step for `slots`, run as one compiled graph (each slot's caution and curiosity and
+        the rules' numbers go in as values, so changing them never recompiles it)."""
         beta1, beta2 = ADAM_BETAS
         self._t[slots] += 1
         t = self._t[slots]
         f32 = lambda v: tf.constant(v, tf.float32)  # noqa: E731
-        hyper = {"clip": f32(self.rules["learn_clip"]), "guess": f32(self.rules["learn_guess"]),
-                 "explore": f32(self.rules["learn_explore"]), "rollout": f32(self.rules["learn_rollout"])}
+        hyper = {"clip": f32(self._study["caution"][slots][:, None]), "guess": f32(self.rules["learn_guess"]),
+                 "explore": f32(self._study["curiosity"][slots]), "rollout": f32(self.rules["learn_rollout"])}
         self._pass_graph(tf.constant(slots, dtype=tf.int32), b, lessons, size, hyper, f32(self._lr[slots]),
                          f32(1.0 - beta1 ** t), f32(1.0 - beta2 ** t))
 

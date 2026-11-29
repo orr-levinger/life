@@ -42,21 +42,29 @@ genes (`tests/test_rules.py`, `tests/test_viewer.py`, `tests/test_evolve_runs.py
 `tests/test_world_rules.py`); `tests/same_world.py` re-recorded (newcomers draw the new genes: the world changes on
 purpose).
 
-- [ ] Step 1: tests first (`tests/test_learning_genes.py`): the five genes' ranges, newcomer ranges and hand-made values;
+- [x] Step 1: tests first (`tests/test_learning_genes.py`): the five genes' ranges, newcomer ranges and hand-made values;
   the five rules gone; a newcomer draws each in its newcomer range (passes whole); a baby copies them, a picked one stays
   in its limits, passes moves by one; two slots alike but for curiosity end with different weights after one update,
   alike in all end the same; a slot with 1 pass takes 1 Adam step, one with 4 takes 4, in the same update; a save keeps
   them; a save of before gets its rules' values and loses those rules; the owner's edit sets them and passes 5 is
   refused; the creature view, `world_now` genes and a species' typical member carry them. Run `python -m unittest
   tests.test_learning_genes` → FAIL.
-- [ ] Step 2: the changes, and the five on every screen (Live tile, Make, the followed creature's boxes, Species card,
+  Done: FAIL (`cannot import name 'STUDY_GENES' from 'src.rules'`: the genes do not exist).
+- [x] Step 2: the changes, and the five on every screen (Live tile, Make, the followed creature's boxes, Species card,
   drawer, Rules "Now", Latin names); `python scripts/record_same_world.py`. Run `python -m unittest
   tests.test_learning_genes tests.test_rules tests.test_world_rules tests.test_place tests.test_saves tests.test_species
   tests.test_viewer tests.test_evolve_runs tests.test_same_world` → OK.
-- [ ] Step 3: the speed check: `scratchpad/gene_learn_bench_1129.py`'s "today" arm on a worktree of the commit before
+  Done: `Ran 316 tests … OK` (with `tests.test_learner`). Older tests moved: the owner's creature and Make's genes
+  carry the five; the Latin table has 26 rows; the view's keys gain the five; `learner.baby` takes the genes; the
+  rules list no longer names the five; a baby test runs 240 seeds (32 genes to pick from). The recording is unchanged
+  (its world has no learners). Make rounds a whole-number gene's starting value (passes).
+- [x] Step 3: the speed check: `scratchpad/gene_learn_bench_1129.py`'s "today" arm on a worktree of the commit before
   and on this code, interleaved twice each, same box → studying ms a step on this code no more than 10 % above the
   commit before's mean.
-- [ ] Step 4: commit "Learning genes: patience, credit, caution, curiosity, passes".
+  Done: `scratchpad/gene_learn_bench2_1129.py`, full-size world, 130 + 320 steps, twice each: the commit before 13.83,
+  13.59 ms (mean 13.71); this code at today's values 13.30, 13.75 (mean 13.53, 0.99×); newcomers drawing their genes
+  12.53, 12.45 (0.91×, fewer passes on average).
+- [x] Step 4: commit "Learning genes: patience, credit, caution, curiosity, passes".
 
 ### Task 2: The Live numbers in three groups
 

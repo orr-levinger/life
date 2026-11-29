@@ -168,7 +168,7 @@ class TestSenseGenes(unittest.TestCase):
         genes = ("size", "vision_width", "vision_reach", "hearing", "fear_of_death", "love_of_babies", "learns_from_others",
                  "mutation_size", "mutations")
         picked = set()
-        for seed in range(120):
+        for seed in range(240):  # 32 genes a baby may change (2026-11-29): enough seeds that each of these is picked
             w = make_world(seed=seed)
             crowd(w)
             parent = add(w, 10, 10, energy=80.0, policy="brain", brain=fixed_brain(STAY))

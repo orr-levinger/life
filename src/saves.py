@@ -25,7 +25,7 @@ from .brain import Brain
 from .creature import FIRST_SEEN, Creature
 from .dial import Dial, settings_from_state, settings_state
 from .food import RADIUS_PER_ENERGY, Food
-from .rules import COST_NAMES, KNOB_ENDS, ROOM_SLOTS, TODAY_COSTS, starting_rules
+from .rules import COST_NAMES, HAND_MADE, KNOB_ENDS, ROOM_SLOTS, STUDY_GENES, TODAY_COSTS, starting_rules
 from .species import SpeciesBook
 from .terrain import Terrain, place_beds
 from .water import Water
@@ -191,6 +191,22 @@ def _health(about: Dict[str, Any]) -> None:
     rules.pop("corpse_energy", None)
 
 
+STUDY_RULES = {"patience": "learn_discount", "credit": "learn_credit", "caution": "learn_clip",
+               "curiosity": "learn_explore", "passes": "learn_passes"}  # the rules each learning gene was until 2026-11-29
+
+
+def _learning_genes(arrays: Dict[str, Any], about: Dict[str, Any]) -> None:
+    """A save of before the learning genes (2026-11-29): every slot learns by the values its world's rules had (one made
+    by hand's where it had none), kept within each gene's limits today; those rules are dropped."""
+    rules, start = about["rules"], starting_rules()
+    for gene, old in STUDY_RULES.items():
+        value = rules.pop(old, HAND_MADE[gene])
+        key = f"{LEARNER}gene.{gene}"
+        if key not in arrays and f"{LEARNER}lr" in arrays:
+            low, high = start[f"gene.{gene}.low"], start[f"gene.{gene}.high"]
+            arrays[key] = np.full(len(arrays[f"{LEARNER}lr"]), min(max(float(value), low), high))
+
+
 def _water_steps(about: Dict[str, Any]) -> None:
     """A save of before creatures counted their steps in water (2026-11-28): each counts from its load on."""
     for saved in about["creatures"]:
@@ -306,6 +322,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
     arrays = _read(path)
     about = arrays.pop("about")
     learner = None
+    _learning_genes(arrays, about)
     if about["species"] == "learner":
         from .learner import Learner  # TensorFlow is loaded only for learning animals
 

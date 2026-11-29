@@ -21,7 +21,8 @@ from tests.helpers import add, at, cap, make_world
 GENES = {"size": 1.2, "grass_gut": 0.3, "meat_gut": 0.9, "gills": 0.0, "lungs": 1.0, "vision_width": 90.0,
          "vision_reach": 5.0, "hearing": 2.0, "fear_of_death": 3.0, "love_of_babies": 20.0, "learns_from_others": 0.4,
          "learning_speed": 0.001, "mutations": 2, "mutation_size": 0.05, "calls": 1, "kin": 0.5, "stealth": 0.2,
-         "armour": 0.6, "speed": 0.3, "stamina": 0.4, "reserve": 0.2, "strike": 0.1, "healing": 0.5, "layers": 2, "neurons": [12, 7]}
+         "armour": 0.6, "speed": 0.3, "stamina": 0.4, "reserve": 0.2, "strike": 0.1, "healing": 0.5, "layers": 2, "neurons": [12, 7],
+         "patience": 0.97, "credit": 0.9, "caution": 0.15, "curiosity": 0.005, "passes": 3}
 
 
 def learning_world():

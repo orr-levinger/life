@@ -72,7 +72,14 @@ HAND_MADE = {"fear": 10.0, "love": 10.0, "learns": 0.5, "learning_speed": 3e-4, 
              "neurons": 32.0, "layers": 1.0, "grass_gut": 1.0, "meat_gut": 0.0, "calls": 0.0, "kin": 0.0,
              "gills": 0.0, "lungs": 1.0, "stealth": 0.0, "armour": 0.0,
              "eye_pixels": 16, "speed": 0.0, "stamina": 0.0, "reserve": 0.0,
-             "strike": 0.0, "healing": 0.0}  # one made by hand eats plants, never calls, cares for nobody, cannot swim, never heals
+             "strike": 0.0, "healing": 0.0,
+             "patience": 0.99, "credit": 0.95, "caution": 0.2, "curiosity": 0.01, "passes": 4.0}  # one made by hand eats
+# plants, never calls, cares for nobody, cannot swim, never heals, and learns by the rules of before (2026-11-29)
+
+# How a creature learns (PPO's settings, each its own gene: the owner, 2026-11-29, "make as many of those param genes,
+# but only if it's not making learning steps slower"); the learner keeps them for each creature, as its learning speed.
+STUDY_GENES = ("patience", "credit", "caution", "curiosity", "passes")
+LEARNER_GENES = ("learning_speed", *STUDY_GENES)
 
 
 def _gene(name: str, words: str, low: float, high: float, limits: tuple, new: tuple) -> tuple:
@@ -151,11 +158,6 @@ RULES = (
     Rule("hide_reach", "senses", "Under a tree, a creature is seen only from this close", 1.0, 0.0, 10.0),
     Rule("bite", "body", "A bite of food: the most it eats in one step", 1.0, 0.1, 20.0),
     Rule("learn_rollout", "learning", "Steps of its own life between two learning rounds", 64.0, 8.0, 1024.0),
-    Rule("learn_passes", "learning", "Passes over those steps in a round", 4.0, 1.0, 20.0),
-    Rule("learn_clip", "learning", "How far one round may move its choices (share)", 0.2, 0.01, 1.0),
-    Rule("learn_discount", "learning", "How much a reward one step later counts", 0.99, 0.5, 0.999),
-    Rule("learn_credit", "learning", "How far back a reward is credited to earlier steps", 0.95, 0.0, 1.0),
-    Rule("learn_explore", "learning", "How much it is rewarded for trying different things", 0.01, 0.0, 0.5),
     Rule("learn_guess", "learning", "How much learning to guess what a place is worth counts", 0.5, 0.0, 5.0),
     Rule("learn_spread", "learning", "How spread a newborn's moves are at first", 0.5, 0.01, 2.0),
     Rule("auto_per_creatures", "auto", "One nudge per this many creatures away from its target", 8.0, 1.0, 80.0),
@@ -195,6 +197,11 @@ RULES = (
   + _gene("love", "Love of babies", 0.1, 100.0, (0.0, 1000.0), new=(0.1, 30.0)) \
   + _gene("learns", "Learning from others", 0.01, 1.0, (0.0, 1.0), new=(0.01, 1.0)) \
   + _gene("learning_speed", "Learning speed", 1e-5, 1e-2, (1e-6, 0.1), new=(1e-4, 1e-3)) \
+  + _gene("patience", "Patience (how much a reward one step later counts)", 0.9, 0.999, (0.5, 0.999), new=(0.95, 0.995)) \
+  + _gene("credit", "Credit (how far back a reward is credited)", 0.8, 1.0, (0.0, 1.0), new=(0.9, 0.98)) \
+  + _gene("caution", "Caution (the most one learning round changes it)", 0.05, 0.3, (0.01, 1.0), new=(0.1, 0.3)) \
+  + _gene("curiosity", "Curiosity (the push to try new things)", 0.0, 0.05, (0.0, 0.5), new=(0.002, 0.02)) \
+  + _gene("passes", "Passes (times it goes over its steps when it learns)", 1.0, 4.0, (1.0, 4.0), new=(2.0, 4.0)) \
   + _gene("mutations", "Genes a baby changes", 1.0, 13.0, (1.0, 13.0), new=(1.0, 3.0)) \
   + _gene("mutation_size", "How much a changed gene changes (share)", 0.01, 0.2, (0.0, 1.0), new=(0.01, 0.1)) \
   + _gene("neurons", "Neurons in a layer", 1.0, 64.0, (1.0, 64.0), new=(8.0, 64.0)) \
@@ -356,12 +363,6 @@ MEANS = {
     "hide_reach": "A creature under a tree's crown is seen only by those this close; hunters can wait there.",
     "bite": "The most food energy it can eat in one step.",
     "learn_rollout": "It learns from its own life every this many steps.",
-    "learn_passes": "How many times it goes over those steps when it learns.",
-    "learn_clip": "The most one learning round may change how it behaves (0.2 = 20 %).",
-    "learn_discount": "How much it cares about later rewards: at 0.99 a reward 100 steps away still counts about a "
-                      "third.",
-    "learn_credit": "How far back a reward is credited to the moves that led to it (1 = all the way back).",
-    "learn_explore": "How much it is pushed to try new things instead of repeating what worked.",
     "learn_guess": "How much it practises guessing how good its situation is (that guess helps it learn).",
     "learn_spread": "How random a newborn's moves are before it has learned anything.",
     "auto_target": "Auto makes the world harder or easier to keep about this many creatures alive.",
@@ -422,6 +423,14 @@ GENE_MEANS = {
     "love": "How much having a baby counts as a reward when it learns.",
     "learns": "How much it learns from what it sees others go through (1 = as much as from its own life).",
     "learning_speed": "How fast its brain changes when it learns.",
+    "patience": "How much a reward one step later counts when it learns: at 0.9 it cares about the next 10 steps or so, "
+                "at 0.99 about 100, at 0.999 about 1,000.",
+    "credit": "How far back a reward is credited to the moves that led to it (1: all the way back over its 64 steps).",
+    "caution": "The most one learning round may change how it acts (0.2 = 20 %): low learns slowly and safely, high "
+               "fast but one lucky stretch can undo what it knew.",
+    "curiosity": "How much it is pushed to try new things instead of repeating what worked (0: no push).",
+    "passes": "How many times it goes over each 64 steps of its life when it learns (1-4, a whole number; one more or "
+              "one fewer in a baby).",
     "mutations": "How many of its genes each of its babies changes (the rest are copied exactly). This one moves by one.",
     "mutation_size": "How much each changed gene of its babies changes: up to this share of the gene's range, either "
                      "way (0.05 = 5 %).",
@@ -507,7 +516,8 @@ EDITABLE_GENES = {"size": "size", "vision_width": "vision_width", "vision_reach"
                   "learning_speed": "learning_speed", "mutations": "mutations", "mutation_size": "mutation_size",
                   "grass_gut": "grass_gut", "meat_gut": "meat_gut", "calls": "calls", "kin": "kin", "gills": "gills",
                   "lungs": "lungs", "stealth": "stealth", "armour": "armour", "speed": "speed", "stamina": "stamina",
-                  "reserve": "reserve", "strike": "strike", "healing": "healing"}
+                  "reserve": "reserve", "strike": "strike", "healing": "healing", "patience": "patience",
+                  "credit": "credit", "caution": "caution", "curiosity": "curiosity", "passes": "passes"}
 
 
 def check_genes(rules: Rules, genes: object) -> Optional[str]:
@@ -522,7 +532,7 @@ def check_genes(rules: Rules, genes: object) -> Optional[str]:
             return f"{name} is not a gene that can be changed"
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             return f"{name} must be a number, not {value!r}"
-        if name in ("mutations", "calls") and value != int(value):
+        if name in ("mutations", "calls", "passes") and value != int(value):
             return f"{name} must be a whole number"
         low, high = gene_limits(rules, EDITABLE_GENES[name])
         if not low <= value <= high:

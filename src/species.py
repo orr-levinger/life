@@ -16,6 +16,7 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
 
 from .creature import BODY_ONLY, GENE_ATTRS, SEEN_GENES, Creature, genes_table
+from .rules import LEARNER_GENES, STUDY_GENES
 
 FIRST = 1  # "first life": the first creatures and the soup's newcomers
 MIN_SPENT = 5.0  # a creature's earned ÷ spent counts once it has spent this much (as the page shows it)
@@ -23,12 +24,13 @@ CAUSES = ("hunger", "attack", "age")
 
 
 def typical(members: Sequence[Creature], world: Any) -> Dict[str, float]:
-    """Its members' genes, gene by gene: the mean (learning speed as the learner holds it), and its eye's sharpness."""
+    """Its members' genes, gene by gene: the mean (the learning genes as the learner holds them), and its eye's
+    sharpness."""
     out = {}
-    for gene in (*SEEN_GENES, *BODY_ONLY, "eye_pixels"):
-        if gene == "learning_speed":
+    for gene in (*SEEN_GENES, *BODY_ONLY, "eye_pixels", *STUDY_GENES):
+        if gene in LEARNER_GENES:
             learner = getattr(world, "learner", None)
-            values = [learner.lr(c.slot) for c in members if learner is not None and c.policy == "learner"
+            values = [learner.gene(c.slot, gene) for c in members if learner is not None and c.policy == "learner"
                       and c.slot is not None]
         else:
             values = [float(getattr(c, GENE_ATTRS.get(gene, gene), 0.0) or 0.0) for c in members]

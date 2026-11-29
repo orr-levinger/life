@@ -18,7 +18,7 @@ from .food import Food
 from .policies import Action, decide_all
 from .senses import Senses, display_intent, perceived, sense_all
 from .species import FIRST, MIN_SPENT, SpeciesBook
-from .rules import EDITABLE_GENES, Rules, gene_limits, starting_rules
+from .rules import EDITABLE_GENES, STUDY_GENES, Rules, gene_limits, starting_rules
 from .terrain import Terrain
 from .settings import Settings
 
@@ -40,7 +40,7 @@ class PlaceRefused(Exception):
 GENES = ("size", "vision_width", "vision_reach", "hearing", "fear", "love", "learns", "learning_speed",
          "layers", "neurons", "weights", "mutations", "mutation_size", "grass_gut", "meat_gut", "calls", "kin", "gills",
          "lungs", "stealth", "armour", "speed", "stamina", "reserve", "strike", "healing",
-         "eye_pixels")  # a baby changes its parent's `mutations` of them
+         "eye_pixels", *STUDY_GENES)  # a baby changes its parent's `mutations` of them
 
 
 class World:
@@ -119,6 +119,9 @@ class World:
             if name == "learning_speed":
                 if creature.policy == "learner":
                     self.learner.set_lr(creature.slot, float(value))
+            elif name in STUDY_GENES:
+                if creature.policy == "learner":
+                    self.learner.set_gene(creature.slot, name, float(value))
             elif name == "mutations":
                 creature.mutations = int(value)
             elif name in EDITABLE_GENES:
@@ -165,7 +168,8 @@ class World:
         slot = None
         if self.species == "learner":
             neurons = [whole("neurons") for _ in range(whole("layers"))]  # every layer its own count
-            slot = self.learner.newcomer(self.np_rng, drawn("learning_speed"), neurons, r["learn_spread"])
+            study = {gene: float(whole(gene)) if gene == "passes" else drawn(gene) for gene in STUDY_GENES}
+            slot = self.learner.newcomer(self.np_rng, drawn("learning_speed"), neurons, r["learn_spread"], study)
         newcomer = self._arrive(spot, size, brain, slot)
         self._set_up(newcomer, {
             "vision_width": drawn("vision_width"), "vision_reach": drawn("vision_reach"), "hearing": drawn("hearing"),
@@ -223,9 +227,10 @@ class World:
             if model is None:
                 raise PlaceRefused("that creature is no longer alive")
         lr, slot, network = float(genes["learning_speed"]), None, None
+        study = {gene: float(genes[gene]) for gene in STUDY_GENES}
         if self.species == "learner":
-            slot = (self.learner.newcomer(self.np_rng, lr, [int(n) for n in genes["neurons"]], r["learn_spread"])
-                    if model is None else self.learner.baby(model.slot, self.np_rng, lr, "learned", [], self.rng, r))
+            slot = (self.learner.newcomer(self.np_rng, lr, [int(n) for n in genes["neurons"]], r["learn_spread"], study)
+                    if model is None else self.learner.baby(model.slot, self.np_rng, lr, "learned", [], self.rng, r, study))
         elif self.species == "brain":
             network = Brain.random(self.np_rng) if model is None else model.brain
         creature = self._arrive(p, size, network, slot)
@@ -532,8 +537,13 @@ class World:
             if not self.learner.has_room():
                 return
             lr = self._inherited(self.learner.lr(parent.slot), "learning_speed", picked, change)
+            study = {gene: self._inherited(self.learner.gene(parent.slot, gene), gene, picked, change)
+                     for gene in STUDY_GENES if gene != "passes"}
+            low, high = gene_limits(self.rules, "passes")
+            step = self.rng.choice((-1, 1)) if "passes" in picked else 0  # a count: one pass more or one fewer
+            study["passes"] = float(min(max(round(self.learner.gene(parent.slot, "passes")) + step, low), high))
             brain_genes = [g for g in ("layers", "neurons", "weights") if g in picked]
-            slot = self.learner.baby(parent.slot, self.np_rng, lr, self.inherit, brain_genes, self.rng, self.rules)
+            slot = self.learner.baby(parent.slot, self.np_rng, lr, self.inherit, brain_genes, self.rng, self.rules, study)
         gift = self.rules["baby_share"] * parent.energy
         size = self._inherited(parent.size, "size", picked, change)
         ahead, left = self.rng.uniform(-1.0, 1.0), self.rng.uniform(-1.0, 1.0)  # beside its parent

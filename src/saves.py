@@ -208,6 +208,12 @@ def _bodies_by_nature(about: Dict[str, Any]) -> None:
         about["rules"].pop(name, None)
 
 
+def _honest_hits(about: Dict[str, Any]) -> None:
+    """A save of when a hit gave the hunter 0.8 × what it took × 2 (before 2026-11-29): a hit now gives its meat gut ×
+    what it took, so the share rule is dropped."""
+    about["rules"].pop("hunter_share", None)
+
+
 def _no_year(about: Dict[str, Any]) -> None:
     """A save of when food rose and fell over a year (before 2026-11-28): day and night replace the year."""
     for name in ("season_depth", "year_steps"):
@@ -286,6 +292,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
     _no_algae_before(about)
     _no_critters_before(about)
     _no_year(about)
+    _honest_hits(about)
     _bodies_by_nature(about)
     rules = {**starting_rules(), **about["rules"]}  # a rule born after the save starts at its start value
     if "step_cost" not in about["rules"]:  # saved before the costs were rules (2026-11-27): it keeps the costs it paid

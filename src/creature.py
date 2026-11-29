@@ -363,7 +363,7 @@ class Creature:
         ahead, left = bearing(target.p, target.facing, self.p)  # in the one hit's own view: where the hitter stands
         target.hurt = (taken / target.max_energy, float(ahead), float(left),  # how much, and where the hitter stands
                        float(arc(self.p, target.p, world.radius)), *map(float, genes_seen(self, world)))  # how far, who
-        gained = self.rules["hunter_share"] * taken * self.meat_gut * self.rules["meat_value"]  # a hit feeds a meat gut, as meat
+        gained = taken * self.meat_gut  # its meat gut × what the hit took: never more than the prey lost (2026-11-29)
         self.energy += gained
         self._earn(gained, world)
         self.last_action = "ATTACK"

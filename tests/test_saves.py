@@ -96,6 +96,7 @@ class TestSaves(unittest.TestCase):
         self.assertNotIn("season_depth", world.rules)
         self.assertNotIn("year_steps", world.rules)
         self.assertEqual(world.rules["day_steps"], 10000.0)
+        self.assertNotIn("hunter_share", world.rules)  # a hit gives its meat gut × what it took (2026-11-29)
 
     def test_a_save_from_before_gets_patches(self):
         """A world saved before grass grew by the patch: the patch knob at its start, the planet-wide cap 5,000."""

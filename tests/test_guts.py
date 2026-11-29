@@ -53,7 +53,15 @@ class TestGuts(unittest.TestCase):
         self.assertAlmostEqual(damage, hunter.size * w.rules["attack_damage"] * (1 + 0.5 * w.rules["diet_bite"]))
         hunter.apply_action(("ATTACK", prey), w)
         self.assertAlmostEqual(prey.energy, 50.0 - damage)
-        self.assertAlmostEqual(hunter.energy, 20.0 + w.rules["hunter_share"] * damage * 0.5 * w.rules["meat_value"])
+        self.assertAlmostEqual(hunter.energy, 20.0 + damage * 0.5)  # its meat gut × what the hit took (2026-11-29)
+        self.assertNotIn("hunter_share", w.rules)  # no 0.8
+
+    def test_a_hit_never_gives_more_than_it_took(self):  # the owner, 2026-11-29: "do the blue"
+        w = quiet(make_world(NO_FOOD_ATTACKS))
+        hunter, prey = add(w, 10, 10, energy=20.0), add(w, 11, 10, energy=50.0)
+        hunter.meat_gut = 1.0
+        hunter.apply_action(("ATTACK", prey), w)
+        self.assertAlmostEqual(hunter.energy - 20.0, 50.0 - prey.energy)  # a full meat gut: exactly what it took
 
     def test_gills_in_a_pond_lungs_on_land(self):
         w = make_world(NO_FOOD)

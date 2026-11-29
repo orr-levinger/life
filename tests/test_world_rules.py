@@ -343,7 +343,7 @@ class TestEating(unittest.TestCase):
 
 
 class TestHunting(unittest.TestCase):
-    def test_hunter_gains_eighty_percent(self):
+    def test_a_full_meat_gut_gains_what_the_hit_took(self):  # 2026-11-29: no 0.8, no × 2 on a hit
         w = make_world(NO_FOOD_ATTACKS)
         hunter = add(w, 10, 10, size=2.0, energy=100.0)
         hunter.meat_gut = 1.0  # a meat eater: a hit feeds it in full
@@ -351,8 +351,8 @@ class TestHunting(unittest.TestCase):
         prey = add(w, 11, 10, size=1.0, energy=50.0)
         hunter.apply_action(("ATTACK", prey), w)
         self.assertAlmostEqual(prey.energy, 40.0)
-        self.assertAlmostEqual(hunter.energy, 100.0 + 0.8 * 10.0 * 2.0 - 2.0 - living(2.0))  # meat: worth twice
-        self.assertAlmostEqual(w.energy_earned, 0.8 * 10.0 * 2.0)
+        self.assertAlmostEqual(hunter.energy, 100.0 + 10.0 - 2.0 - living(2.0))  # what the prey lost, no more
+        self.assertAlmostEqual(w.energy_earned, 10.0)
         self.assertAlmostEqual(w.energy_spent, 2.0 + living(2.0))
 
     def test_kill_leaves_corpse_and_counts_attack_death(self):
@@ -438,14 +438,14 @@ class TestMeat(unittest.TestCase):
         self.assertAlmostEqual(bite(0.5, 0.5, meat=True), 2 * bite(0.5, 0.5))  # the same gut, a bite of meat: twice
         self.assertEqual(make_world().rules["meat_value"], 2.0)
 
-    def test_a_hit_is_worth_meat_value(self):
+    def test_a_hit_is_not_worth_meat_value(self):  # meat counts double only when eaten (2026-11-29)
         from tests.test_guts import quiet
         w = quiet(make_world(NO_FOOD_ATTACKS))
         hunter, prey = add(w, 10, 10, energy=20.0), add(w, 11, 10, energy=50.0)
         hunter.grass_gut, hunter.meat_gut = 1.0, 0.5
         damage = hunter.attack_damage(w)
         hunter.apply_action(("ATTACK", prey), w)
-        self.assertAlmostEqual(hunter.energy, 20.0 + 0.8 * damage * 0.5 * 2.0)
+        self.assertAlmostEqual(hunter.energy, 20.0 + damage * 0.5)  # its meat gut × what it took
 
     def test_a_corpse_lasts_by_its_size(self):
         for size, energy, steps in ((1.0, 40.0, 100), (0.5, 20.0, 50), (2.0, 80.0, 200)):

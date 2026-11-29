@@ -1,0 +1,43 @@
+# Species by Their Largest Gene Difference, Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
+> Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Two creatures are close kin only when every gene is within `species_apart` of its range.
+
+**Architecture:** `src/species.py` `SpeciesBook.look`: the closeness of a pair is the largest of its genes' differences
+(`np.max`), not the mean. `src/rules.py`: `species_apart`'s words. Tests: `tests/test_species_gap.py` (new).
+
+**Tech Stack:** Python 3.12 (unittest).
+
+**Spec:** `docs/superpowers/specs/2026-11-29-species-by-largest-gap-design.md`. Approved by the owner, 2026-11-29: "Yes,
+do the fix make it as similar to how it's in nature as possible."
+
+## Global Constraints
+
+- One commit. Tests small (hand-made creatures, one look); suite < 300 s or each file alone, said plainly.
+
+## Review Focus
+
+A gradual chain stays one species.
+
+### Task 1: The largest gap
+
+**Files:** `src/species.py`, `src/rules.py`. Tests: `tests/test_species_gap.py` (new); older species tests that held the
+mean.
+
+- [ ] Step 1: tests first: two groups of 6 alike but gills 0 and 1 → two species; alike but size 1 and 8 → two species;
+  every gene 5 % apart → one; gills from 0 to 1 in steps of 8 %, 6 at each step → one; the Rules page words name the
+  largest difference. Run `python -m unittest tests.test_species_gap` → FAIL.
+- [ ] Step 2: the change. Run `python -m unittest tests.test_species_gap tests.test_species tests.test_rules` → OK.
+- [ ] Step 3: `python scripts/run_tests.py` → OK under 300 s (or each file OK alone, said plainly); commit "Species by
+  their largest gene difference". Pushed when the owner says so.
+
+## Must be completed to mark this as done
+
+| # | Item | Command or check | What it must show |
+|---|------|------------------|-------------------|
+| 1 | The largest gap | `python -m unittest tests.test_species_gap` | `OK` |
+| 2 | Everything else works | `python scripts/run_tests.py` | `OK`, or each file OK alone |
+
+Anything not done or not proven is reported as such, first.

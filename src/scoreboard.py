@@ -151,7 +151,8 @@ class Scoreboard:
         for c in world.creatures:
             members.setdefault(c.species, []).append(c)
         book, total, out = world.species_book.species, len(world.creatures), {}
-        r = lambda v: None if v is None else round(float(v), 4)  # noqa: E731
+        r = lambda v: None if v is None else float(f"{float(v):.4g}")  # noqa: E731 (4 significant digits: a learning
+        # speed of 0.000153 stays itself, never 0.0002 or 0)
         for number, mine in members.items():
             entry = book.get(number, {"births": 0, "deaths": {}})
             births, deaths = self._species_seen.get(number, (0, {}))

@@ -108,7 +108,8 @@ class SpeciesBook:
                 rows = np.nonzero(numbers == number)[0]
                 if len(rows) < 2 * group:
                     continue  # too few to hold two groups of a species' size
-                close = np.mean(np.abs(genes[rows][:, None, :] - genes[rows][None, :, :]), axis=2) <= apart
+                close = np.max(np.abs(genes[rows][:, None, :] - genes[rows][None, :, :]), axis=2) <= apart  # every
+                # gene within `apart` (the owner, 2026-11-29: a water and a land animal, a tiny and a huge one are apart)
                 count, label = connected_components(csr_matrix(close), directed=False)
                 sizes = np.bincount(label, minlength=count)
                 big = [k for k in np.argsort(-sizes) if sizes[k] >= group]

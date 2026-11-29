@@ -11,7 +11,9 @@
 **Tech Stack:** Python 3.12 (unittest).
 
 **Spec:** `docs/superpowers/specs/2026-11-29-species-by-largest-gap-design.md`. Approved by the owner, 2026-11-29: "Yes,
-do the fix make it as similar to how it's in nature as possible."
+do the fix make it as similar to how it's in nature as possible." Amended the same day with the species charts' fix
+(the owner, on a species' learning speed chart "dropped to 0": "too hard to read a spieces graph its too small"; to
+"numbers saved to 4 significant digits, readable small numbers, History-size charts" riding along: "yes").
 
 ## Global Constraints
 
@@ -30,6 +32,12 @@ mean.
   every gene 5 % apart → one; gills from 0 to 1 in steps of 8 %, 6 at each step → one; the Rules page words name the
   largest difference. Run `python -m unittest tests.test_species_gap` → FAIL.
 - [ ] Step 2: the change. Run `python -m unittest tests.test_species_gap tests.test_species tests.test_rules` → OK.
+- [ ] Step 2b (amendment): the species charts. Tests first (`tests/test_species_gap.py`): a species row keeps 4
+  significant digits (a learning speed 0.000153 stays 0.000153, today 0.0002); the page's `fmt` shows 0.00015 as
+  "0.00015" (today "0.00"); the species charts as big as History's (`.sp-history` columns at least 420 wide, no smaller
+  chart height); the charts' left margin fits "0.00020". Run → FAIL; then `src/scoreboard.py` (`r`), `src/viewer.html`
+  (`fmt`, `M.l`, `.sp-history`). Run `python -m unittest tests.test_species_gap tests.test_performance
+  tests.test_history_groups tests.test_viewer` → OK. Points already saved stay rounded.
 - [ ] Step 3: `python scripts/run_tests.py` → OK under 300 s (or each file OK alone, said plainly); commit "Species by
   their largest gene difference". Pushed when the owner says so.
 

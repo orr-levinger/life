@@ -26,14 +26,20 @@ A running world still goes back as before.
 
 **Files:** `src/viewer.html`. Tests: `tests/test_pick_a_save.py` (new).
 
-- [ ] Step 1: tests first: `nearestSave([2000, 4000, 6000], 4900)` 4000, `5100` 6000, `5000` 4000 (a tie: the earlier),
+- [x] Step 1: tests first: `nearestSave([2000, 4000, 6000], 4900)` 4000, `5100` 6000, `5000` 4000 (a tie: the earlier),
   `9000` 6000, `[]` null; `drawPanel`'s click is not only for a running world; `chartBar` always shows `goBackBox`;
   `goBackBox` sends `back_to` for a running world and `/start` with `from` for an ended one. Run → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_pick_a_save tests.test_viewer tests.test_history_groups` →
+  Done: FAIL (no `nearestSave`; the click only for a running world; `if (live) bar.append(goBackBox())`).
+- [x] Step 2: the changes. Run `python -m unittest tests.test_pick_a_save tests.test_viewer tests.test_history_groups` →
   OK; the page parses.
-- [ ] Step 3: in the browser pane, an ended world in History: a click on a chart, then "Start a new world from step N"
+  Done: `Ran 151 tests … OK`. A species' own charts (no saves) take no clicks.
+- [x] Step 3: in the browser pane, an ended world in History: a click on a chart, then "Start a new world from step N"
   starts it (screenshot; stopped; the pane closed). `python scripts/run_tests.py` → OK (or each file alone); commit "Pick a
   save from any chart". Pushed when the owner says so.
+  Done: the ended `20261129-163954-1-learning` in History: a click near step 1,900 picked save 2,000 (a line on every
+  chart, `scratchpad/shots/pick-a-save.jpg`); "Start a new world from step 2,000" started `20261129-214228-1-learning`
+  from it and opened Live; stopped, the pane closed. run_tests over 300 s, no failure among the files that ended; the
+  rest alone OK (`test_evolve_runs` 22, `test_saves` 22, `test_viewer` 132, `test_world_rules` 75, ...).
 
 ## Must be completed to mark this as done
 

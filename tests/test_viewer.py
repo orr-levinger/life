@@ -1221,8 +1221,8 @@ class TestControlRoom(unittest.TestCase):
         words_of = page[page.index("function eats("):page.index("function speciesWords(")]  # what it eats, where it lives
         for words in ("hunter", "grazer", "eats both", "water animal", "land animal"):
             self.assertIn(words, words_of)
-        for words in ("grass gut", "meat gut", "gills", "lungs", "eyesight", "hearing", "how smart", "brain", "size", "armour",
-                      "stealth", "calls", "kin", "fear of death", "love of babies", "learns from others", "babies born",
+        for words in ("grass gut", "meat gut", "gills", "lungs", "pixels sharp", "hears", "how smart", "brain", "size", "armour",
+                      "stealth", "calls", "kin", "fear of death", "love of babies", "learns from others", "born",
                       "died of hunger", "hunted", "old age", "oldest", "generations", "changed most"):
             self.assertIn(words, card)
 

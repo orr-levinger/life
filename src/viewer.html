@@ -44,6 +44,8 @@
            display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.3fr); gap: 12px 20px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; align-content: start; }
   .tiles .head { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+  .rules-table tr.gene-cat th { text-align: left; padding-top: 12px; font-size: 13px; }
+  h4.gene-cat { grid-column: 1 / -1; margin: 8px 0 2px; font-size: 13px; color: var(--muted); }
   .tiles .group-head { grid-column: 1 / -1; margin: 10px 0 0; font-size: 14px; font-weight: 600; }
   .tiles .sub-head { grid-column: 1 / -1; color: var(--muted); font-size: 12px; margin-top: 2px; }
   .tile { background: var(--page); border-radius: 8px; padding: 10px 12px; }
@@ -952,16 +954,17 @@ const LIVE_GROUPS = [
     ["chase", "Chases smaller"], ["energy", "Average energy"], ["health", "Health"], ["age", "Age"],
     ["death_age", "Age at death"], ["generation", "Generation"]]],
   ["Genes", [
+    // the genes in four categories, the same on every page (the owner, 2026-11-29: "brain body mutations behavior")
     ["Body", [["size", "Size"], ["speed", "Speed"], ["stamina", "Stamina"], ["reserve", "Reserve"], ["armour", "Armour"],
       ["strike", "Strike"], ["healing", "Healing"], ["stealth", "Stealth"], ["gills", "Gills"], ["lungs", "Lungs"],
-      ["grass_gut", "Grass gut"], ["meat_gut", "Meat gut"]]],
-    ["Senses", [["vision", "Sees (degrees)"], ["reach", "Sees how far"], ["eye_pixels", "Eye sharpness"],
-      ["hearing", "Hears how far"], ["calls", "Calls it can make"]]],
+      ["grass_gut", "Grass gut"], ["meat_gut", "Meat gut"], ["vision", "Sees (degrees)"], ["reach", "Sees how far"],
+      ["eye_pixels", "Eye sharpness"], ["hearing", "Hears how far"]]],
     ["Brain", [["brain", "Brain (neurons)"], ["layers", "Brain layers"], ["learning_speed", "Learning speed"],
-      ["learns", "Learns from others"], ["patience", "Patience"], ["credit", "Credit"], ["caution", "Caution"],
-      ["curiosity", "Curiosity"], ["passes", "Passes"]]],
-    ["Feelings", [["fear", "Fear of death"], ["love", "Love of babies"], ["kin", "Care for kin"]]],
-    ["Babies", [["mutations", "Genes a baby changes"], ["mutation_size", "How much each changes"]]],
+      ["patience", "Patience"], ["credit", "Credit"], ["caution", "Caution"], ["curiosity", "Curiosity"],
+      ["passes", "Passes"]]],
+    ["Behavior", [["fear", "Fear of death"], ["love", "Love of babies"], ["kin", "Care for kin"],
+      ["learns", "Learns from others"], ["calls", "Calls it can make"]]],
+    ["Mutations", [["mutations", "Genes a baby changes"], ["mutation_size", "How much each changes"]]],
   ]],
 ];
 
@@ -1383,12 +1386,12 @@ const GENE_BOXES = [["size", "Size", 2], ["vision_width", "Vision width (degrees
 function drawGenes(c) {  // the followed creature's genes as boxes, filled once when the panel opens
   const box = document.querySelector("#genes-panel .gene-boxes");
   const input = (name, label, value) => `<label>${label}<input type="number" step="any" name="${name}" value="${value}"></label>`;
-  let html = GENE_BOXES.map(([name, label, digits]) => input(name, label, Number(c[name]).toFixed(digits))).join("");
-  if (c.brain) {
-    html += input("layers", "Brain layers", c.brain.length);
-    html += [0, 1, 2].map((i) => `<label data-layer="${i}"${i < c.brain.length ? "" : " hidden"}>Neurons in layer ${i + 1}
+  const brain = !c.brain ? "" : input("layers", "Brain layers", c.brain.length) +
+    [0, 1, 2].map((i) => `<label data-layer="${i}"${i < c.brain.length ? "" : " hidden"}>Neurons in layer ${i + 1}
       <input type="number" step="1" name="neurons${i}" value="${c.brain[i] ?? c.brain[0]}"></label>`).join("");
-  }
+  const html = GENE_CATEGORIES.map((part) => `<h4 class="gene-cat">${part}</h4>` +
+    GENE_BOXES.filter(([name]) => geneCategory(name) === part).map(([name, label, digits]) => input(name, label, Number(c[name]).toFixed(digits))).join("") +
+    (part === "Brain" ? brain : "")).join("");
   box.innerHTML = html;
   const layers = box.querySelector('[name="layers"]');
   if (layers) layers.addEventListener("input", () =>
@@ -1824,13 +1827,15 @@ function ruleRow(rule) {
 
 function geneRows(rules, means) {  // one row a gene: what it is, lowest – highest, what a newcomer gets
   const genes = [...new Set(rules.map((r) => r.name.split(".")[1]))];
-  return genes.map((gene) => {
+  return GENE_CATEGORIES.map((part) => `<tr class="gene-cat"><th colspan="4">${part}</th></tr>` +
+    genes.filter((gene) => geneCategory(gene) === part).map(geneRow).join("")).join("");
+  function geneRow(gene) {
     const own = (part) => rules.find((r) => r.name === `gene.${gene}.${part}`);
     const box = (part) => own(part) ? `${ruleInput(own(part))}` : "";
     const newcomer = own("start") ? box("start") : `${box("new_low")} – ${box("new_high")}`;
     return `<tr><td class="name">${own("low").words.split(":")[0]}</td>${meaningCell(means[gene] || "", `gene.${gene}`, geneExample(gene))}
       <td>${box("low")} – ${box("high")}</td><td>${newcomer}<span class="error"></span></td></tr>`;
-  }).join("");
+  }
 }
 
 async function drawRules() {
@@ -1954,6 +1959,17 @@ document.getElementById("tab-make").addEventListener("click", () => show("make")
 // ---- Make a creature (the owner, 2026-11-27: "play with genes and see how the creature will look like and spawn it
 // if I wish in map where ever I click"): a slider for every gene, the body they make, and Place it ----
 const RULE_GENE = { fear_of_death: "fear", love_of_babies: "love", learns_from_others: "learns" };  // the rules' names
+// A gene's category (Body, Brain, Behavior, Mutations) by its creature's or its rules' name, from Live's list (one place).
+function geneCategory(gene) {
+  for (const [part, tiles] of LIVE_GROUPS.find(([name]) => name === "Genes")[1]) {
+    for (const [tile] of tiles) {
+      const name = TILE_GENES[tile] || tile;
+      if (gene === name || gene === RULE_GENE[name]) return part;
+    }
+  }
+  return null;
+}
+const GENE_CATEGORIES = ["Body", "Brain", "Behavior", "Mutations"];
 let made = null;  // {run, limit, genes: {name: value}, layers, neurons: [..]}: the sliders' creature
 let placingNow = null;  // {run, genes, brain} while the owner places it in the world
 let makeFrom = null;  // a species to start Make from (Bring it back on an extinct species' card)
@@ -2027,15 +2043,17 @@ function drawMakeSliders() {
   const { limit } = made, copied = document.getElementById("make-brain").value !== "new";
   const row = (name, label, shown, value, lo, hi, step, locked) => `<label>${label}<b data-shows="${name}">${shown}</b>
     <input type="range" data-gene="${name}" min="${lo}" max="${hi}" step="${step}" value="${value}"${locked ? " disabled" : ""}></label>`;
-  let html = GENE_BOXES.map(([name, label, digits]) => name === "learning_speed"  // a slider in tenfold steps
+  const slider = ([name, label, digits]) => name === "learning_speed"  // a slider in tenfold steps
     ? row(name, label, made.genes[name].toPrecision(2), Math.log10(made.genes[name]), Math.log10(limit(name, "low")),
           Math.log10(limit(name, "high")), 0.01, false)
     : row(name, label, made.genes[name].toFixed(digits), made.genes[name], limit(name, "low"), limit(name, "high"),
-          digits ? 10 ** -digits : 1, false)).join("");
+          digits ? 10 ** -digits : 1, false);
   const why = copied ? " (the copied brain's own)" : "";
-  html += row("layers", `Brain layers${why}`, made.layers, made.layers, limit("layers", "low"), limit("layers", "high"), 1, copied);
-  html += made.neurons.map((n, i) => row(`neurons${i}`, `Neurons in layer ${i + 1}${why}`, n, n, limit("neurons", "low"),
-                                         limit("neurons", "high"), 1, copied)).join("");
+  const brain = row("layers", `Brain layers${why}`, made.layers, made.layers, limit("layers", "low"), limit("layers", "high"), 1, copied) +
+    made.neurons.map((n, i) => row(`neurons${i}`, `Neurons in layer ${i + 1}${why}`, n, n, limit("neurons", "low"),
+                                   limit("neurons", "high"), 1, copied)).join("");
+  const html = GENE_CATEGORIES.map((part) => `<h4 class="gene-cat">${part}</h4>` +
+    GENE_BOXES.filter(([name]) => geneCategory(name) === part).map(slider).join("") + (part === "Brain" ? brain : "")).join("");
   const box = document.getElementById("make-sliders");
   box.innerHTML = html;
   box.querySelectorAll("input[data-gene]").forEach((input) => input.addEventListener("input", () => {
@@ -2466,16 +2484,12 @@ function speciesCard(id) {
     ["gave rise to", daughters.length ? daughters.join(", ") : "none yet"],
     ["what it is", `${eats(g)} (grass gut ${n(g.grass_gut)}, meat gut ${n(g.meat_gut)}); ${lives(g) === "both" ? "lives on land and in water" : `a ${lives(g)}`} (gills ${n(g.gills)}, lungs ${n(g.lungs)})${inWater(f) ? `; ${inWater(f)}` : ""}`],
     ["how smart", `earns ${n(f.smart)} energy for each 1 it spends; steers to food it sees ${f.to_food === null || f.to_food === undefined ? "-" : Math.round(f.to_food * 100) + " %"} of its moves`],
-    ["brain", `${range(f.layers, 1)} layers, ${range(f.neurons, 0)} neurons (smallest · typical · largest); learns at ${(g.learning_speed || 0).toPrecision(2)}`],
-    ["learning", `patience ${n(g.patience, 3)}, credit ${n(g.credit)}, caution ${n(g.caution)}, curiosity ${n(g.curiosity, 3)}, passes ${n(g.passes, 1)}`],
-    ["body", `speed ${n(g.speed)}, stamina ${n(g.stamina)}, reserve ${n(g.reserve)}, strike ${n(g.strike)}, healing ${n(g.healing)}`],
-    ["size", `${range(f.size)} (smallest · typical · largest); tank ${n(f.tank, 0)}; runs ${n(f.speed)} a step`],
-    ["armour, stealth", `armour ${n(g.armour)}, stealth ${n(g.stealth)}`],
-    ["eyesight", `${Math.round(g.eye_pixels || 0)} pixels sharp, ${n(g.vision_width, 0)}° wide, sees ${n(g.vision_reach, 1)} far`],
-    ["hearing", `hears ${n(g.hearing, 1)} far`],
-    ["calls, kin", `${n(g.calls, 1)} calls; cares for kin ${n(g.kin)}`],
-    ["feelings", `fear of death ${n(g.fear, 1)}, love of babies ${n(g.love, 1)}, learns from others ${n(g.learns)}`],
-    ["babies", `babies born ${s.births || 0}; each changes ${n(g.mutations, 1)} genes by up to ${n((g.mutation_size || 0) * 100, 1)} %`],
+    ["body", `size ${range(f.size)} (smallest · typical · largest); tank ${n(f.tank, 0)}; runs ${n(f.speed)} a step; speed ${n(g.speed)}, stamina ${n(g.stamina)}, reserve ${n(g.reserve)}, strike ${n(g.strike)}, healing ${n(g.healing)}; armour ${n(g.armour)}, stealth ${n(g.stealth)}`],
+    ["body: senses", `${Math.round(g.eye_pixels || 0)} pixels sharp, ${n(g.vision_width, 0)}° wide, sees ${n(g.vision_reach, 1)} far; hears ${n(g.hearing, 1)} far`],
+    ["brain", `${range(f.layers, 1)} layers, ${range(f.neurons, 0)} neurons (smallest · typical · largest); learns at ${(g.learning_speed || 0).toPrecision(2)}; patience ${n(g.patience, 3)}, credit ${n(g.credit)}, caution ${n(g.caution)}, curiosity ${n(g.curiosity, 3)}, passes ${n(g.passes, 1)}`],
+    ["behavior", `fear of death ${n(g.fear, 1)}, love of babies ${n(g.love, 1)}, cares for kin ${n(g.kin)}, learns from others ${n(g.learns)}; ${n(g.calls, 1)} calls`],
+    ["mutations", `each baby changes ${n(g.mutations, 1)} genes by up to ${n((g.mutation_size || 0) * 100, 1)} %`],
+    ["babies", `${s.births || 0} born`],
     ["lives", `typical age ${n(f.age, 0)}, oldest ${f.oldest ?? "-"}, ${f.generations ?? "-"} generations deep`],
     ["deaths", `died of hunger ${d.hunger || 0}, hunted ${d.attack || 0}, old age ${d.age || 0}`],
     ["changed most", changed.length ? changed.map(([k, v]) => `${k} ${v > 0 ? "+" : ""}${n(v)}`).join(", ") : "nothing yet"],
@@ -2554,10 +2568,10 @@ function creatureDrawer(id) {
     ["health", `${Math.round((c.health ?? 1) * 100)} % of its most; heals ${n(c.healing)} (Healing)`],
     ["body", `size ${n(c.size)}; speed ${n(c.speed)}, stamina ${n(c.stamina)}, reserve ${n(c.reserve)}, strike ${n(c.strike)}; armour ${n(c.armour)}, stealth ${n(c.stealth)}`],
     ["eats, lives", `${eats(c)} (grass gut ${n(c.grass_gut)}, meat gut ${n(c.meat_gut)}); ${home === "both" ? "land and water" : home} (gills ${n(c.gills)}, lungs ${n(c.lungs)})`],
-    ["senses", `${c.eye_pixels} pixels sharp, ${n(c.vision_width, 0)}° wide, sees ${n(c.vision_reach, 1)} far, hears ${n(c.hearing, 1)} far`],
-    ["mind", `${c.layers} layers, ${c.neurons} neurons${c.learning_speed ? `, learns at ${Number(c.learning_speed).toPrecision(2)}` : ""}; fear ${n(c.fear_of_death, 1)}, love ${n(c.love_of_babies, 1)}, learns from others ${n(c.learns_from_others)}`],
-    ["voice, kin", `${c.calls} calls; cares for kin ${n(c.kin)}`],
-    ["learning", c.patience == null ? "-" : `patience ${n(c.patience, 3)}, credit ${n(c.credit)}, caution ${n(c.caution)}, curiosity ${n(c.curiosity, 3)}, passes ${c.passes}`],
+    ["body: senses", `${c.eye_pixels} pixels sharp, ${n(c.vision_width, 0)}° wide, sees ${n(c.vision_reach, 1)} far, hears ${n(c.hearing, 1)} far`],
+    ["brain", `${c.layers} layers, ${c.neurons} neurons${c.learning_speed ? `, learns at ${Number(c.learning_speed).toPrecision(2)}` : ""}${c.patience == null ? "" : `; patience ${n(c.patience, 3)}, credit ${n(c.credit)}, caution ${n(c.caution)}, curiosity ${n(c.curiosity, 3)}, passes ${c.passes}`}`],
+    ["behavior", `fear of death ${n(c.fear_of_death, 1)}, love of babies ${n(c.love_of_babies, 1)}, cares for kin ${n(c.kin)}, learns from others ${n(c.learns_from_others)}; ${c.calls} calls`],
+    ["mutations", `each baby changes ${c.mutations} genes by up to ${n((c.mutation_size || 0) * 100, 1)} %`],
   ];
   if (fresh || drawer.dataset.id !== String(id)) {
     drawer.dataset.id = String(id);

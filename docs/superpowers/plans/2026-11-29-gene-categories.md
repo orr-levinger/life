@@ -25,14 +25,22 @@ Every gene in exactly one category, in every place.
 
 **Files:** `src/viewer.html`. Tests: `tests/test_gene_categories.py` (new), `tests/test_live_groups.py`.
 
-- [ ] Step 1: tests first: `LIVE_GROUPS` Genes = Body, Brain, Behavior, Mutations with the spec's genes, every gene of
+- [x] Step 1: tests first: `LIVE_GROUPS` Genes = Body, Brain, Behavior, Mutations with the spec's genes, every gene of
   `GENE_TILES` once; `geneCategory` gives each gene's; the Rules table, `drawMakeSliders`, `drawGenes`, `speciesCard`
   and `creatureDrawer` group by it. Run → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_gene_categories tests.test_live_groups
+  Done: FAIL (Live's genes were Body, Senses, Brain, Feelings, Babies; no `geneCategory`).
+- [x] Step 2: the changes. Run `python -m unittest tests.test_gene_categories tests.test_live_groups
   tests.test_history_groups tests.test_viewer` → OK; the page parses (`node --check`).
-- [ ] Step 3: a half-size check world: Live, Rules, Make and a species card show the four (screenshots; the pane
+  Done: `Ran 159 tests` with two older tests holding the old headings ("Senses", "Feelings", "eyesight"), moved to the
+  four: `Ran 143 tests … OK`; parses.
+- [x] Step 3: a half-size check world: Live, Rules, Make and a species card show the four (screenshots; the pane
   closed); `python scripts/run_tests.py` → OK (or each file alone, said plainly); commit "Genes in four categories".
   Pushed when the owner says so.
+  Done: `20261129-192927-1-learning`: Live's genes Body, Brain, Behavior, Mutations; the Rules table the four, all 31
+  genes in them (the two brain-weights rules after, as before); Make's sliders the four; the species card and the
+  drawer: body, body: senses, brain, behavior, mutations. Screenshots `scratchpad/shots/categories-live.jpg`,
+  `categories-rules.jpg`, `categories-make.jpg`; the pane closed. run_tests over 300 s, no failure among the files that
+  ended; the rest alone OK (`test_evolve_runs` 22, `test_saves` 22, `test_viewer` 132, `test_world_rules` 75, ...).
 
 ## Must be completed to mark this as done
 

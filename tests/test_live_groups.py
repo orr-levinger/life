@@ -72,8 +72,8 @@ class TestThePageDrawsThreeGroups(unittest.TestCase):
 
     def test_the_groups_in_order(self):
         table = self.groups()
-        heads = [table.index(f'"{name}"') for name in ("World", "Intelligence and creatures", "Genes", "Body", "Senses",
-                                                       "Brain", "Feelings", "Babies")]
+        heads = [table.index(f'"{name}"') for name in ("World", "Intelligence and creatures", "Genes", "Body", "Brain",
+                                                       "Behavior", "Mutations")]  # the four categories (2026-11-29)
         self.assertEqual(heads, sorted(heads))
 
     def test_every_gene_is_under_genes(self):

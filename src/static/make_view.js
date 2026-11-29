@@ -25,14 +25,23 @@ export function makeBodyView(container, height = 560) {
     renderer.setSize(w, height, false);
     camera.aspect = w / height; camera.updateProjectionMatrix();
   };
+  let open = true;
+  const close = () => {  // gives the browser its 3D drawing surface back: it keeps about 16 and takes the oldest (the
+    // planet's) when more are asked for (the white screen, 2026-11-29); dispose() alone frees the models, not the surface
+    if (!open) return;
+    open = false;
+    controls.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
+  };
   const frame = () => {
-    if (!renderer.domElement.isConnected) return renderer.dispose();  // Make closed for good: nothing left to draw
+    if (!open) return;
+    if (!renderer.domElement.isConnected) return close();  // its place was emptied: nothing left to draw
     fit(); controls.update(); renderer.render(scene, camera);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 
   return {
+    close() { close(); },
     show(c, most) {  // c: the creature's genes (its size among them); most: the biggest size the world allows
       if (body) scene.remove(body);
       body = bodyOf(c); body.scale.setScalar(c.size ?? 1); body.rotation.y = -0.75; scene.add(body);

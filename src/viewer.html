@@ -1280,7 +1280,7 @@ function paint() {
   const picture = watching.cur;
   if (!picture || !window.Planet) return;
   const t = watching.prev ? Math.min(1, (performance.now() - watching.curAt) / watching.span) : 1;
-  if (!planetMade) {
+  if (!planetMade || Planet.lost()) {  // made anew when the browser took its 3D surface (the white screen, 2026-11-29)
     Planet.makePlanet(document.getElementById("watch-planet"), { onPick: (id) => {
       const c = id === null || !watching || !watching.cur ? null : watching.cur.creatures.find((x) => x.id === id);
       follow(c ? c.id : null, c ? `creature ${c.id} (generation ${c.generation})` : "");
@@ -1928,7 +1928,10 @@ let madeView = null;  // Make's live body: drawn at its size, orbited by a drag 
 function drawMadeBody() {
   if (!window.Planet || !made) return;
   const box = document.getElementById("make-body");
-  if (!madeView || !box.contains(madeView.canvas)) madeView = { ...Planet.makeBodyView(box, MADE_PX), canvas: box.firstChild };
+  if (!madeView || !box.contains(madeView.canvas)) {
+    madeView?.close();  // the old view gives its 3D surface back
+    madeView = { ...Planet.makeBodyView(box, MADE_PX), canvas: box.firstChild };
+  }
   const g = madeGenes();
   madeView.show({ ...g, brain: g.neurons }, made.limit("size", "high"));  // each layer's own neurons
   drawPrice();
@@ -2299,6 +2302,7 @@ function speciesCard(id) {
       actions.innerHTML = '<button type="button" class="act copy-species">Copy to Make</button>';
       actions.querySelector(".copy-species").addEventListener("click", () => { makeFrom = id; show("make"); });
     }
+    speciesView3d?.close();  // the last species' view gives its 3D surface back
     speciesView3d = window.Planet && s.now ? Planet.makeBodyView(card.querySelector(".sp-body-view"), 320) : null;
     if (speciesView3d) speciesView3d.show(typicalGenes(s.now), biggestAlive());
   }
@@ -2375,6 +2379,7 @@ function creatureDrawer(id) {
       follow(id, null);
     });
     drawer.querySelector(".copy-it").addEventListener("click", () => { makeFromCreature = c; show("make"); });
+    creatureView3d?.close();  // the last creature's view gives its 3D surface back
     creatureView3d = window.Planet ? Planet.makeBodyView(drawer.querySelector(".sp-body-view"), 300) : null;
     if (creatureView3d) creatureView3d.show({ ...c, brain: c.brain }, biggestAlive());
   }

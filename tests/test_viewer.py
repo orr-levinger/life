@@ -1329,5 +1329,31 @@ class TestControlRoom(unittest.TestCase):
             self.assertIn(words, page)
 
 
+class TestThreeDSurfaces(unittest.TestCase):
+    """The white screen (2026-11-29, after "Follow in Live"): a browser keeps about 16 3D drawing surfaces and takes the
+    oldest, the planet's, when more are asked for; each body view asked for one and never gave it back."""
+    SRC = Path(__file__).resolve().parent.parent / "src"
+
+    def read(self, name):
+        return (self.SRC / name).read_text(encoding="utf-8")
+
+    def test_a_body_view_gives_its_surface_back(self):
+        view = self.read("static/make_view.js")
+        self.assertIn("forceContextLoss()", view)
+        self.assertRegex(view, r"close\(\)\s*\{")  # the page closes the view it replaces
+
+    def test_each_place_closes_the_view_it_replaces(self):
+        page = self.read("viewer.html")
+        for name in ("speciesView3d", "creatureView3d", "madeView"):
+            self.assertIn(f"{name}?.close()", page, name)
+
+    def test_the_planet_is_made_anew_when_its_surface_is_taken(self):
+        planet = self.read("static/planet.js")
+        self.assertIn('"webglcontextlost"', planet)
+        self.assertIn("export function lost()", planet)
+        self.assertIn("forceContextLoss()", planet)  # a planet made again gives the old one's surface back
+        self.assertIn("Planet.lost()", self.read("viewer.html"))
+
+
 if __name__ == "__main__":
     unittest.main()

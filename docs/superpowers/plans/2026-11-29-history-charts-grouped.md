@@ -19,8 +19,8 @@ its average and hover; the Genes group follows Live's gene headings (`LIVE_GROUP
 
 **Spec:** `docs/superpowers/specs/2026-11-29-history-charts-grouped-design.md`. Approved by the owner, 2026-11-29:
 "Approved, build it" (after the spec, the plan and the mockup). Amended the same day (Tasks 2, 3, 4 and 6: the white
-screen, Live's line and the tree, Performance and each species' history; the old Task 2 is now Task 5), for the
-owner's approval.
+screen, Live's line and the tree, Performance and each species' history; the old Task 2 is now Task 5); approved by the owner:
+"Go".
 
 ## Global Constraints
 
@@ -59,13 +59,20 @@ A scoreboard of before still reads and resumes; `/genes` never sends more than `
 
 **Files:** `src/static/make_view.js`, `src/static/planet.js`, `src/viewer.html`. Tests: `tests/test_viewer.py`.
 
-- [ ] Step 1: tests first: a body view gives its drawing surface back when it closes (`forceContextLoss` in
+- [x] Step 1: tests first: a body view gives its drawing surface back when it closes (`forceContextLoss` in
   `make_view.js`'s close); the Species card, the creature drawer and Make each close the view they replace; the planet
   listens for `webglcontextlost` and is made anew. Run → FAIL. Then, in the browser pane on a check world, before the
   fix: 25 creature drawers then Follow in Live → white (the failing case, screenshot).
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_viewer` → OK; in the browser pane: 30 creature drawers
+  Done: FAIL (no `forceContextLoss()` in `make_view.js`, no `?.close()`, no `webglcontextlost`); the browser case was
+  reproduced on this code before the fix: 25 drawers made 26 surfaces, 10 taken, then the planet's (white, a broken
+  image: `scratchpad/shots/white-before.jpg`).
+- [x] Step 2: the changes. Run `python -m unittest tests.test_viewer` → OK; in the browser pane: 30 creature drawers
   then Follow in Live → the planet draws (screenshot); the live WebGL surfaces counted stay at most 5.
-- [ ] Step 3: commit "Body views give their 3D surface back".
+  Done: `Ran 129 tests … OK`. Browser pane, a check world: 30 creature drawers made 32 surfaces and gave 29 back, 2 live
+  (the species card's and the drawer's) besides the planet; the planet not lost; Follow in Live draws
+  (`scratchpad/shots/white-after.jpg`). The planet's surface taken by hand (`WEBGL_lose_context`): a new planet canvas,
+  drawing, within 2 seconds.
+- [x] Step 3: commit "Body views give their 3D surface back".
 
 ### Task 3: Live without the energy line; the tree hides the extinct (amendment, 2026-11-29)
 

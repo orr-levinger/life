@@ -187,6 +187,8 @@ const foodKind = (f) => (f.critter === "land" ? "critter" : f.critter === "water
 
 // ---------- making the planet
 export function makePlanet(container, { onPick } = {}) {
+  if (state) { state.controls.dispose(); state.renderer.dispose(); state.renderer.forceContextLoss(); }  // the planet
+  // made before gives its 3D drawing surface back (the browser keeps only about 16)
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   container.innerHTML = "";
@@ -204,6 +206,9 @@ export function makePlanet(container, { onPick } = {}) {
             food: {}, beasts: new THREE.Group(), herd: new THREE.Group(), batches: new Map(), marks: new THREE.Group(), follow: null, view: "above", picture: null,
             dragged: false };
   scene.add(state.beasts, state.herd, state.marks);
+  const mine = state;
+  renderer.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); mine.lost = true; });  // the
+  // browser took its surface (too many 3D views at once): the page makes the planet anew (lost())
   const size = () => {
     const w = container.clientWidth || 800, h = container.clientHeight || 500;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -223,6 +228,8 @@ function pick(event) {
   if (state.onGround) return state.onGround(event);  // placing the owner's creature: the click is for the ground
   if (state.onPick) state.onPick(creatureAt(event));
 }
+// Whether the planet must be made anew: none yet, or the browser took its 3D drawing surface.
+export function lost() { return !state || !!state.lost; }
 // While the owner places a creature, each click on the planet goes to `onGround` (null: clicks pick creatures again).
 export function placing(onGround) { if (state) state.onGround = onGround; }
 

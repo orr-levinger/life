@@ -93,6 +93,11 @@
   #make-page select { background: var(--page); border: 1px solid var(--grid); border-radius: 6px; padding: 2px 6px;
                       max-width: 100%; text-overflow: ellipsis; }  /* a long Latin name never widens the page */
   #placing { display: flex; gap: 10px; align-items: center; padding: 6px 0; font-size: 13px; }
+  #make-price { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; margin-top: 10px; font-size: 13px; }
+  #make-price table { width: 100%; border-collapse: collapse; } #make-price h3 { font-size: 13px; margin: 6px 0; }
+  #make-price td, #make-price th { padding: 3px 6px; border-bottom: 1px solid var(--grid); text-align: right; }
+  #make-price td:first-child, #make-price th:first-child { text-align: left; } #make-price th { color: var(--muted); font-weight: 400; }
+  #make-price tr.sum td { font-weight: 600; } #make-price .share { color: var(--muted); }
   #species-page { display: flex; flex-direction: column; gap: 12px; }
   #species-page .panel { border: 1px solid var(--grid); border-radius: 8px; background: var(--surface); padding: 10px 14px; min-width: 0; }
   #species-page h2 { font-size: 15px; margin: 0 0 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -232,6 +237,7 @@
 <section id="rules-page" hidden></section>
 <section id="make-page" hidden>
   <div class="panel"><h2>Its body <small>as the world draws it</small></h2><div id="make-body"></div>
+    <div id="make-price"></div>
     <label>Brain <select id="make-brain" aria-label="Its brain">
       <option value="new">a new, empty brain: it learns from zero</option>
       <option value="smartest">a copy of the smartest creature alive now</option>
@@ -1875,6 +1881,41 @@ function drawMadeBody() {
   if (!madeView || !box.contains(madeView.canvas)) madeView = { ...Planet.makeBodyView(box, MADE_PX), canvas: box.firstChild };
   const g = madeGenes();
   madeView.show({ ...g, brain: g.neurons }, made.limit("size", "high"));  // each layer's own neurons
+  drawPrice();
+}
+
+// What the made creature costs a step and can do, by the running world's rules now: the world's own numbers
+// (src/price.py), asked again a moment after the last slider moved (the owner, 2026-11-29: "add a table that shows me
+// how much a step in the world will cost for each action").
+let priceTimer = null, priceAsked = 0;
+function drawPrice() {
+  clearTimeout(priceTimer);
+  priceTimer = setTimeout(async () => {
+    const asked = ++priceAsked, box = document.getElementById("make-price");
+    let p;
+    try { p = await send("/price", { run: made.run, genes: madeGenes() }); } catch (problem) { box.textContent = problem.message; return; }
+    if (asked !== priceAsked) return;  // a newer one is on its way
+    const e = (v) => (v === null || v === undefined ? "-" : v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toFixed(3));
+    const L = p.land, W = p.water, total = L.living.total;
+    const parts = Object.keys(L.living).filter((k) => k !== "total" && L.living[k] > 1e-9);
+    const row = (name, land, water, share = "") => `<tr><td>${name}</td><td>${land}</td><td>${water}</td><td class="share">${share}</td></tr>`;
+    const costs = `<h3>A step costs (energy)</h3><table><tr><th></th><th>on land</th><th>in water</th><th>share</th></tr>` +
+      parts.map((k) => row(`living: ${k}`, e(L.living[k]), e(W.living[k]), `${Math.round((100 * L.living[k]) / total)} %`)).join("") +
+      `<tr class="sum"><td>living, in all</td><td>${e(total)}</td><td>${e(W.living.total)}</td><td></td></tr>` +
+      row(`moving at cruising speed (${e(L.cruise_speed)} a step on land)`, e(L.move_cruise), e(W.move_cruise), "plus living") +
+      row(`moving at top speed (${e(L.top_speed)} a step on land)`, e(L.move_top), e(W.move_top), "plus living") +
+      row("an attack, hit or miss", e(p.attack_cost), e(p.attack_cost), "plus living") +
+      row("eating at nothing", e(p.eat_miss), e(p.eat_miss), "plus living") + "</table>";
+    const can = `<h3>It can</h3><table>` +
+      `<tr><td>tank</td><td>${e(p.tank)} energy</td></tr>` +
+      `<tr><td>a full tank lasts, standing</td><td>${Math.round(L.standing_steps)} steps on land, ${Math.round(W.standing_steps)} in water</td></tr>` +
+      `<tr><td>speed</td><td>cruise ${e(L.cruise_speed)}, top ${e(L.top_speed)} on land; ${e(W.cruise_speed)} / ${e(W.top_speed)} in water</td></tr>` +
+      `<tr><td>sprints</td><td>${p.sprint_steps} steps, then as many to rest</td></tr>` +
+      `<tr><td>a hit takes</td><td>${e(p.hit)}${p.strike_hit > p.hit ? `; a strike ${e(p.strike_hit)}, lunging ${e(p.lunge)}, then ${Math.round(p.strike_rest)} steps' rest` : ""}</td></tr>` +
+      `<tr><td>a bite eats</td><td>${e(p.bite)} at most</td></tr>` +
+      `<tr><td>senses</td><td>sees ${e(p.sees)} far, ${Math.round(p.sees_width)}° wide, ${p.eye_pixels} pixels; hears ${e(p.hears)} far</td></tr></table>`;
+    box.innerHTML = `<div>${costs}</div><div>${can}</div>`;
+  }, 150);
 }
 
 document.getElementById("make-brain").addEventListener("change", () => { if (made) drawMakeSliders(); });

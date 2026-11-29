@@ -1121,6 +1121,20 @@ class TestControlRoom(unittest.TestCase):
         page, _ = self.page_files()
         self.assertIn("Planet.makeBodyView(", self.function_of(page, "function speciesCard("))  # big and orbitable (2026-11-29)
 
+    def test_make_shows_what_it_costs_and_can_do(self):  # the owner, 2026-11-29
+        page, _ = self.page_files()
+        self.assertIn('id="make-price"', page)
+        drawn = self.function_of(page, "function drawPrice(")
+        for words in ('"/price"', "living", "move_cruise", "attack_cost", "standing_steps"):
+            self.assertIn(words, drawn)
+        self.assertIn("drawPrice(", self.function_of(page, "function drawMadeBody("))  # redrawn as a gene moves
+
+    def test_the_viewer_prices_a_creature(self):
+        name = self.running_world()
+        status, answer = self.server.post("/price", {"run": name, "genes": {"size": 2.0, "neurons": [16]}})
+        self.assertEqual(status, 200)
+        self.assertGreater(answer["land"]["living"]["total"], 0.0)
+
     def test_the_species_page_is_one_dashboard(self):
         """The owner, 2026-11-29: "one dashboard where I can manage and see all the existing living creatures and their
         tree and their stats"; the tree zooms and moves; each species' growth; each creature's drawer."""

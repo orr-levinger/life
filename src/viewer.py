@@ -26,6 +26,7 @@ from .control import (HUNTERS, MODES, WATCH_LEASE, Control, knob_values, new_run
                       settings_from, watch_speed_from, write_control, write_json)
 from .dial import KNOBS, value
 from .evolve import SPECIES
+from .price import price
 from .saves import FIRST_PLANET, FLAT_WORLD, SaveError, save_format, save_header, save_path, saves_of
 from .rules import COST_NAMES, EDITABLE_GENES, GENE_MEANS, GROUPS, RULES, check, check_genes, means, starting_rules
 from .scoreboard import OLDER_LAYOUTS, ROW_KEYS, read_rows
@@ -206,6 +207,13 @@ class Controls:
         made by older code, which writes none)."""
         numbers = self._run_folder(name) / "now.json"
         return numbers.read_bytes() if numbers.exists() else b"null"
+
+    def price(self, body: Dict) -> Dict:
+        """What a creature of Make's genes costs and can do in a running world, by that world's rules now (src/price.py)."""
+        genes = body.get("genes")
+        if not isinstance(genes, dict):
+            raise Refused(400, "genes must map each gene to its value")
+        return price(genes, self._world_rules(self._run_folder(body.get("run"))))
 
     def alive(self, name: Optional[str]) -> bytes:
         """Every living creature of a world (it writes them every few seconds); null before the first list."""
@@ -497,7 +505,8 @@ def make_server(folder: Path, port: int, launch: Launch = _launch) -> ThreadingH
                 self._raw(200, body, "text/html; charset=utf-8")
 
         def do_POST(self) -> None:
-            actions = {"/start": controls.start, "/control": controls.control, "/next-rules": controls.next_rules}
+            actions = {"/start": controls.start, "/control": controls.control, "/next-rules": controls.next_rules,
+                       "/price": controls.price}
             try:
                 if self.path not in actions:
                     raise Refused(404, f"no such request: {self.path}")

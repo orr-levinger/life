@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, Any, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Optional, Sequence, Tuple
 
 
 import numpy as np
@@ -245,17 +245,45 @@ class Creature:
             self._call(*param, world)
         else:
             raise ValueError(f"unknown action {kind!r}")
-        cost = world.cost
-        living = (cost("step_cost") * body.living_scale(self.size)  # weight^0.75: a bigger body pays more, less than its weight
-                  * (1.0 + self.stamina) * (1.0 + 0.3 * self.strike)  # endurance and jaw muscles to keep
-                  * (1.0 + self.stealth * cost("stealth_cost"))  # and stealth costs
-                  * (1.0 + self.armour * cost("armour_cost"))  # and armour costs
-                  * (1.0 + (self.grass_gut + self.meat_gut) * cost("gut_cost"))  # and its guts
-                  * (1.0 + (self.gills + self.lungs) * cost("breath_cost"))  # and its gills and lungs
-                  + cost("vision_cost") * self.vision_area() + cost("hearing_cost") * self.hearing_area()
-                  + cost("neuron_cost") * self.neurons + cost("pixel_cost") * self.eye_pixels) * self._home_factor(world)  # and each neuron; by where it is
+        living = self.living_parts(world)["total"]
         self.energy = min(self.energy - living, self.max_energy)
         self._spend(living, world)
+
+    def living_parts(self, world: Any) -> Dict[str, float]:
+        """A step of living, as its parts (what Make shows) and their total (what the world takes): the body by
+        weight^0.75 (a bigger body pays more, less than its weight), × endurance and jaw muscles to keep, × stealth,
+        × armour, × its guts, × its gills and lungs; then its eyes, ears, neurons and eye pixels; all × where it is."""
+        cost = world.cost
+        total = cost("step_cost") * body.living_scale(self.size)
+        parts = {"body": total}
+        for name, factor in (("stamina", 1.0 + self.stamina), ("strike", 1.0 + 0.3 * self.strike),
+                             ("stealth", 1.0 + self.stealth * cost("stealth_cost")),
+                             ("armour", 1.0 + self.armour * cost("armour_cost")),
+                             ("guts", 1.0 + (self.grass_gut + self.meat_gut) * cost("gut_cost")),
+                             ("gills and lungs", 1.0 + (self.gills + self.lungs) * cost("breath_cost"))):
+            grown = total * factor
+            parts[name], total = grown - total, grown
+        for name, extra in (("eyes", cost("vision_cost") * self.vision_area()),
+                            ("ears", cost("hearing_cost") * self.hearing_area()),
+                            ("brain", cost("neuron_cost") * self.neurons), ("eye pixels", cost("pixel_cost") * self.eye_pixels)):
+            parts[name], total = extra, total + extra
+        home = self._home_factor(world)
+        return {**{name: part * home for name, part in parts.items()}, "total": total * home}
+
+    def move_cost(self, distance: float, cruise: float, home: float, world: Any) -> float:
+        """What moving `distance` in a step costs: by its weight^0.68, faster than cruising costs more, priced where it
+        starts (`home`), and its fat to carry."""
+        sprint = max(1.0, distance / max(cruise, 1e-9)) ** world.cost("sprint_power")
+        return (distance * world.cost("move_cost") * body.moving_scale(self.size) * sprint * home  # weight^0.68
+                * (1.0 + 0.5 * self.reserve))
+
+    def lunge(self) -> float:
+        """How far a strike lunges first: up to 3 body lengths, by its strike."""
+        return 3.0 * self.strike * 2.0 * self.radius
+
+    def hit(self, world: Any, striking: bool) -> float:
+        """What its hit takes before armour: a strike × (1 + 2 × its strike)."""
+        return self.attack_damage(world) * ((1.0 + 2.0 * self.strike) if striking else 1.0)
 
     def _home_factor(self, world: World) -> float:
         """What its gills and lungs make of its moving and living costs where it is: less in water by its gills, more
@@ -325,9 +353,7 @@ class Creature:
             return
         self.p = to
         self.moved = distance > 0  # a step that went somewhere makes a sound
-        sprint = max(1.0, distance / max(cruise, 1e-9)) ** world.cost("sprint_power")  # faster than cruising costs more
-        cost = (distance * world.cost("move_cost") * body.moving_scale(self.size) * sprint * home  # weight^0.68
-                * (1.0 + 0.5 * self.reserve))  # its fat to carry
+        cost = self.move_cost(distance, cruise, home, world)
         if distance > cruise + 1e-12:
             self.sprinted += 1
             if self.sprinted >= self.sprint_steps():
@@ -346,7 +372,7 @@ class Creature:
         self._spend(self.attack_cost(world), world)
         reach = (self.radius + target.radius) * self.rules["reach"]
         striking = self.strike > 0 and not self.strike_rest
-        lunge = 3.0 * self.strike * 2.0 * self.radius if striking else 0.0  # up to 3 body lengths, in the same step
+        lunge = self.lunge() if striking else 0.0  # in the same step
         away = float(arc(self.p, target.p, world.radius))
         if target not in world.creatures or target.energy <= 0 or away > reach + lunge:
             self.last_action = "ATTACK_MISS"
@@ -355,7 +381,7 @@ class Creature:
             share = (away - 0.95 * reach) / away  # just inside reach
             p = (1.0 - share) * self.p + share * target.p
             self.p = p / np.linalg.norm(p)
-        damage = self.attack_damage(world) * ((1.0 + 2.0 * self.strike) if striking else 1.0)
+        damage = self.hit(world, striking)
         if striking:
             self.strike_rest = round(self.rules["strike_rest"])
         taken = min(target.energy, damage * (1.0 - target.armour * self.rules["armour_strength"]))

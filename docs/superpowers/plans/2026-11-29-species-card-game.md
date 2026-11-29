@@ -40,12 +40,20 @@ A bite is counted once, under the eater's species and the food's kind.
 
 **Files:** `src/viewer.html`. Tests: `tests/test_species_card.py`, `tests/test_viewer.py`.
 
-- [ ] Step 1: tests first: `speciesCard` draws the badges, the record, the Performance gauge, the diet ring with the six
+- [x] Step 1: tests first: `speciesCard` draws the badges, the record, the Performance gauge, the diet ring with the six
   kinds, the habitat bars, a stat bar per gene under the four categories, abilities from genes at 0.6 or more; in node,
   `abilities(genes)` gives the chips for a made-up species. Run → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_species_card tests.test_viewer` → OK; the page parses.
-- [ ] Step 3: a half-size check world: a species card (screenshot; the pane closed); `python scripts/run_tests.py` → OK (or
+  Done: FAIL (no `sp-badges`; no `abilities`).
+- [x] Step 2: the changes. Run `python -m unittest tests.test_species_card tests.test_viewer` → OK; the page parses.
+  Done: `Ran 137 tests … OK`; parses. The mockup's icons dropped: the page loads nothing from the internet (no icon
+  font); the abilities and badges are words. Today's text facts stay, folded under "All its details".
+- [x] Step 3: a half-size check world: a species card (screenshot; the pane closed); `python scripts/run_tests.py` → OK (or
   each file alone); commit "The species card as a game card". Pushed when the owner says so.
+  Done: `20261129-221356-1-learning` at step 2,500, species 1: badges (grazer; land and water, 47 % in water;
+  Swimmer), record (294 alive, 245 born, 25 died, 3.07×), Performance 0.15 (hardness 0.22, spread 2.00, survival 0.35),
+  diet over 1,000 steps (grass 52 %, fruit 23 %, algae 20 %, meat 5 %), habitat, 31 gene bars in the four, abilities;
+  `scratchpad/shots/species-card-game.jpg`; stopped, the pane closed. run_tests over 300 s, no failure among the files
+  that ended; the rest alone OK (`test_evolve_runs` 22, `test_saves` 22, `test_viewer` 132, ...).
 
 ## Must be completed to mark this as done
 

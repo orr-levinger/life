@@ -28,12 +28,15 @@ mockup and the pictures: "build it locally start it i want to see it".
 
 **Files:** Modify `src/evolve.py`, `src/rules.py`, `src/viewer.py`. Tests: `tests/test_evolve_runs.py`, `tests/test_viewer.py`.
 
-- [ ] Step 1: tests first: a watched-or-not run writes `alive.json` with every living creature, each with its id,
+- [x] Step 1: tests first: a watched-or-not run writes `alive.json` with every living creature, each with its id,
   species, generation and genes; the viewer serves it at `/alive`. Run → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_evolve_runs tests.test_viewer tests.test_same_world tests.test_rules` → OK.
-- [ ] Step 3: the cost on a full-size world (600 creatures): writing `alive.json` every 3 s, under 2 % of the step
+  Done: FAIL (`No such file … alive.json`; `/alive` not JSON).
+- [x] Step 2: the changes. Run `python -m unittest tests.test_evolve_runs tests.test_viewer tests.test_same_world tests.test_rules` → OK.
+  Done: `Ran 164 tests … OK`; the view's creature and the list's share one `_creature_view` (one place).
+- [x] Step 3: the cost on a full-size world (600 creatures): writing `alive.json` every 3 s, under 2 % of the step
   time; the numbers here.
-- [ ] Step 4: commit "The world writes every living creature".
+  Done: 600 learners, a step 226 ms; `alive.json` 33.8 ms (524 KB) each 3 s: 1.13 % of the time.
+- [x] Step 4: commit "The world writes every living creature".
 
 ### Task 2: The dashboard
 

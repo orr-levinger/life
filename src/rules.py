@@ -181,6 +181,7 @@ RULES = (
     Rule("row_every", "runner", "A row of numbers (a point on the charts) every this many steps", 250.0, 50.0, 5000.0),
     Rule("control_every", "runner", "It looks at the page's changes every this many steps", 25.0, 1.0, 500.0),
     Rule("now_seconds", "runner", "Its live numbers for the tiles at most every this many seconds", 0.5, 0.1, 10.0),
+    Rule("alive_seconds", "runner", "Its list of every living creature at most every this many seconds", 3.0, 0.5, 60.0),
     Rule("auto_target", "auto", "Auto aims at this many alive", 480.0, 10.0, 600.0),
     Rule("auto_hunters_at", "auto", "Auto switches hunters on at this difficulty", 24.0, 0.0, 200.0),
     Rule("auto_every", "auto", "Auto looks every this many steps", 500.0, 100.0, 5000.0),
@@ -383,6 +384,7 @@ MEANS = {
     "row_every": "One row of numbers (one point on the charts) every this many steps.",
     "control_every": "The world checks this page for your changes every this many steps.",
     "now_seconds": "How often the live tiles update, in seconds.",
+    "alive_seconds": "How often the Species page's list of every living creature updates, in seconds.",
     "gene.weights.share": "When the gene a baby changes is its brain weights, this share of the weights changes "
                           "(0.02 = 2 %).",
     "gene.weights.size": "How much each changed weight moves, up or down.",

@@ -100,27 +100,42 @@ def _exam_brains(world: World, sample: Sequence[Creature]) -> List[Any]:
     return [world.learner.current(c.slot) if c.policy == "learner" else c.brain for c in sample]
 
 
+def _creature_view(c: Creature, world: World) -> Dict[str, Any]:
+    """One creature as the page draws and shows it (the watched picture and the list of the living)."""
+    return {"id": c.id, "p": [round(float(v), 6) for v in c.p], "radius": round(c.radius, 3), "size": round(c.size, 3),
+            "energy": round(max(c.energy, 0.0) / c.max_energy, 3),
+            "heading": [round(v, 3) for v in c.intended_vector], "did": c.last_action, "intent": c.intent,
+            "target": c.target, "baby": c.had_baby_at == world.step_count,
+            "generation": c.generation, "age": c.age, "lifespan": c.lifespan,
+            "earned": round(c.earned, 2), "spent": round(c.spent, 2),
+            "facing": [round(float(v), 4) for v in c.facing], "vision_width": round(c.vision_width, 1),
+            "vision_reach": round(c.vision_reach, 2), "hearing": round(c.hearing, 2),
+            "fear_of_death": round(c.fear_of_death, 2), "love_of_babies": round(c.love_of_babies, 2),
+            "learns_from_others": round(c.learns_from_others, 3), "neurons": c.neurons,
+            "layers": c.layers, "moved": c.moved, "bumped": c.bumped, "mutations": c.mutations,
+            "mutation_size": round(c.mutation_size, 4), "grass_gut": round(c.grass_gut, 3), "meat_gut": round(c.meat_gut, 3), "calls": c.calls, "kin": round(c.kin, 3), "gills": round(c.gills, 3), "lungs": round(c.lungs, 3), "stealth": round(c.stealth, 3), "armour": round(c.armour, 3), "speed": round(c.speed, 3), "stamina": round(c.stamina, 3), "reserve": round(c.reserve, 3), "strike": round(c.strike, 3),
+            "call": None if c.called is None else [c.called[0], round(c.called[1], 2)],
+            "brain": world.learner.brain_size(c.slot) if c.policy == "learner" else None,
+            "learning_speed": world.learner.lr(c.slot) if c.policy == "learner" else None}
+
+
+def world_alive(world: World) -> Dict[str, Any]:
+    """Every living creature for the Species page (`alive.json`): as the page draws it, and its species, family, what
+    it ate, its steps in water and its eye (the owner, 2026-11-29: "one dashboard where I can manage and see all the
+    existing living creatures")."""
+    return {"step": world.step_count, "creatures": [{**_creature_view(c, world), "species": c.species,
+                                                     "parent_id": c.parent_id, "eaten": round(c.food_eaten, 2),
+                                                     "in_water": c.in_water, "eye_pixels": c.eye_pixels}
+                                                    for c in world.creatures]}
+
+
 def world_view(world: World, follow: Optional[int] = None) -> Dict[str, Any]:
     """Where everything is, for the page's picture of a watched world; and what the followed one sees (its pixels and
     its ears, as its brain gets them), for the Pixels view."""
     view = {
         "step": world.step_count, "radius": world.radius, "sun": [round(float(v), 6) for v in world.sun()],
         "smallest": world.rules["gene.size.low"] * world.rules["body_radius"],  # the smallest creature's radius
-        "creatures": [{"id": c.id, "p": [round(float(v), 6) for v in c.p], "radius": round(c.radius, 3), "size": round(c.size, 3),
-                       "energy": round(max(c.energy, 0.0) / c.max_energy, 3),
-                       "heading": [round(v, 3) for v in c.intended_vector], "did": c.last_action, "intent": c.intent,
-                       "target": c.target, "baby": c.had_baby_at == world.step_count,
-                       "generation": c.generation, "age": c.age, "lifespan": c.lifespan,
-                       "earned": round(c.earned, 2), "spent": round(c.spent, 2),
-                       "facing": [round(float(v), 4) for v in c.facing], "vision_width": round(c.vision_width, 1),
-                       "vision_reach": round(c.vision_reach, 2), "hearing": round(c.hearing, 2),
-                       "fear_of_death": round(c.fear_of_death, 2), "love_of_babies": round(c.love_of_babies, 2),
-                       "learns_from_others": round(c.learns_from_others, 3), "neurons": c.neurons,
-                       "layers": c.layers, "moved": c.moved, "bumped": c.bumped, "mutations": c.mutations,
-                       "mutation_size": round(c.mutation_size, 4), "grass_gut": round(c.grass_gut, 3), "meat_gut": round(c.meat_gut, 3), "calls": c.calls, "kin": round(c.kin, 3), "gills": round(c.gills, 3), "lungs": round(c.lungs, 3), "stealth": round(c.stealth, 3), "armour": round(c.armour, 3), "speed": round(c.speed, 3), "stamina": round(c.stamina, 3), "reserve": round(c.reserve, 3), "strike": round(c.strike, 3),
-                       "call": None if c.called is None else [c.called[0], round(c.called[1], 2)],
-                       "brain": world.learner.brain_size(c.slot) if c.policy == "learner" else None,
-                       "learning_speed": world.learner.lr(c.slot) if c.policy == "learner" else None} for c in world.creatures],
+        "creatures": [_creature_view(c, world) for c in world.creatures],
         "foods": [{"p": [round(float(v), 6) for v in f.p], "radius": round(f.radius, 3), "fruit": f.fruit, "meat": f.meat,
                    "algae": f.algae, "critter": f.critter, "key": f.key,
                    "heading": None if f.heading is None else [round(float(v), 3) for v in f.heading],
@@ -313,6 +328,7 @@ def _run(args: argparse.Namespace, reporter: Reporter) -> Path:
     recent = deque(maxlen=400)  # the latest rows; Auto measures its rates over the rules' last steps of them
     next_tick = time.perf_counter()  # while watched: when the next step may start
     now_written = -world.rules["now_seconds"]  # when now.json was last written
+    alive_written = -world.rules["alive_seconds"]  # when alive.json was last written
 
     csv_path = out / "scoreboard.csv"
     with open(csv_path, "w", newline="") as f:
@@ -349,6 +365,9 @@ def _run(args: argparse.Namespace, reporter: Reporter) -> Path:
             if step % NOW_EVERY == 0 and time.perf_counter() - now_written >= r["now_seconds"]:  # it never changes the world
                 write_json(out / "now.json", world_now(world))
                 now_written = time.perf_counter()
+            if step % NOW_EVERY == 0 and time.perf_counter() - alive_written >= r["alive_seconds"]:  # never changes it
+                write_json(out / "alive.json", world_alive(world))
+                alive_written = time.perf_counter()
 
             exam_every = round(r["exam_every"])
             if args.species and step % exam_every == 0:  # a measurement only: it never changes the world
@@ -390,6 +409,7 @@ def _run(args: argparse.Namespace, reporter: Reporter) -> Path:
 
 
     write_json(out / "now.json", world_now(world))  # its last numbers
+    write_json(out / "alive.json", world_alive(world))  # and its living
     if world.step_count not in saved and (source is None or world.step_count > source["step"]):
         save()  # stopped, or at its last step
     best = HallOfFame()

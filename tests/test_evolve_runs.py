@@ -60,6 +60,17 @@ class TestEvolveRuns(unittest.TestCase):
         piece.energy = 5.0  # half eaten
         self.assertAlmostEqual(world_view(w)["foods"][-1]["left"], 0.5)
 
+    def test_a_world_writes_every_living_creature(self):  # the Species dashboard (2026-11-29), watched or not
+        with tempfile.TemporaryDirectory() as folder, no_waiting():
+            rows = read_rows(quiet_run(["--seed", "1", "--steps", "50", "--species", "instinct", "--out", folder]))
+            alive = json.loads((Path(folder) / "alive.json").read_text())
+        self.assertEqual(alive["step"], 50)
+        self.assertEqual(len(alive["creatures"]), int(rows[-1]["population"]))
+        one = alive["creatures"][0]
+        for key in ("id", "species", "parent_id", "generation", "size", "energy", "age", "lifespan", "did", "eaten",
+                    "earned", "spent", "in_water", "speed", "strike", "meat_gut", "eye_pixels", "neurons", "p"):
+            self.assertIn(key, one)
+
     def test_watched_world_writes_its_view(self):
         with tempfile.TemporaryDirectory() as folder, no_waiting():
             watched(folder)

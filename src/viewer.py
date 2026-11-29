@@ -207,6 +207,11 @@ class Controls:
         numbers = self._run_folder(name) / "now.json"
         return numbers.read_bytes() if numbers.exists() else b"null"
 
+    def alive(self, name: Optional[str]) -> bytes:
+        """Every living creature of a world (it writes them every few seconds); null before the first list."""
+        living = self._run_folder(name) / "alive.json"
+        return living.read_bytes() if living.exists() else b"null"
+
     def _next_rules(self) -> Dict[str, float]:
         """The owner's changes to the rules of the next new world (kept in the runs folder)."""
         path = self.folder / NEXT_WORLD
@@ -465,13 +470,15 @@ def make_server(folder: Path, port: int, launch: Launch = _launch) -> ThreadingH
                     self._raw(200, controls.water(parse_qs(urlparse(self.path).query).get("run", [None])[0]), "image/png")
                 except Refused as refused:
                     self._send(refused.status, {"error": str(refused)})
-            elif self.path.startswith(("/view", "/saves", "/now", "/rules")):
+            elif self.path.startswith(("/view", "/saves", "/now", "/rules", "/alive")):
                 try:
                     name = parse_qs(urlparse(self.path).query).get("run", [None])[0]
                     if self.path.startswith("/view"):
                         self._raw(200, controls.view(name), "application/json")
                     elif self.path.startswith("/now"):
                         self._raw(200, controls.now(name), "application/json")
+                    elif self.path.startswith("/alive"):
+                        self._raw(200, controls.alive(name), "application/json")
                     elif self.path.startswith("/rules"):
                         self._send(200, controls.rules(name))
                     else:

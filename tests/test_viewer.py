@@ -541,6 +541,13 @@ class TestControlRoom(unittest.TestCase):
         (self.root / name / "now.json").write_text(json.dumps(now))
         self.assertEqual(self.server.get(f"/now?run={name}"), now)
 
+    def test_every_living_creature_of_a_world(self):  # the Species dashboard (2026-11-29)
+        name = self.running_world()
+        alive = {"step": 1234, "creatures": [{"id": 7, "species": 3, "generation": 2}]}
+        (self.root / name / "alive.json").write_text(json.dumps(alive))
+        self.assertEqual(self.server.get(f"/alive?run={name}"), alive)
+        self.assertEqual(self.server.status("/alive?run=..%2F..%2Felsewhere"), 404)
+
     def test_no_now_for_an_unknown_world(self):
         name = self.running_world()
         self.assertIsNone(self.server.get(f"/now?run={name}"))  # none written yet

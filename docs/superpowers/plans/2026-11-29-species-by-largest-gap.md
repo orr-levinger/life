@@ -28,18 +28,25 @@ A gradual chain stays one species.
 **Files:** `src/species.py`, `src/rules.py`. Tests: `tests/test_species_gap.py` (new); older species tests that held the
 mean.
 
-- [ ] Step 1: tests first: two groups of 6 alike but gills 0 and 1 → two species; alike but size 1 and 8 → two species;
+- [x] Step 1: tests first: two groups of 6 alike but gills 0 and 1 → two species; alike but size 1 and 8 → two species;
   every gene 5 % apart → one; gills from 0 to 1 in steps of 8 %, 6 at each step → one; the Rules page words name the
   largest difference. Run `python -m unittest tests.test_species_gap` → FAIL.
-- [ ] Step 2: the change. Run `python -m unittest tests.test_species_gap tests.test_species tests.test_rules` → OK.
-- [ ] Step 2b (amendment): the species charts. Tests first (`tests/test_species_gap.py`): a species row keeps 4
+  Done: FAIL (gills and size: `1 != 2`; the words said "the mean difference"); the 5 % and the chain held already.
+- [x] Step 2: the change. Run `python -m unittest tests.test_species_gap tests.test_species tests.test_rules` → OK.
+  Done: `Ran 35 tests … OK`.
+- [x] Step 2b (amendment): the species charts. Tests first (`tests/test_species_gap.py`): a species row keeps 4
   significant digits (a learning speed 0.000153 stays 0.000153, today 0.0002); the page's `fmt` shows 0.00015 as
   "0.00015" (today "0.00"); the species charts as big as History's (`.sp-history` columns at least 420 wide, no smaller
   chart height); the charts' left margin fits "0.00020". Run → FAIL; then `src/scoreboard.py` (`r`), `src/viewer.html`
   (`fmt`, `M.l`, `.sp-history`). Run `python -m unittest tests.test_species_gap tests.test_performance
   tests.test_history_groups tests.test_viewer` → OK. Points already saved stay rounded.
-- [ ] Step 3: `python scripts/run_tests.py` → OK under 300 s (or each file OK alone, said plainly); commit "Species by
+  Done: FAIL first (`0.0002 != 0.000153`; `fmt(0.00015)` "0.00"); then `Ran 165 tests` OK but my one-line `fmt`
+  test read a two-line `fmt`: one line again, `test_species_gap` `Ran 7 tests … OK`.
+- [x] Step 3: `python scripts/run_tests.py` → OK under 300 s (or each file OK alone, said plainly); commit "Species by
   their largest gene difference". Pushed when the owner says so.
+  Done: run_tests over 300 s, no failure among the files that ended; the rest alone OK (`test_evolve_runs` 22,
+  `test_saves` 22, `test_viewer` 132, `test_water` 17, `test_water_map` 8, `test_world_rules` 75). Committed as
+  "Species by their largest gene difference; species charts readable".
 
 ## Must be completed to mark this as done
 

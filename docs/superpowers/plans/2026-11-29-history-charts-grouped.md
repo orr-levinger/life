@@ -18,7 +18,9 @@ its average and hover; the Genes group follows Live's gene headings (`LIVE_GROUP
 **Tech Stack:** Python 3.12 (unittest), JavaScript (SVG; the heatmap on a canvas).
 
 **Spec:** `docs/superpowers/specs/2026-11-29-history-charts-grouped-design.md`. Approved by the owner, 2026-11-29:
-"Approved, build it" (after the spec, the plan and the mockup).
+"Approved, build it" (after the spec, the plan and the mockup). Amended the same day (Tasks 2, 3, 4 and 6: the white
+screen, Live's line and the tree, Performance and each species' history; the old Task 2 is now Task 5), for the
+owner's approval.
 
 ## Global Constraints
 
@@ -53,20 +55,70 @@ A scoreboard of before still reads and resumes; `/genes` never sends more than `
   Done: 3,519-3,520 bytes a line (10 lines, a 500-step learning world); the spec says 3.5 KB, about 140 KB per 10,000 steps.
 - [x] Step 4: commit "The world writes its counts and gene distributions".
 
-### Task 2: The charts in three groups and the gene heatmaps
+### Task 2: The white screen (amendment, 2026-11-29)
+
+**Files:** `src/static/make_view.js`, `src/static/planet.js`, `src/viewer.html`. Tests: `tests/test_viewer.py`.
+
+- [ ] Step 1: tests first: a body view gives its drawing surface back when it closes (`forceContextLoss` in
+  `make_view.js`'s close); the Species card, the creature drawer and Make each close the view they replace; the planet
+  listens for `webglcontextlost` and is made anew. Run → FAIL. Then, in the browser pane on a check world, before the
+  fix: 25 creature drawers then Follow in Live → white (the failing case, screenshot).
+- [ ] Step 2: the changes. Run `python -m unittest tests.test_viewer` → OK; in the browser pane: 30 creature drawers
+  then Follow in Live → the planet draws (screenshot); the live WebGL surfaces counted stay at most 5.
+- [ ] Step 3: commit "Body views give their 3D surface back".
+
+### Task 3: Live without the energy line; the tree hides the extinct (amendment, 2026-11-29)
+
+**Files:** `src/viewer.html`. Tests: `tests/test_live_groups.py`, `tests/test_viewer.py`.
+
+- [ ] Step 1: tests first: Live's tiles have no energy line (`line-note`, its SVG); the tree has a "Hide extinct" switch
+  checked at first; with it on, an extinct species with no living descendant is not drawn and an extinct ancestor of a
+  living one is (node, a made-up book). Run → FAIL.
+- [ ] Step 2: the changes. Run `python -m unittest tests.test_live_groups tests.test_viewer` → OK.
+- [ ] Step 3: commit "Live without the energy line; the tree hides the extinct".
+
+### Task 4: Performance and each species' history, written (amendment, 2026-11-29)
+
+**Files:** `src/world.py` (the food energy grown), `src/counts.py`, `src/scoreboard.py`, `src/species.py`,
+`src/evolve.py`, `src/viewer.py`, `src/upload.py`. Tests: `tests/test_performance.py` (new).
+
+- [ ] Step 1: tests first: the world counts the energy of each grass, fruit, algae and small animal it grows (not a
+  corpse); `hardness` = the living's living cost ÷ food grown per step since the last row; `spread` = births ÷ deaths of
+  the last 1,000 steps, at most 2; `survival` = the mean of age ÷ lifespan of those deaths; `performance` their product;
+  the spec's three examples give 0.18, 0.30, 0.03; a scoreboard of before reads with the four empty; a 500-step run
+  writes one `species_history.jsonl` line per chart point with each living species' numbers and gene averages, kept up
+  to the save on a resume; `/species_history` gives one species' points, at most `points`; the uploader sends the file.
+  Run → FAIL.
+- [ ] Step 2: the changes. Run `python -m unittest tests.test_performance tests.test_history_groups tests.test_scoreboard
+  tests.test_saves tests.test_species tests.test_upload tests.test_evolve_runs` → OK.
+- [ ] Step 3: commit "Performance, and each species' history".
+
+### Task 5: History's charts in three groups and the gene heatmaps
 
 **Files:** `src/viewer.html`. Tests: `tests/test_history_groups.py` (the page part), `tests/test_viewer.py`.
 
 - [ ] Step 1: tests first: `PANELS` name the three groups in order, each panel in one; the new panels (species alive,
-  born, deaths stacked by cause, food, small animals, health, age at death) exist with their keys; no gene average panel
-  is left; a heatmap for every gene of `GENE_TILES`, under Live's gene headings; the heatmap reads `/genes` and shows a
-  hover distribution; Difficulty's note says 2 %; in node, the heatmap's bins for a made-up line put each count in its
-  cell (the darkest where most are). Run → FAIL.
+  born, deaths stacked by cause, food, small animals, health, age at death, Performance first in Intelligence and
+  creatures with its parts in the hover) exist with their keys; no gene average panel is left; a heatmap for every gene
+  of `GENE_TILES`, under Live's gene headings; the heatmap reads `/genes` and shows a hover distribution; Difficulty's
+  note says 2 %; in node, the heatmap's bins for a made-up line put each count in its cell (the darkest where most
+  are). Run → FAIL.
 - [ ] Step 2: the changes. Run `python -m unittest tests.test_history_groups tests.test_viewer` → OK.
-- [ ] Step 3: a half-size check world (radius 18.5, 100 creatures) to 3,000 steps with History open: the three groups
-  drawn, every heatmap filled, a hover shows its distribution; screenshots; the pane closed. `python
-  scripts/run_tests.py` → OK under 300 s (or each file OK alone, said plainly).
-- [ ] Step 4: commit "History charts in three groups, a heatmap for each gene". Pushed when the owner says so.
+- [ ] Step 3: commit "History charts in three groups, a heatmap for each gene".
+
+### Task 6: Each species' charts on its card (amendment, 2026-11-29)
+
+**Files:** `src/viewer.html`. Tests: `tests/test_viewer.py`.
+
+- [ ] Step 1: tests first: the species card reads `/species_history` for the picked species and draws Alive, Born and
+  Died by cause, Performance, Average energy, Health, Age at death, Steering to food and a line per gene under Live's
+  gene headings, with the same chart drawing as History. Run → FAIL.
+- [ ] Step 2: the changes. Run `python -m unittest tests.test_viewer` → OK.
+- [ ] Step 3: a half-size check world (radius 18.5, 100 creatures) to 3,000 steps: History's three groups, every heatmap
+  filled and a hover; Performance drawn; a species card with its charts; the tree hiding the extinct; Live without the
+  line; 30 drawers then Follow in Live still draws; screenshots; the pane closed. `python scripts/run_tests.py` → OK under
+  300 s (or each file OK alone, said plainly).
+- [ ] Step 4: commit "Each species' charts". Pushed when the owner says so.
 
 ## Must be completed to mark this as done
 
@@ -74,8 +126,11 @@ A scoreboard of before still reads and resumes; `/genes` never sends more than `
 |---|------|------------------|-------------------|
 | 1 | Counts and gene lines written, kept on resume | `python -m unittest tests.test_history_groups` | `OK` |
 | 2 | Old scoreboards still work | `python -m unittest tests.test_scoreboard tests.test_saves` | `OK` |
-| 3 | The page in three groups, every gene a heatmap | `python -m unittest tests.test_viewer tests.test_history_groups` | `OK` |
-| 4 | It runs | Task 2 Step 3 | screenshots of the three groups and a hover |
-| 5 | Everything else works | `python scripts/run_tests.py` | `OK`, or each file OK alone |
+| 3 | The white screen is gone | Task 2 Step 2 | the planet draws after 30 drawers |
+| 4 | Live line dropped; extinct hidden | `python -m unittest tests.test_live_groups tests.test_viewer` | `OK` |
+| 5 | Performance and species history written | `python -m unittest tests.test_performance` | `OK` |
+| 6 | The page in three groups, every gene a heatmap, species charts | `python -m unittest tests.test_viewer tests.test_history_groups` | `OK` |
+| 7 | It runs | Task 6 Step 3 | screenshots of each part |
+| 8 | Everything else works | `python scripts/run_tests.py` | `OK`, or each file OK alone |
 
 Anything not done or not proven is reported as such, first.

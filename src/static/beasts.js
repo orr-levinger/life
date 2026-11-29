@@ -269,6 +269,10 @@ export function speciesPicture(t, size = 120) {
 
 // A creature's genes by the world's own names (`brain`: each layer's neurons, or a species' `neurons` and `layers`), drawn as the planet draws that creature: the
 // species card's and the Make page's bodies.
+export function bodyOf(c) {  // a creature's whole body from its genes, at size 1 (Make's live view)
+  return beastModel({ ...PLAIN, meat: 0, swim: 0, ...genesOf(c) }, "near");
+}
+
 export function genesPicture(c, size = 120, close = false) {
   return bodyPicture({ ...genesOf(c), size: c.size ?? 1 }, size, close);
 }

@@ -1838,12 +1838,14 @@ function madeGenes() {  // what the world gets: every gene, and the brain's laye
            layers: made.layers, neurons: made.neurons.slice(0, made.layers) };
 }
 
-const MADE_PX = 560;  // the made body's picture: big and sharp in its wide column (the owner: "too smal")
+const MADE_PX = 560;  // the made body's view: big in its wide column (the owner: "too smal")
+let madeView = null;  // Make's live body: drawn at its size, orbited by a drag (the owner, 2026-11-29)
 function drawMadeBody() {
   if (!window.Planet || !made) return;
+  const box = document.getElementById("make-body");
+  if (!madeView || !box.contains(madeView.canvas)) madeView = { ...Planet.makeBodyView(box, MADE_PX), canvas: box.firstChild };
   const g = madeGenes();
-  const body = Planet.genesPicture({ ...g, brain: g.neurons }, MADE_PX);  // each layer's own neurons
-  document.getElementById("make-body").replaceChildren(speciesBody(body, MADE_PX));
+  madeView.show({ ...g, brain: g.neurons }, made.limit("size", "high"));  // each layer's own neurons
 }
 
 document.getElementById("make-brain").addEventListener("change", () => { if (made) drawMakeSliders(); });

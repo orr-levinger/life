@@ -10,6 +10,7 @@ import { BEASTS, NEAR, DOT } from "/static/beasts.js";
 import { SMALL_ANIMALS, earlierPoints, smallAnimalScale } from "/static/small_animals.js";
 export { bodyPicture, speciesPicture, genesPicture } from "/static/beasts.js";  // the legend's, the species' and the
 // Make page's bodies (the page has only this module)
+export { makeBodyView } from "/static/make_view.js";  // Make's live body
 
 const UP = new THREE.Vector3(0, 1, 0);
 const NEAR_FAR = { near: 0.05, far: 4000 };

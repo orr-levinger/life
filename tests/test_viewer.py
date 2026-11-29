@@ -499,7 +499,7 @@ class TestControlRoom(unittest.TestCase):
             beasts = response.read().decode("utf-8")
         with urllib.request.urlopen(self.server.base + "/static/planet.js") as response:
             planet = response.read().decode("utf-8")
-        for words in ('id="tab-make"', "Planet.genesPicture(", "Planet.groundAt(", "place:", "Place it"):
+        for words in ('id="tab-make"', "Planet.makeBodyView(", "Planet.groundAt(", "place:", "Place it"):
             self.assertIn(words, page)
         self.assertIn("genesPicture(", beasts.split("export function speciesPicture", 1)[1].split("\n}\n", 1)[0])
         self.assertIn("export function groundAt(", planet)
@@ -562,6 +562,19 @@ class TestControlRoom(unittest.TestCase):
                           and f"f.{g}" not in facts and f"g.{g}," not in facts], [])
         gene_now = page.split("const GENE_NOW = {", 1)[1].split("};", 1)[0]
         self.assertEqual([g for g in genes if f"{g}:" not in gene_now], [])
+
+    def test_make_shows_a_live_body_at_its_size(self):  # the owner, 2026-11-29: "chaging size here doesnt do anything !"
+        """Make's body is a live view (orbited by a drag) drawn at its size, against a ring as big as the world's
+        biggest body; no longer a still picture."""
+        page, _ = self.page_files()
+        made = self.function_of(page, "function drawMadeBody(")
+        self.assertIn("Planet.makeBodyView(", made)
+        self.assertIn('limit("size", "high")', made)
+        self.assertNotIn("genesPicture", made)
+        with urllib.request.urlopen(self.server.base + "/static/make_view.js") as response:
+            view = response.read().decode("utf-8")
+        self.assertIn("OrbitControls", view)
+        self.assertIn("body.scale.setScalar(", view)
 
     def test_small_animals_glide_from_where_they_were(self):  # the owner, 2026-11-29: "jumping frame by frame"
         """The page finds each small animal's point in the picture before by its key (run in node); a new one has
@@ -1140,7 +1153,7 @@ class TestControlRoom(unittest.TestCase):
         """The owner, 2026-11-28: "the Make screen the view of the animal is too smal screen!", then, after the mockup,
         "yes fix the editor"."""
         page, _ = self.page_files()
-        self.assertIn("Planet.genesPicture(", self.function_of(page, "function drawMadeBody("))
+        self.assertIn("Planet.makeBodyView(", self.function_of(page, "function drawMadeBody("))
         self.assertIn("MADE_PX = 560", page)
         make = page[page.index('<section id="make-page"'):]
         first_panel = make[:make.index("</div>", make.index('<div class="panel'))]

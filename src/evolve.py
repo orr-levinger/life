@@ -42,7 +42,8 @@ from .terrain import make_terrain
 from .scoreboard import ROW_KEYS, Scoreboard, Value, migrate_scoreboard, read_rows
 from .report import Reporter, knob_changes
 from .rules import COST_NAMES, LEARNER_GENES, ROOM_SLOTS, starting_rules
-from .world import INHERIT, PlaceRefused, World
+from .species import CAUSES
+from .world import DEATH_AGES_STEPS, INHERIT, PlaceRefused, World
 
 DEFAULT_STEPS = 100000
 PAUSE_LOOK = 0.25  # seconds between two looks at the control file while paused
@@ -153,13 +154,24 @@ def world_view(world: World, follow: Optional[int] = None) -> Dict[str, Any]:
 
 
 def world_now(world: World) -> Dict[str, Any]:
-    """The world's numbers right now, for the live page's tiles."""
-    alive = world.creatures
+    """The world's numbers right now, for the live page's tiles: its counts (grass never counts a small animal, alive or
+    caught; meat counts the corpses, a caught small animal's too), the creatures' health and ages, every gene's spread."""
+    alive, foods = world.creatures, world.foods
+    shares = [max(c.health, 0.0) / c.max_health for c in alive]
+    recent = [age for step, age in world.death_ages if step > world.step_count - DEATH_AGES_STEPS]
     return {
         "step": world.step_count, "alive": len(alive),
         "energy": sum(max(c.energy, 0.0) / c.max_energy for c in alive) / len(alive) if alive else None,
-        "food": len(world.foods), "grass": sum(not (f.fruit or f.meat or f.algae) for f in world.foods),
-        "fruit": sum(f.fruit for f in world.foods), "births": world.births, "deaths": sum(world.deaths.values()), "time": time.time(),
+        "food": len(foods),
+        "grass": sum(not (f.fruit or f.meat or f.algae) and f.critter is None and f.key is None for f in foods),
+        "algae": sum(f.algae for f in foods), "fruit": sum(f.fruit for f in foods), "meat": sum(f.meat and f.critter is None for f in foods),  # corpses (a small animal on the move is
+        # meat too: src/critters.py)
+        "crickets": sum(f.critter == "land" for f in foods), "plankton": sum(f.critter == "water" for f in foods),
+        "species": len({c.species for c in alive}),
+        "deaths_by": {cause: world.deaths.get(cause, 0) for cause in CAUSES},
+        "health": [sum(shares) / len(shares), sum(s < 1.0 - 1e-9 for s in shares)] if alive else None,
+        "age": _spread([c.age for c in alive]), "death_age": _spread(recent),
+        "births": world.births, "deaths": sum(world.deaths.values()), "time": time.time(),
         "rules": dict(world.rules),
         "sun": math.degrees(2.0 * math.pi * world.step_count / world.rules["day_steps"]) % 360.0,  # where the sun stands
         "genes": {key: _spread(_gene_values(world, key)) for key in GENE_TILES},

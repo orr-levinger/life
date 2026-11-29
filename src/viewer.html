@@ -44,6 +44,8 @@
            display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.3fr); gap: 12px 20px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; align-content: start; }
   .tiles .head { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+  .tiles .group-head { grid-column: 1 / -1; margin: 10px 0 0; font-size: 14px; font-weight: 600; }
+  .tiles .sub-head { grid-column: 1 / -1; color: var(--muted); font-size: 12px; margin-top: 2px; }
   .tile { background: var(--page); border-radius: 8px; padding: 10px 12px; }
   .tile > span { display: block; color: var(--muted); font-size: 12px; }
   .tile strong { display: block; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.25; }
@@ -798,27 +800,40 @@ function drawWorlds(running) {
 
 // ---- Live tiles: the world's numbers right now, every second ----
 const NOW_EVERY_MS = 1000, SAMPLES_KEPT = 300;  // one look a second; the energy line covers the last 5 minutes
-const TILES = [
-  ["step", "Step"], ["alive", "Alive"], ["energy", "Average energy"], ["smart", "Intelligence × random"],
-  ["hardest", "Difficulty"], ["sun", "Sun"], ["steer", "Steers to food"], ["born", "Born"], ["died", "Died"], ["generation", "Generation"],
-  ["flee", "Flees bigger"], ["chase", "Chases smaller"], ["size", "Size"], ["brain", "Brain (neurons)"],
-  ["vision", "Sees (degrees)"], ["reach", "Sees how far"], ["hearing", "Hears how far"], ["fear", "Fear of death"],
-  ["love", "Love of babies"], ["learns", "Learns from others"], ["mutations", "Genes a baby changes"],
-  ["mutation_size", "How much each changes"], ["grass_gut", "Grass gut"], ["meat_gut", "Meat gut"],
-  ["calls", "Calls it can make"], ["kin", "Care for kin"],
-  ["gills", "Gills"], ["lungs", "Lungs"], ["stealth", "Stealth"],
-  ["armour", "Armour"], ["speed", "Speed"], ["stamina", "Stamina"], ["reserve", "Reserve"], ["strike", "Strike"], ["healing", "Healing"],
-  ["layers", "Brain layers"], ["eye_pixels", "Eye sharpness"], ["learning_speed", "Learning speed"],
-  ["patience", "Patience"], ["credit", "Credit"], ["caution", "Caution"], ["curiosity", "Curiosity"], ["passes", "Passes"],
+// The owner, 2026-11-29: "1. genes, all the min max avereage 2. worls params ... 3. inteligence, average life span min
+// max, general statistics about the creatures": the world, then intelligence and the creatures, then the genes by kind.
+const LIVE_GROUPS = [
+  ["World", [["step", "Step"], ["hardest", "Difficulty"], ["sun", "Sun"], ["alive", "Alive"], ["species", "Species"],
+    ["born", "Born"], ["died", "Died"], ["grass", "Grass"], ["algae", "Algae"], ["fruit", "Fruit"], ["meat", "Meat"],
+    ["crickets", "Crickets"], ["plankton", "Plankton"]]],
+  ["Intelligence and creatures", [["smart", "Intelligence × random"], ["steer", "Steers to food"], ["flee", "Flees bigger"],
+    ["chase", "Chases smaller"], ["energy", "Average energy"], ["health", "Health"], ["age", "Age"],
+    ["death_age", "Age at death"], ["generation", "Generation"]]],
+  ["Genes", [
+    ["Body", [["size", "Size"], ["speed", "Speed"], ["stamina", "Stamina"], ["reserve", "Reserve"], ["armour", "Armour"],
+      ["strike", "Strike"], ["healing", "Healing"], ["stealth", "Stealth"], ["gills", "Gills"], ["lungs", "Lungs"],
+      ["grass_gut", "Grass gut"], ["meat_gut", "Meat gut"]]],
+    ["Senses", [["vision", "Sees (degrees)"], ["reach", "Sees how far"], ["eye_pixels", "Eye sharpness"],
+      ["hearing", "Hears how far"], ["calls", "Calls it can make"]]],
+    ["Brain", [["brain", "Brain (neurons)"], ["layers", "Brain layers"], ["learning_speed", "Learning speed"],
+      ["learns", "Learns from others"], ["patience", "Patience"], ["credit", "Credit"], ["caution", "Caution"],
+      ["curiosity", "Curiosity"], ["passes", "Passes"]]],
+    ["Feelings", [["fear", "Fear of death"], ["love", "Love of babies"], ["kin", "Care for kin"]]],
+    ["Babies", [["mutations", "Genes a baby changes"], ["mutation_size", "How much each changes"]]],
+  ]],
 ];
 
 function makeTiles(state) {
   const box = document.createElement("div");
   box.className = "tiles";
-  box.innerHTML = '<div class="head">Right now · updates every second</div>' + TILES.map(([key, label]) =>
-    `<div class="tile" data-tile="${key}"><span>${label}</span><strong data-tip="">-</strong><small></small></div>`).join("") +
-    '<svg viewBox="0 0 300 56" preserveAspectRatio="none" role="img" aria-label="Average energy over the last minutes"></svg>' +
-    '<small class="line-note"></small>';
+  const tiles = (list) => list.map(([key, label]) =>
+    `<div class="tile" data-tile="${key}"><span>${label}</span><strong data-tip="">-</strong><small></small></div>`).join("");
+  const line = '<svg viewBox="0 0 300 56" preserveAspectRatio="none" role="img" aria-label="Average energy over the last minutes"></svg>' +
+    '<small class="line-note"></small>';  // the energy line closes the creatures' group
+  box.innerHTML = '<div class="head">Right now · updates every second</div>' + LIVE_GROUPS.map(([name, list]) =>
+    `<h3 class="group-head">${name}</h3>` + (name === "Genes"
+      ? list.map(([part, genes]) => `<div class="sub-head">${part}</div>` + tiles(genes)).join("")
+      : tiles(list) + (name === "Intelligence and creatures" ? line : ""))).join("");
   state.tiles = box;
   return box;
 }
@@ -857,6 +872,8 @@ function liveNumbers(state) {
     fedBefore: spanned && back.energy !== null ? Math.round(back.energy * 100) : null,
     born: spanned ? now.births - back.births : last ? sum("births") : null,
     died: spanned ? now.deaths - back.deaths : last ? sum("deaths_hunger") + sum("deaths_attack") + sum("deaths_age") : null,
+    diedBy: spanned && back.deaths_by ? Object.fromEntries(Object.keys(now.deaths_by).map((k) => [k, now.deaths_by[k] - back.deaths_by[k]]))
+      : last ? { hunger: sum("deaths_hunger"), attack: sum("deaths_attack"), age: sum("deaths_age") } : null,
     food: now ? now.food : null,
     flee: meanOf(recentRows, "flee"), chase: meanOf(recentRows, "chase"),
     vision_width: meanOf(recentRows, "vision_width"), vision_reach: meanOf(recentRows, "vision_reach"),
@@ -899,9 +916,29 @@ function updateTiles(state) {
   set("steer", two(n.steer), "0 = random", explain("steer", n, run), n.steer === null ? "" : n.steer >= 0.2 ? "good" : n.steer < 0 ? "bad" : "");
   set("born", n.born === null ? "-" : n.born, "last 1,000 steps",
       `${n.born} babies were born in the last 1,000 steps. A creature has a baby when it reaches 70 % of a full tank.`);
-  set("died", n.died === null ? "-" : n.died, "last 1,000 steps",
-      `${n.died} creatures died in the last 1,000 steps. Only creatures low on energy die: their energy ran out, or they ` +
-      `were past their lifespan with less than 30 %.`);
+  const by = n.diedBy;
+  set("died", n.died === null ? "-" : n.died, by ? `hunger ${by.hunger} · attacks ${by.attack} · old age ${by.age}` : "last 1,000 steps",
+      `${n.died} creatures died in the last 1,000 steps` + (by ? `: ${by.hunger} of hunger (their energy ran out), ${by.attack} ` +
+      `killed by an attack (their health ran out), ${by.age} of old age (past their lifespan with less than 30 %).` : "."));
+  const now = state.now || {}, count = (key, what) => set(key, now[key] == null ? "-" : now[key].toLocaleString(), "in the world now",
+    now[key] == null ? "No numbers yet." : `${now[key].toLocaleString()} ${what} in the world right now.`);
+  set("species", now.species == null ? "-" : now.species, "alive now",
+      now.species == null ? "No numbers yet." : `${now.species} species have living members right now (see Species for the tree).`);
+  count("grass", "pieces of grass (plants on land)");
+  count("algae", "pieces of algae (plants in the water)");
+  count("fruit", "pieces of fruit dropped by trees");
+  count("meat", "corpses (meat) lying on the ground");
+  count("crickets", "crickets (small animals on land)");
+  count("plankton", "plankton (small animals in the water)");
+  const health = now.health;
+  set("health", health ? `${Math.round(health[0] * 100)} %` : "-", health ? `${health[1]} wounded` : "",
+      health ? `On average a creature has ${Math.round(health[0] * 100)} % of its most health; ${health[1]} of ${n.alive} are ` +
+      "wounded. A hit takes health; after a rest without hits, wounds heal by the Healing gene, paid in energy." : "No numbers yet.");
+  const ages = (r, words) => r ? [Math.round(r[1]).toLocaleString(), `min ${r[0].toLocaleString()} · max ${r[2].toLocaleString()}`,
+    `${words}: average ${Math.round(r[1]).toLocaleString()} steps, youngest ${r[0].toLocaleString()}, oldest ${r[2].toLocaleString()}.`]
+    : ["-", "", "No numbers yet."];
+  set("age", ...ages(now.age, "The age of the living"));
+  set("death_age", ...ages(now.death_age, "The age at death of those that died in the last 1,000 steps"));
   set("generation", n.generation === null ? "-" : n.generation, "deepest alive", explain("generation", n, run));
   const share = (v) => v === null ? "-" : `${Math.round(v * 100)} %`;
   set("flee", share(n.flee), "away from a bigger one",

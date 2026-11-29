@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import math
 import random
-from collections import Counter
+from collections import Counter, deque
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Set, Tuple
 
 import numpy as np
@@ -27,6 +27,7 @@ if TYPE_CHECKING:  # the world never imports TensorFlow: a learner is handed to 
 
 Observer = Callable[[Creature, Senses, Action], None]
 INHERIT = ("learned", "inborn")
+DEATH_AGES_STEPS = 1000  # the Live page's ages at death: of the deaths of the last this many steps
 FOOD_SPOT_TRIES = 50  # tries for a food spot by the pond edges' thickness
 FREE_SPOT_TRIES = 1000  # tries to find a newcomer a spot that no obstacle covers
 BODY_GENES = ("vision_width", "vision_reach", "hearing", "fear_of_death", "love_of_babies", "learns_from_others",
@@ -79,6 +80,8 @@ class World:
         self.step_count = 0
         self.foods_created_this_step: Set[int] = set()
         self.deaths: Counter = Counter()
+        self.death_ages: deque = deque()  # (step, age) of each death of the last DEATH_AGES_STEPS steps, for the Live
+        # page (a save does not keep them: after a resume they fill again)
         self.births = 0
         self.newcomers = 0
         self.species_newcomers = 0  # the soup's of few species: not what Auto reads as dying out (src/dial.py)
@@ -154,6 +157,9 @@ class World:
         self.creatures.remove(creature)
         self.species_book.died(creature.species, cause)
         self.deaths[cause] += 1
+        self.death_ages.append((self.step_count, creature.age))
+        while self.death_ages[0][0] <= self.step_count - DEATH_AGES_STEPS:
+            self.death_ages.popleft()
         self.dead_this_step.append(creature)
 
     def add_newcomer(self, counted: bool = True) -> Creature:

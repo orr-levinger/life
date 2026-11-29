@@ -176,7 +176,9 @@ class TestEvolveRuns(unittest.TestCase):
             rows = read_rows(quiet_run(["--seed", "1", "--steps", "200", "--species", "instinct", "--out", folder]))
             now = json.loads((Path(folder) / "now.json").read_text())
         self.assertEqual(set(now), {"step", "alive", "energy", "food", "grass", "fruit", "births", "deaths", "time", "rules",
-                                    "sun", "genes", "placed"})  # placed: the owner's last creature to place, for the page
+                                    "sun", "genes", "placed",  # placed: the owner's last creature to place, for the page
+                                    "algae", "meat", "crickets", "plankton", "species", "deaths_by", "health", "age",
+                                    "death_age"})  # the Live page's three groups (2026-11-29)
         low, mean, high = now["genes"]["size"]
         self.assertTrue(low <= mean <= high)
         self.assertEqual((now["step"], now["alive"]), (200, int(rows[-1]["population"])))

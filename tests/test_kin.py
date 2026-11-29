@@ -9,6 +9,7 @@ from src.brain import N_SENSES
 from src.learner import Learner
 from src.rules import ROOM_SLOTS
 from src.senses import KIN_INPUT, sense
+from src.creature import KIN_GENES
 from src.world import similarity
 from tests.helpers import at, face, NO_FOOD, NO_FOOD_ATTACKS, add, make_world
 
@@ -39,7 +40,7 @@ class TestKin(unittest.TestCase):
         watcher.p, other.p = at(10.0, 10.0), at(12.0, 10.0)
         face(watcher, 1.0, 0.0)
         watcher.vision_width, watcher.vision_reach = 120.0, 5.0
-        for gene in ("size", "grass_gut", "meat_gut", "gills", "lungs", "vision_width", "vision_reach", "hearing"):
+        for gene in KIN_GENES:  # every gene that tells them apart (not left to the newcomers' dice, 2026-11-29)
             setattr(other, gene, getattr(watcher, gene))
         if not alike:
             opposite(watcher, other, w.rules)

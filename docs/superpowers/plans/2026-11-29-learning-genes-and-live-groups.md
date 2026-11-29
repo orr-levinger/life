@@ -71,15 +71,29 @@ purpose).
 **Files:** `src/world.py`, `src/evolve.py`, `src/viewer.html`. Tests: `tests/test_live_groups.py` (new),
 `tests/test_viewer.py`.
 
-- [ ] Step 1: tests first: `world_now` on a small hand-made world sends species alive, deaths by cause, grass (no small
+- [x] Step 1: tests first: `world_now` on a small hand-made world sends species alive, deaths by cause, grass (no small
   animals in it), algae, fruit, meat, crickets, plankton, health (average share, wounded), ages of the living and ages at
   death of the last 1,000 steps (a death 1,001 steps ago left out); the page has the three group headings in order, every
   gene's tile under Genes in its heading, and a tile for each new count. Run → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_live_groups tests.test_viewer tests.test_evolve_runs` → OK.
-- [ ] Step 3: a half-size check world (radius 18.5, 100 creatures) for 3,000 steps with the Live page open: every tile
+  Done: FAIL (`KeyError: 'species'`, `'algae'`, `'age'`, `'death_age'`; no `LIVE_GROUPS` on the page).
+- [x] Step 2: the changes. Run `python -m unittest tests.test_live_groups tests.test_viewer tests.test_evolve_runs` → OK.
+  Done: `Ran 155 tests … OK`. The page test now accepts a tile filled by `count(...)` as well as `set(...)` (the
+  food tiles share one helper); `now.json`'s keys test names the new keys.
+- [x] Step 3: a half-size check world (radius 18.5, 100 creatures) for 3,000 steps with the Live page open: every tile
   shows a number, the counts match `/now`; screenshots; close the pane. `python scripts/run_tests.py` → OK under 300 s (or
   each file OK alone, said plainly).
-- [ ] Step 4: commit "Live numbers in three groups". Pushed when the owner says so.
+  Done: `20261129-125213-1-learning` (radius 18.5, 100 first creatures) to step 3,075: all 53 tiles a number,
+  each new count equal to `/now` (species 19, grass 124, algae 44, fruit 45, crickets 125, plankton 125, died 5:
+  hunger 5 · attacks 0 · old age 0, health 100 % / 0 wounded, age 126 · 1,341 · 3,000, age at death 2,171 · 2,506 ·
+  2,874; passes 1 · 3.12 · 4, patience 0.950 · 0.982 · 0.998); screenshots `scratchpad/shots/live-groups-world.jpg`,
+  `live-groups-genes.jpg`; pane closed. It showed Meat 283: small animals are meat (`src/critters.py`), so Meat
+  counted them; a test made with real small animals failed (`[2, 1, 3, 4, 2, 1]`), and Meat now counts corpses
+  only. `python scripts/run_tests.py`: over 300 s (as before), one failure, `test_kin` (two newcomers made "alike"
+  by copying 8 of the 10 kin genes, stealth and armour left to the dice, which the five new genes moved: 0.899 < 0.9);
+  the test now copies all 10 and passes. Alone: `test_evolve_runs`, `test_viewer`, `test_water_map`,
+  `test_world_rules` `Ran 231 tests … OK`; `test_terrain`, `test_water` (with two of those) `Ran 185 tests … OK`;
+  every other file ok in run_tests.
+- [x] Step 4: commit "Live numbers in three groups". Pushed when the owner says so.
 
 ## Must be completed to mark this as done
 

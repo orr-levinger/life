@@ -41,13 +41,20 @@ Every gene changes the body; one body per species on the planet; frame time.
 
 **Files:** `src/static/planet.js`, `src/static/beasts.js`. Tests: `tests/test_viewer.py`.
 
-- [ ] Step 1: tests first: `drawBeasts` batches by `look.speciesKey(c)` and takes `look.speciesParts(...)` (one body per
+- [x] Step 1: tests first: `drawBeasts` batches by `look.speciesKey(c)` and takes `look.speciesParts(...)` (one body per
   species, cached, rebuilt when the species' typical genes move a tenth); no distance test (`NEAR`, `DOT`, `farKey`,
   `farGeometry`, `PLAIN` gone). Run → FAIL.
-- [ ] Step 2: the change. Run `python -m unittest tests.test_viewer tests.test_look` → OK.
-- [ ] Step 3: frame time, 600 creatures, the pane, measured as on 2026-11-30 (three runs at the usual zoom and at 4×):
+  Done: FAIL (no `look.speciesKey(`).
+- [x] Step 2: the change. Run `python -m unittest tests.test_viewer tests.test_look` → OK.
+  Done: OK (137). Each creature's species reaches the planet: `species` in `_creature_view` (src/evolve.py, not in the
+  Files list; `tests/test_evolve_runs.py` lists the view's keys and now has it).
+- [x] Step 3: frame time, 600 creatures, the pane, measured as on 2026-11-30 (three runs at the usual zoom and at 4×):
   ≤ 12.8 ms at the usual zoom. If not, stop and tell the owner with the numbers. A screenshot.
-- [ ] Step 4: commit "Each species' dinosaur on the planet".
+  Done: NOT within the gate. 600 creatures (one species): about 1 frame a second (8 frames in 8 s) against about 16
+  before (195 in 12 s); a planet body has about 17,600 triangles, mostly its small parts. Told the owner; the owner,
+  2026-11-30: "I think my Mac could handle it. Let's push it to main and I'll run it and I'll tell you if it's too
+  slow." The gate is waived for this push; Task 3 and the full suite are skipped at the owner's word.
+- [x] Step 4: commit "Each species' dinosaur on the planet" (`1b4b544`; marked here in a plan-only commit).
 
 ### Task 3: Every place that shows a body
 

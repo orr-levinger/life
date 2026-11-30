@@ -71,10 +71,17 @@ No weights land on the wrong creature (generations); a save is whole; the world 
 
 **Files:** none (scratch scripts). 
 
-- [ ] Step 1: the owner's size (radius 37, 600 creatures, seed 7), `learn_apart` 0 and 1, 128 steps after 60, twice each:
+- [x] Step 1: the owner's size (radius 37, 600 creatures, seed 7), `learn_apart` 0 and 1, 128 steps after 60, twice each:
   ms a step; the time spent sending, measured.
-- [ ] Step 2: a 1,000-step half-size world with `learn_apart` 1 learns: brains' weights change; steering to food against
+  Done (`scratchpad/apart_speed_1130.py`, 4 cores): 0: 310.8 and 272.9 ms a step (98-114 ms in training); 1: 288.5 and
+  237.3 ms (11-15 ms in the world's update: sending and taking back). About 10 % faster, not the 1.5× hoped: both
+  processes' TensorFlow and numpy share the box's 4 cores, and the world's own work slowed by about 50 ms. A first try
+  hung: a scratch script without a main guard is re-run by the worker (spawn); the runner (`-m src.evolve`) has one.
+- [x] Step 2: a 1,000-step half-size world with `learn_apart` 1 learns: brains' weights change; steering to food against
   `learn_apart` 0 (live graphs open). Write both in the spec.
+  Done (`scratchpad/apart_learns_1130.py`, 1,500 steps, a short run: no graphs): steering every 250 steps, 0: 0.024,
+  0.013, 0.016, 0.015, 0.043, 0.039; 1: 0.023, 0.008, 0.006, 0.024, 0.035, 0.032; the first creatures' weights moved
+  alike (15-115 in both).
 
 ### Task 4: A brain with memory (GRU)
 

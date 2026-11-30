@@ -32,6 +32,10 @@ the brains' training (`Learner.update`, PPO) **87 ms (36 %)**; the rest of learn
   sending is measured, not guessed); a 1,000-step world with 1 learns (its brains' weights change, steering to food
   rises as with 0).
 
+**Measured after (Task 3, 4 cores):** 0: 311 and 273 ms a step; 1: 289 and 237 ms (the world's update 11-15 ms, was
+98-114): about 10 % faster, the two processes sharing 4 cores. It learns alike (steering 0.02 → 0.03-0.04 in 1,500
+steps both ways).
+
 ## Part 2: a brain with memory (GRU), to compare
 
 - **The notebook.** A brain may carry 32 numbers from one step to the next (`memory_cells`, a rule: 0 none, as today;

@@ -459,6 +459,8 @@ def _run(args: argparse.Namespace, reporter: Reporter) -> Path:
         if brain is not None:
             best.offer(brain, creature.food_eaten)
     best.save(out / "best")  # the brains of the living creatures that have eaten the most
+    if world.learner is not None:
+        world.learner.close()  # its training's worker, if it has one, ends with the world
     (out / "time.txt").write_text(f"{time.perf_counter() - started:.1f}\n")  # seconds the run took
     reporter.event("stop", step=world.step_count, alive=len(world.creatures))
     return csv_path
@@ -474,9 +476,9 @@ def _new_world(args: argparse.Namespace, rules: Dict[str, float]) -> Tuple[World
     policy = SPECIES[args.species] if args.species else args.policy
     learner = None
     if policy == "learner":
-        from .learner import Learner  # TensorFlow is loaded only for learning animals
+        from .learner_process import make_learner  # TensorFlow is loaded only for learning animals
 
-        learner = Learner(ROOM_SLOTS, args.seed)
+        learner = make_learner(ROOM_SLOTS, args.seed, bool({**starting_rules(), **rules}["learn_apart"]))
     dial = Dial(max_level=args.max_level)
     dial.turn_to(args.level)
     size = {**starting_rules(), **rules}  # the starting size unless the owner changed it

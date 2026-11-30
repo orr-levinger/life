@@ -352,9 +352,9 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
     _learning_genes(arrays, about)
     _learner_generations(arrays)
     if about["species"] == "learner":
-        from .learner import Learner  # TensorFlow is loaded only for learning animals
+        from .learner_process import make_learner  # TensorFlow is loaded only for learning animals
 
-        learner = Learner(ROOM_SLOTS, learner_seed)
+        learner = make_learner(ROOM_SLOTS, learner_seed, bool({**starting_rules(), **about["rules"]}["learn_apart"]))
         learner.load_state({key[len(LEARNER):]: value for key, value in arrays.items() if key.startswith(LEARNER)})
     _two_guts(about)
     _gentler_auto(about)

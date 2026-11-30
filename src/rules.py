@@ -161,6 +161,7 @@ RULES = (
     Rule("learn_rollout", "learning", "Steps of its own life between two learning rounds", 64.0, 8.0, 1024.0),
     Rule("learn_guess", "learning", "How much learning to guess what a place is worth counts", 0.5, 0.0, 5.0),
     Rule("learn_spread", "learning", "How spread a newborn's moves are at first", 0.5, 0.01, 2.0),
+    Rule("learn_apart", "learning", "Brains train in their own process (1) or the world's (0)", 1.0, 0.0, 1.0),
     Rule("auto_per_creatures", "auto", "One nudge per this many creatures away from its target", 50.0, 1.0, 80.0),
     Rule("auto_per_alive_rate", "auto", "One nudge per this share a 1,000 steps the number alive moves", 0.10, 0.01, 1.0),
     Rule("auto_per_energy_rate", "auto", "One nudge per this share of a full tank a 1,000 steps energy falls", 0.05, 0.01, 1.0),
@@ -371,6 +372,10 @@ MEANS = {
     "learn_rollout": "It learns from its own life every this many steps.",
     "learn_guess": "How much it practises guessing how good its situation is (that guess helps it learn).",
     "learn_spread": "How random a newborn's moves are before it has learned anything.",
+    "learn_apart": "1: the brains' training runs in its own process, beside the world, which never waits for it (a "
+                   "creature may act a few steps on weights before its newest training; the same seed then gives a "
+                   "slightly different world). 0: in the world's process, every step in order. Taken when a world "
+                   "starts or resumes (the owner, 2026-11-30).",
     "auto_target": "Auto makes the world harder or easier to keep about this many creatures alive.",
     "auto_hunters_at": "Hunting is switched on once Auto's difficulty number reaches this.",
     "auto_every": "Auto checks the world every this many steps.",

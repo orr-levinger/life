@@ -303,6 +303,9 @@ class Learner:
         self._awaiting.pop(slot, None)
         return slot
 
+    def close(self) -> None:
+        """Nothing to end: training runs here (src/learner_process.py has a worker to end)."""
+
     def release(self, slot: int) -> None:
         """The slot of an animal that died is free for a newborn."""
         self._free.append(slot)

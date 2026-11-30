@@ -161,6 +161,23 @@ def function(name: str) -> str:
     return f"function {name}(" + PAGE.split(f"function {name}(", 1)[1].split("\n}\n", 1)[0] + "\n}\n"
 
 
+class TestTheHover(unittest.TestCase):  # the owner, 2026-11-30: "the hovering over the line show irrelevant information
+    # and wrong information! this is on all charts!"
+    def test_it_shows_the_charts_own_numbers_only(self):
+        draw = function("drawPanel")
+        self.assertNotIn("m.text", draw)  # no knob changes of Auto or the owner
+        self.assertNotIn('class="change"', draw)
+        self.assertNotIn("text:", function("changes"))  # nothing left that writes them
+
+    def test_it_sits_whole_inside_its_chart(self):
+        cases = [(10, 100, 500), (480, 100, 500), (250, 300, 500), (100, 520, 500)]  # near the left, near the right,
+        # no room either side, wider than the chart
+        got = node(function("tipLeft") + f"console.log(JSON.stringify({json.dumps(cases)}.map(([x, w, c]) => tipLeft(x, w, c))));")
+        self.assertEqual(got, [34, 356, 200, 0])
+        for draw in (function("drawPanel"), function("drawHeat")):
+            self.assertIn("tipLeft(", draw)
+
+
 class TestTheChartsInThreeGroups(unittest.TestCase):
     def panels(self):
         return PAGE.split("const PANELS = [", 1)[1].split("\n];", 1)[0]

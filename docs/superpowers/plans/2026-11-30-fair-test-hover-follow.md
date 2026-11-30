@@ -44,14 +44,20 @@ Brains and wanderers pay identical costs; old saves load; the hover is never wid
 
 **Files:** `src/viewer.html`. Tests: `tests/test_history_groups.py`.
 
-- [ ] Step 1: tests first: `drawPanel`'s hover text has no `m.text` / knob change; a function `tipLeft(x, tipWidth,
+- [x] Step 1: tests first: `drawPanel`'s hover text has no `m.text` / knob change; a function `tipLeft(x, tipWidth,
   chartWidth)` (run in node) puts it right of the mouse, else left of it, never below 0 nor past the chart's width
   (cases: near the left, near the right, wider than the room on both sides). Run → FAIL.
-- [ ] Step 2: the change. Run `python -m unittest tests.test_history_groups tests.test_viewer tests.test_live_groups`
+  Done: FAIL (`m.text` in the hover; no `tipLeft`).
+- [x] Step 2: the change. Run `python -m unittest tests.test_history_groups tests.test_viewer tests.test_live_groups`
   → OK.
-- [ ] Step 3: in the pane (a half-size world): hover a chart at its left and right edges: whole, the names shown; a
+  Done: OK (158). The heatmaps' hover (`drawHeat`) uses `tipLeft` too; `changes()` keeps only where a knob changed
+  and who (its text was read by the hover alone).
+- [x] Step 3: in the pane (a half-size world): hover a chart at its left and right edges: whole, the names shown; a
   screenshot.
-- [ ] Step 4: commit "A chart's hover: its own numbers, whole".
+  Done: the page's own mousemove at 3 %, 50 % and 97 % of 8 charts: the hover always inside its chart, only the step
+  and the chart's numbers ("step 1,000 | Grass | 382 | Algae | 183 | Fruit | 141 | Meat | 4.13"). No screenshot: the
+  pane's hover does not fire the chart's mousemove.
+- [x] Step 4: commit "A chart's hover: its own numbers, whole".
 
 ### Task 3: Follow in Live from the Species page
 

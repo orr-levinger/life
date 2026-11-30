@@ -63,17 +63,26 @@ Brains and wanderers pay identical costs; old saves load; the hover is never wid
 
 **Files:** `src/viewer.html`. Tests: `tests/test_viewer.py` (or the file that holds the Species page's tests).
 
-- [ ] Step 1: reproduce in the pane: a half-size running world; Species → a creature → Follow in Live; record what
+- [x] Step 1: reproduce in the pane: a half-size running world; Species → a creature → Follow in Live; record what
   happens and what the page holds (`camera.follow`, the first picture's creatures) — the proven cause, said to the
   owner in one line. If the cause asks for a change other than in `src/viewer.html`, stop and ask.
-- [ ] Step 2: a test that fails for that cause. Run → FAIL.
-- [ ] Step 3: the fix. Run that test and `tests.test_viewer` → OK; the pane: Follow in Live follows the creature, its
+  Done: `camera.follow` was 140 and the bar said "following", but the 3D planet showed the whole globe: the follow was
+  set before the planet was made, so `Planet.followCreature` never reached it (calling it again once the planet existed
+  zoomed to the creature); the name was blank (`follow(id, null)`); the page stayed scrolled at the charts (2,897 px).
+- [x] Step 2: a test that fails for that cause. Run → FAIL.
+  Done: `TestFollowInLiveFromSpecies` (2): FAIL (no follow when the planet is made; `follow(id, null)`).
+- [x] Step 3: the fix. Run that test and `tests.test_viewer` → OK; the pane: Follow in Live follows the creature, its
   name shown; a screenshot.
-- [ ] Step 4: commit "Follow in Live from the Species page".
+  Done: OK (134). The pane: the camera close on the creature, "following creature 87 (generation 0)", the world in
+  view.
+- [x] Step 4: commit "Follow in Live from the Species page" (`c22b3f7`; its plan marking failed in that commit's
+  script, so the steps are marked here, in a plan-only commit).
 
 ### Task 4: The suite
 
-- [ ] Step 1: `python scripts/run_tests.py` → OK, or each file past the limit run alone and said plainly.
+- [x] Step 1: `python scripts/run_tests.py` → OK, or each file past the limit run alone and said plainly.
+  Done: 23 files OK within the 300 s (the box also ran an old resumed world and a check world); the other 38 run alone
+  in two halves: OK (313 and 269 tests).
 
 ## Must be completed to mark this as done
 

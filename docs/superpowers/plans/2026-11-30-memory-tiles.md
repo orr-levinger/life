@@ -31,8 +31,16 @@ each living learner's notebook (`learner.notebook(slot)`); the page's Brain grou
   tests.test_same_world` → OK.
 - [ ] Step 3: in the browser pane, a half-size world with memory (radius 18.5, 100 creatures) for about 300 steps: the
   Brain group shows Memory 32 and Notebook in use with numbers; a screenshot; the pane closed.
+- [ ] Step 3b (amendment, the owner 2026-11-30: "Yes, finish it"): the Brain list also feeds the gene charts (Live's
+  heatmaps, the Species page's gene charts and card, and `geneCategory`), where the two tiles showed as empty panels.
+  Tests first: `GENE_GROUPS` (the Genes group without `NOT_GENES`: memory, notebook) holds exactly the genes; the four
+  places draw from `GENE_GROUPS` (no other `name === "Genes"` lookup); now.json's keys include `memory`
+  (`tests/test_gene_categories.py`, `tests/test_history_groups.py`, `tests/test_evolve_runs.py`, `tests/test_memory.py`).
+  Run → FAIL. Then the change in `src/viewer.html`; run those four files and `tests.test_live_groups` → OK; then
+  `python scripts/run_tests.py` → OK (any file past the limit run alone, said plainly); the pane shows no empty
+  Memory/Notebook panel in the gene charts.
 - [ ] Step 4: commit "Memory on the Live page" (plan marked in the same commit); `git show --stat HEAD` shows only the
-  files above.
+  files above and the three test files of Step 3b.
 
 ## Must be completed to mark this as done
 

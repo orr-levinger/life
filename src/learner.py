@@ -3,6 +3,10 @@
 All slots' networks are stored together, so one TensorFlow call acts for every learning creature and one updates
 every slot whose rollout is full. Each slot keeps its own weights, its own Adam state, its own learning rate and its own
 learning genes (patience, credit, caution, curiosity, passes: src/rules.py STUDY_GENES).
+
+A world's brains may carry a notebook from step to step (its rule `memory_cells`, fixed when the world starts): each step
+a brain reads its senses and its notebook, chooses, and writes its next notebook through a GRU. PPO replays each stretch
+in order from the notebook it had at the stretch's start; a lesson from another's step is judged with an empty notebook.
 """
 from __future__ import annotations
 
@@ -48,11 +52,18 @@ SHAPES: Dict[str, Tuple[int, ...]] = {
     "wv": (N_CRITIC, 1), "bv": (1,),
 }
 _LAYER_WEIGHTS = (("w1", "b1"), ("w2", "b2"), ("w3", "b3"))
+GRU_PARTS = ("gx", "gn", "gb", "wn")  # a notebook's GRU (from the senses, from the notebook, its biases: the update
+# gate's, the reset gate's and the new note's), and what layer 1 reads of the notebook
+
+
+def shapes(memory: int) -> Dict[str, Tuple[int, ...]]:
+    """Every part of a brain with a notebook of `memory` numbers (0: no notebook; its GRU's parts hold nothing)."""
+    return {**SHAPES, "gx": (N_IN, 3 * memory), "gn": (memory, 3 * memory), "gb": (3 * memory,), "wn": (memory, ROOM)}
 
 
 def _with_new_senses(name: str, values: np.ndarray) -> np.ndarray:
     """Saved weights of before, with fewer senses (47 before 2026-11-27): the rows of the new senses weigh nothing."""
-    if name in ("w1", "wh") and values.shape[-2] < N_IN:
+    if name in ("w1", "wh", "gx") and values.shape[-2] < N_IN:
         pad = [(0, 0)] * values.ndim
         pad[-2] = (0, N_IN - values.shape[-2])
         return np.pad(values, pad)
@@ -62,8 +73,9 @@ def _with_new_senses(name: str, values: np.ndarray) -> np.ndarray:
 @dataclass(frozen=True)
 class NetWeights:
     """One creature's actor-critic network: room for 3 actor layers of 64 neurons, its choice head, move head and
-    spread; the critic's own hidden layer and value head. `size` is its brain's genes: [layers, neurons of layer 1, 2,
-    3] (a layer not in use has 0); only those neurons and layers act."""
+    spread; the critic's own hidden layer and value head; its notebook's GRU (empty in a world without memory). `size`
+    is its brain's genes: [layers, neurons of layer 1, 2, 3] (a layer not in use has 0); only those neurons and layers
+    act."""
     w1: np.ndarray
     b1: np.ndarray
     w2: np.ndarray
@@ -81,15 +93,20 @@ class NetWeights:
     bh: np.ndarray
     wv: np.ndarray
     bv: np.ndarray
+    gx: np.ndarray
+    gn: np.ndarray
+    gb: np.ndarray
+    wn: np.ndarray
     size: np.ndarray
 
     @classmethod
     def random(cls, np_rng: np.random.Generator, layers: int = FIRST_LAYERS, neurons: int = FIRST_NEURONS,
-               spread: float = INITIAL_SPREAD) -> NetWeights:
+               spread: float = INITIAL_SPREAD, memory: int = 0) -> NetWeights:
         """Hidden and critic weights scaled 1/sqrt(inputs); the policy heads start small so the first odds are even; a
-        deeper layer starts with strength 0, so it says nothing until it learns or mutates."""
+        deeper layer starts with strength 0, so it says nothing until it learns or mutates. A notebook of `memory`
+        numbers: its GRU's weights drawn last (scaled 1/sqrt(inputs)), so a brain without one draws as before."""
         size = np.array([layers] + [neurons if layer < layers else 0 for layer in range(MAX_LAYERS)], dtype=float)
-        return cls(
+        plain = dict(
             w1=np_rng.normal(0.0, 1.0 / math.sqrt(N_IN), SHAPES["w1"]), b1=np.zeros(ROOM),
             w2=np_rng.normal(0.0, 1.0 / math.sqrt(ROOM), SHAPES["w2"]), b2=np.zeros(ROOM), s2=np.zeros(1),
             w3=np_rng.normal(0.0, 1.0 / math.sqrt(ROOM), SHAPES["w3"]), b3=np.zeros(ROOM), s3=np.zeros(1),
@@ -100,6 +117,17 @@ class NetWeights:
             wv=np_rng.normal(0.0, 1.0 / math.sqrt(N_CRITIC), SHAPES["wv"]), bv=np.zeros(1),
             size=size,
         )
+        parts = shapes(memory)
+        if memory == 0:
+            return cls(**plain, **{name: np.zeros(parts[name]) for name in GRU_PARTS})
+        return cls(**plain, gx=np_rng.normal(0.0, 1.0 / math.sqrt(N_IN), parts["gx"]),
+                   gn=np_rng.normal(0.0, 1.0 / math.sqrt(memory), parts["gn"]), gb=np.zeros(parts["gb"]),
+                   wn=np_rng.normal(0.0, 1.0 / math.sqrt(memory), parts["wn"]))
+
+    @property
+    def memory(self) -> int:
+        """How many numbers its notebook holds (0: none)."""
+        return int(self.gn.shape[0])
 
     def arrays(self) -> Tuple[np.ndarray, ...]:
         return tuple(getattr(self, f.name) for f in fields(self))
@@ -108,8 +136,10 @@ class NetWeights:
         return NetWeights(**{**{f.name: getattr(self, f.name) for f in fields(self)}, **changes})
 
     def mutate(self, np_rng: np.random.Generator, rate: float, scale: float) -> NetWeights:
-        """The weights changed a little (each with probability `rate`, by normal noise of std `scale`); its size kept."""
-        return self._with(**{name: jitter(getattr(self, name), np_rng, rate, scale) for name in SHAPES})
+        """The weights changed a little (each with probability `rate`, by normal noise of std `scale`), its notebook's
+        GRU too when it has one (after the rest, so a brain without one draws as before); its size kept."""
+        names = list(shapes(self.memory)) if self.memory else list(SHAPES)
+        return self._with(**{name: jitter(getattr(self, name), np_rng, rate, scale) for name in names})
 
     def with_neuron(self, layer: int, on: bool) -> NetWeights:
         """One more neuron in `layer` (0-based), silent at first (its incoming weights 0, so it says 0), or one fewer."""
@@ -122,7 +152,11 @@ class NetWeights:
         w, bias = getattr(self, w_name).copy(), getattr(self, b_name).copy()
         w[:, j], bias[j] = 0.0, 0.0
         size[1 + layer] += 1
-        return self._with(size=size, **{w_name: w, b_name: bias})
+        if layer > 0:
+            return self._with(size=size, **{w_name: w, b_name: bias})
+        heard = self.wn.copy()  # a new neuron of layer 1 hears nothing from the notebook either
+        heard[:, j] = 0.0
+        return self._with(size=size, wn=heard, **{w_name: w, b_name: bias})
 
     def with_layer(self, on: bool) -> NetWeights:
         """One more layer (as many neurons as the first, strength 0, so it says nothing at first), or the last one gone."""
@@ -163,13 +197,41 @@ def gae(rewards: np.ndarray, values: np.ndarray, dones: np.ndarray, last_value: 
     return advantages, advantages + values
 
 
-def _heads(p: Dict[str, tf.Tensor], x: tf.Tensor, attacks: tf.Tensor, calls: tf.Tensor, size: tf.Tensor):
+def _write(p: Dict[str, tf.Tensor], gates: tf.Tensor, notebook: tf.Tensor) -> tf.Tensor:
+    """One step's GRU: the next notebook [K, cells] from the senses' part of its gates [K, 3 cells] and the notebook."""
+    cells = tf.shape(notebook)[1]
+    heard = tf.einsum("km,kmg->kg", notebook, p["gn"][:, :, :2 * cells])
+    keep = tf.sigmoid(gates[:, cells:2 * cells] + heard[:, cells:])  # the reset gate: how much the old note matters
+    note = tf.tanh(gates[:, 2 * cells:] + tf.einsum("km,kmg->kg", keep * notebook, p["gn"][:, :, 2 * cells:]))
+    change = tf.sigmoid(gates[:, :cells] + heard[:, :cells])  # the update gate: how much of the note is new
+    return (1.0 - change) * notebook + change * note
+
+
+def _gates(p: Dict[str, tf.Tensor], x: tf.Tensor) -> tf.Tensor:
+    """The senses' part of the GRU's gates at every step [K, T, 3 cells]."""
+    return tf.einsum("kti,kig->ktg", x, p["gx"]) + p["gb"][:, None, :]
+
+
+def remembered(p: Dict[str, tf.Tensor], x: tf.Tensor, first: tf.Tensor) -> tf.Tensor:
+    """The notebook a brain read at each step of a stretch [K, T, cells]: `first` [K, cells] at its start, then each
+    written from the step before, in order."""
+    gates = tf.transpose(_gates(p, x), [1, 0, 2])  # [T, K, 3 cells]
+    written = tf.scan(lambda notebook, g: _write(p, g, notebook), gates[:-1], initializer=first)
+    return tf.transpose(tf.concat([first[None], written], axis=0), [1, 0, 2])
+
+
+def _heads(p: Dict[str, tf.Tensor], x: tf.Tensor, attacks: tf.Tensor, calls: tf.Tensor, size: tf.Tensor,
+           notebook: Optional[tf.Tensor] = None):
     """x [K, T, inputs], attacks [K, T] (1 allowed, 0 masked), calls [K, T] (how many kinds of call it can make: the
-    rest are closed), size [K, 4] (layers, neurons of each) -> choice logits, move mean (its axes and a call's volume),
-    log spread, critic value. Only a creature's own neurons, layers and calls act."""
+    rest are closed), size [K, 4] (layers, neurons of each), the notebook it reads [K, T, cells] (None: no notebook, or
+    an empty one) -> choice logits, move mean (its axes and a call's volume), log spread, critic value. Only a creature's
+    own neurons, layers and calls act."""
     neuron = tf.range(ROOM, dtype=tf.float32)[None, :]
     mask = [tf.cast(neuron < size[:, 1 + layer:2 + layer], tf.float32)[:, None, :] for layer in range(MAX_LAYERS)]
-    h = tf.tanh(tf.einsum("kti,kih->kth", x, p["w1"]) + p["b1"][:, None, :]) * mask[0]
+    first = tf.einsum("kti,kih->kth", x, p["w1"]) + p["b1"][:, None, :]
+    if notebook is not None:
+        first += tf.einsum("ktm,kmh->kth", notebook, p["wn"])
+    h = tf.tanh(first) * mask[0]
     for layer, (w, b, s) in enumerate((("w2", "b2", "s2"), ("w3", "b3", "s3")), start=1):
         on = tf.cast(size[:, 0:1] > layer, tf.float32) * p[s]  # [K, 1]: its strength, 0 when it is not in use
         h = h + on[:, None, :] * tf.tanh(tf.einsum("kth,khg->ktg", h, p[w]) + p[b][:, None, :]) * mask[layer]
@@ -216,11 +278,16 @@ def _entropy(logits, log_std):
 
 
 class Learner:
-    def __init__(self, slots: int, seed: int) -> None:
+    def __init__(self, slots: int, seed: int, memory: int = 0) -> None:
+        """`slots` brains, each with a notebook of `memory` numbers (0: none; the world's rule `memory_cells`)."""
         tf.config.experimental.enable_op_determinism()
         self.slots = slots
+        self.memory = memory
+        self._shapes = shapes(memory)
+        self._parts = SHAPES if memory == 0 else self._shapes  # the parts its brains use (no GRU without a notebook)
+        self._notebook = np.zeros((slots, memory), np.float32)  # what each slot's brain wrote at its last step
         self._gen = tf.random.Generator.from_seed(seed)
-        self._store = {kind: {n: tf.Variable(tf.zeros((slots,) + s)) for n, s in SHAPES.items()}
+        self._store = {kind: {n: tf.Variable(tf.zeros((slots,) + s)) for n, s in self._parts.items()}
                        for kind in ("params", "m", "v")}  # every slot's weights and optimizer moments
         self._unwritten: Dict[int, Tuple[NetWeights, bool]] = {}  # brains waiting to go in (and whether fresh: no moments)
         self._t = np.zeros(slots)
@@ -267,12 +334,12 @@ class Learner:
         waiting, self._unwritten = self._unwritten, {}
         slots = sorted(waiting)
         values = {name: tf.constant(np.stack([np.asarray(getattr(waiting[s][0], name), np.float32) for s in slots]))
-                  for name in SHAPES}
+                  for name in self._parts}
         fresh = np.array([[s] for s in slots if waiting[s][1]], dtype=np.int32).reshape(-1, 1)
         self._write_graph(tf.constant(np.array(slots, dtype=np.int32)[:, None]), values, tf.constant(fresh))
 
     def _write_math(self, idx, values, fresh):
-        for name, shape in SHAPES.items():
+        for name, shape in self._parts.items():
             self._store["params"][name].scatter_nd_update(idx, values[name])
             zeros = tf.zeros(tf.stack([tf.shape(fresh)[0], *shape]))
             self._store["m"][name].scatter_nd_update(fresh, zeros)
@@ -289,6 +356,7 @@ class Learner:
             raise RuntimeError(f"all {self.slots} learner slots are taken")
         slot = self._free.pop(0)
         self._unwritten[slot] = (weights, True)  # written with the others before the brains are next used
+        self._notebook[slot] = 0.0  # it remembers nothing yet
         self._t[slot] = 0
         self._generation[slot] += 1
         self._lr[slot] = lr
@@ -313,25 +381,27 @@ class Learner:
 
     def state(self) -> Dict[str, np.ndarray]:
         """What a save keeps: every slot's weights, inborn weights, optimizer moments and step counts, learning speeds,
-        which slots are free, and the dice. Unfinished experience (fewer than a rollout's steps) is not kept."""
+        which slots are free, the dice, and each notebook (with memory). Unfinished experience (fewer than a rollout's
+        steps) is not kept."""
         state = {"t": self._t.copy(), "lr": self._lr.copy(), "generation": self._generation.copy(), **{f"gene.{g}": self._study[g].copy() for g in STUDY_GENES},
                  "free": np.array([slot in self._free for slot in range(self.slots)]),
                  "has_inborn": np.array([weights is not None for weights in self._inborn]),
                  "generator": self._gen.state.numpy(), "size": self._size.copy(),
                  "inborn_size": np.stack([np.zeros(1 + MAX_LAYERS) if w is None else w.size for w in self._inborn])}
-        for name in SHAPES:
+        if self.memory:
+            state["memory"] = self._notebook.copy()
+        for name, shape in self._parts.items():
             state[f"params.{name}"] = self._params[name].numpy()
             state[f"m.{name}"] = self._m[name].numpy()
             state[f"v.{name}"] = self._v[name].numpy()
-            state[f"inborn.{name}"] = np.stack([np.zeros(SHAPES[name]) if w is None else getattr(w, name)
-                                                for w in self._inborn])
+            state[f"inborn.{name}"] = np.stack([np.zeros(shape) if w is None else getattr(w, name) for w in self._inborn])
         return state
 
     def load_state(self, state: Dict[str, np.ndarray]) -> None:
         """Back to a saved state (see `state`); experience starts empty. A save of before, with fewer senses, gets the
         new senses at zero weight: its brains act as they did."""
         self._unwritten = {}
-        for name in SHAPES:
+        for name in self._parts:
             self._store["params"][name].assign(_with_new_senses(name, state[f"params.{name}"]))
             self._store["m"][name].assign(_with_new_senses(name, state[f"m.{name}"]))
             self._store["v"][name].assign(_with_new_senses(name, state[f"v.{name}"]))
@@ -341,8 +411,9 @@ class Learner:
         self._study = {gene: state[f"gene.{gene}"].copy() for gene in STUDY_GENES}
         self._free = [slot for slot in range(self.slots) if state["free"][slot]]
         self._size = state["size"].copy()
-        self._inborn = [NetWeights(**{name: _with_new_senses(name, state[f"inborn.{name}"][slot]) for name in SHAPES},
-                                   size=state["inborn_size"][slot].copy())
+        self._notebook = state["memory"].copy() if self.memory else self._notebook
+        self._inborn = [self._net({name: _with_new_senses(name, state[f"inborn.{name}"][slot]) for name in self._parts},
+                                  state["inborn_size"][slot].copy())
                         if state["has_inborn"][slot] else None for slot in range(self.slots)]
         self._gen.reset(state["generator"])
         self._buffers = [[] for _ in range(self.slots)]
@@ -357,7 +428,7 @@ class Learner:
                  study: Mapping[str, float]) -> int:
         """A newcomer of the primordial soup: a random network with `neurons` in each of its layers, learning at `lr`
         by its learning genes `study`."""
-        weights = NetWeights.random(np_rng, len(neurons), neurons[0], spread)
+        weights = NetWeights.random(np_rng, len(neurons), neurons[0], spread, self.memory)
         size = weights.size.copy()
         size[1:1 + len(neurons)] = neurons
         return self.allocate(weights._with(size=size), lr, study)
@@ -430,6 +501,19 @@ class Learner:
     def lr(self, slot: int) -> float:
         return float(self._lr[slot])
 
+    def notebook(self, slot: int) -> np.ndarray:
+        """What the slot's brain wrote in its notebook at its last step (empty: no memory)."""
+        return self._notebook[slot].copy()
+
+    def notebooks(self) -> np.ndarray:
+        """Every slot's notebook [slots, cells]."""
+        return self._notebook.copy()
+
+    def _net(self, parts: Mapping[str, np.ndarray], size: np.ndarray) -> NetWeights:
+        """A brain of these parts (one of no memory: its GRU's parts hold nothing)."""
+        return NetWeights(**{name: np.zeros(shape) for name, shape in self._shapes.items() if name not in parts},
+                          **parts, size=size)
+
     def inborn(self, slot: int) -> NetWeights:
         weights = self._inborn[slot]
         if weights is None:
@@ -440,15 +524,16 @@ class Learner:
         """The slot's weights as they are now (as TensorFlow keeps them: float32), read for that slot alone."""
         if slot in self._unwritten:
             weights = self._unwritten[slot][0]
-            return NetWeights(**{name: np.asarray(getattr(weights, name), np.float32).copy() for name in SHAPES},
-                              size=self._size[slot].copy())
+            return self._net({name: np.asarray(getattr(weights, name), np.float32).copy() for name in self._parts},
+                             self._size[slot].copy())
         read = self._read_graph(tf.constant([slot], dtype=tf.int32))
-        return NetWeights(**{name: read[name].numpy()[0] for name in SHAPES}, size=self._size[slot].copy())
+        return self._net({name: read[name].numpy()[0] for name in self._parts}, self._size[slot].copy())
 
     def act(self, slots: Sequence[int], senses: np.ndarray, attacks_on: bool, learning: bool = True,
             calls: Optional[Sequence[int]] = None) -> List[Tuple[int, Tuple[float, float, float]]]:
         """One call for all `slots`: each rolls its own dice for a choice and a move (each axis in -1..1) with a call's
-        volume (0..1); `calls` is how many kinds of call each can make (none when not given)."""
+        volume (0..1); `calls` is how many kinds of call each can make (none when not given). With memory, each reads
+        its notebook and writes its next."""
         self._flush()
         n, full = len(slots), self.slots  # always the full batch: a new size would compile the brain maths again
         idx = np.zeros(full, dtype=np.int32)
@@ -462,9 +547,16 @@ class Learner:
         steps = self._gen.normal([n, 1, N_MOVE])
         dice = tf.concat([dice, tf.ones([full - n, 1, N_CHOICES])], axis=0)
         steps = tf.concat([steps, tf.zeros([full - n, 1, N_MOVE])], axis=0)
-        choice, move, logp, value = self._act_graph(
+        read = None
+        if self.memory:
+            read = np.zeros((full, self.memory), np.float32)
+            read[:n] = self._notebook[list(slots)]
+        acted = self._act_graph(
             tf.constant(idx), tf.constant(x), tf.fill([full, 1], 1.0 if attacks_on else 0.0), tf.constant(padded_kinds),
-            tf.constant(self._size[idx], tf.float32), dice, steps)
+            tf.constant(self._size[idx], tf.float32), dice, steps, None if read is None else tf.constant(read))
+        choice, move, logp, value = acted[:4]
+        if self.memory:
+            self._notebook[list(slots)] = acted[4].numpy()[:n]
         choice_np, move_np = choice.numpy()[:n, 0], move.numpy()[:n, 0, :]
         if learning:
             logp_np, value_np = logp.numpy()[:n, 0], value.numpy()[:n, 0]
@@ -472,6 +564,8 @@ class Learner:
                 self._pending[slot] = {"obs": senses[i], "choice": int(choice_np[i]), "move": move_np[i],
                                        "logp": float(logp_np[i]), "value": float(value_np[i]),
                                        "attacks": 1.0 if attacks_on else 0.0, "calls": float(kinds[i])}
+                if self.memory:
+                    self._pending[slot]["memory"] = read[i]  # the notebook it read
         return [(int(c), (float(np.clip(m[0], -1.0, 1.0)), float(np.clip(m[1], -1.0, 1.0)),
                           float((np.clip(m[2], -1.0, 1.0) + 1.0) / 2.0))) for c, m in zip(choice_np, move_np)]
 
@@ -544,15 +638,16 @@ class Learner:
         batch = {key: tf.constant(value, dtype=tf.int32 if key == "choice" else tf.float32) for key, value in arrays.items()}
         return {**batch, "size": size}
 
-    def _act_math(self, idx, x, attacks, calls, size, dice, steps):
+    def _act_math(self, idx, x, attacks, calls, size, dice, steps, notebook):
         """Choices and moves of the slots `idx` (each its own dice: uniform for the choice, normal for the move), with
-        their log odds and values: one graph."""
+        their log odds and values; with a `notebook` [K, cells] read, the next one written too: one graph."""
         p = {name: tf.gather(var, idx) for name, var in self._params.items()}
-        logits, mean, log_std, value = _heads(p, x, attacks, calls, size)
+        logits, mean, log_std, value = _heads(p, x, attacks, calls, size, None if notebook is None else notebook[:, None])
         gumbel = -tf.math.log(-tf.math.log(dice))
         choice = tf.argmax(logits + gumbel, axis=-1, output_type=tf.int32)
         move = mean + tf.exp(log_std) * steps
-        return choice, move, _log_prob(logits, mean, log_std, choice, move), value
+        acted = (choice, move, _log_prob(logits, mean, log_std, choice, move), value)
+        return acted if notebook is None else acted + (_write(p, _gates(p, x)[:, 0], notebook),)
 
     def _values_math(self, idx, obs, size):
         """The critic's values of the slots `idx` for `obs`: one graph."""
@@ -568,13 +663,16 @@ class Learner:
     def take_batch(self) -> Optional[Dict]:
         """The full stretches (64 steps and the one that bootstraps them) of every slot that has one, with their
         advantages (each slot's own patience and credit) and the lessons ready for those slots, as arrays, taken from
-        the slots; with each slot's generation. None when no slot's stretch is full."""
+        the slots; with each slot's generation, and with memory the notebook each stretch started from. None when no
+        slot's stretch is full."""
         self._flush()
         rollout = round(self.rules["learn_rollout"])
         full = [slot for slot in range(self.slots) if len(self._buffers[slot]) > rollout]
         if not full:
             return None
         batch = {key: [] for key in ("obs", "choice", "move", "logp", "attacks", "calls", "adv", "ret")}
+        if self.memory:
+            batch["memory"] = [self._buffers[slot][0]["memory"] for slot in full]
         for slot in full:
             steps = self._buffers[slot][:rollout]
             column = {key: np.array([s[key] for s in steps]) for key in steps[0]}
@@ -643,7 +741,8 @@ class Learner:
         p = {name: tf.gather(var, idx) for name, var in self._params.items()}
         with tf.GradientTape() as tape:
             tape.watch(list(p.values()))
-            logits, mean, log_std, value = _heads(p, b["obs"], b["attacks"], b["calls"], size)
+            read = remembered(p, b["obs"], b["memory"]) if "memory" in b else None  # the stretch replayed in order
+            logits, mean, log_std, value = _heads(p, b["obs"], b["attacks"], b["calls"], size, read)
             ratio = tf.exp(_log_prob(logits, mean, log_std, b["choice"], b["move"]) - b["logp"])
             clipped = tf.clip_by_value(ratio, 1.0 - hyper["clip"], 1.0 + hyper["clip"])
             policy_loss = -tf.reduce_mean(tf.minimum(ratio * b["adv"], clipped * b["adv"]), axis=1)
@@ -656,7 +755,7 @@ class Learner:
         beta1, beta2 = ADAM_BETAS
         scatter_at = idx[:, None]
         for name, grad in zip(p.keys(), grads):
-            per_slot = tf.concat([[-1], tf.ones(len(SHAPES[name]), tf.int32)], axis=0)
+            per_slot = tf.concat([[-1], tf.ones(len(self._parts[name]), tf.int32)], axis=0)
             m = beta1 * tf.gather(self._m[name], idx) + (1.0 - beta1) * grad
             v = beta2 * tf.gather(self._v[name], idx) + (1.0 - beta2) * tf.square(grad)
             m_hat, v_hat = m / tf.reshape(bias1, per_slot), v / tf.reshape(bias2, per_slot)

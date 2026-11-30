@@ -52,7 +52,7 @@ def _exam_world(policy: str, brains: Sequence[Any], sizes: Sequence[float], seed
     if policy == "learner":
         from .learner import Learner  # imported only when learner networks are examined: TensorFlow stays out otherwise
 
-        learner = Learner(len(sizes), seed)
+        learner = Learner(len(sizes), seed, round(rules["memory_cells"]))  # their notebooks start empty
         for weights in brains:  # a fresh learner hands out slots 0, 1, 2 … in order
             learner.allocate(weights, lr=0.0)
     exam_rules = {**starting_rules(), "planet_radius": rules["exam_radius"],

@@ -49,7 +49,9 @@ from .world import DEATH_AGES_STEPS, INHERIT, PlaceRefused, World
 DEFAULT_STEPS = 100000
 PAUSE_LOOK = 0.25  # seconds between two looks at the control file while paused
 NOW_EVERY = 25  # steps between two looks at whether now.json is due (the live page's every-second numbers)
-SPECIES = {"learning": "learner", "instinct": "brain"}  # the name on the command line -> the creatures' policy
+SPECIES = {"learning": "learner", "instinct": "brain", "memory": "learner"}  # the name on the command line -> the
+# creatures' policy
+KIND_RULES = {"memory": {"memory_cells": 32.0}}  # learning animals with memory: a notebook of 32 (the owner, 2026-11-30)
 YARDSTICKS = ("random", "rules")
 
 
@@ -474,18 +476,17 @@ def _knobs_now(dial: Dial, world: World) -> Dict[str, float]:
 def _new_world(args: argparse.Namespace, rules: Dict[str, float]) -> Tuple[World, Dial]:
     """A new world on the starting rules with the owner's changes (from the Rules page), then its first creatures."""
     policy = SPECIES[args.species] if args.species else args.policy
+    start = {**starting_rules(), **rules, **KIND_RULES.get(args.species, {})}  # the owner's changes; its kind's own
     learner = None
     if policy == "learner":
         from .learner_process import make_learner  # TensorFlow is loaded only for learning animals
 
-        learner = make_learner(ROOM_SLOTS, args.seed, bool({**starting_rules(), **rules}["learn_apart"]))
+        learner = make_learner(ROOM_SLOTS, args.seed, bool(start["learn_apart"]), round(start["memory_cells"]))
     dial = Dial(max_level=args.max_level)
     dial.turn_to(args.level)
-    size = {**starting_rules(), **rules}  # the starting size unless the owner changed it
-    world = World(size["planet_radius"], dial.settings, policy, random.Random(args.seed),
+    world = World(start["planet_radius"], dial.settings, policy, random.Random(args.seed),
                   np.random.default_rng(args.seed), random.Random(args.seed + 1), learner=learner,
-                  inherit=args.inherit)
-    world.change_rules(rules)
+                  inherit=args.inherit, rules=start)
     world.terrain = make_terrain(world.rules, world.rng, world.radius)  # its rocks, water (seas, islands, rivers), trees
     for _ in range(round(world.rules["first_creatures"])):
         world.add_newcomer()

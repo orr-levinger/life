@@ -42,10 +42,10 @@ def _use_threads(threads: int) -> None:
         LOG.info("TensorFlow had already started here: it keeps its threads (%s)", started)
 
 
-def _work(slots: int, seed: int, inbox, outbox) -> None:
+def _work(slots: int, seed: int, memory: int, inbox, outbox) -> None:
     """The worker: trains what the world sends, in the order it was sent, on its share of the cores."""
     _use_threads(core_split(os.cpu_count() or 1)[1])
-    learner = Learner(slots, seed)
+    learner = Learner(slots, seed, memory)
     while True:
         kind, *rest = inbox.get()
         if kind == "stop":
@@ -79,15 +79,17 @@ def _work(slots: int, seed: int, inbox, outbox) -> None:
 
 
 class LearnerApart:
-    """The world's learner with its training in a worker process (the same calls the world makes on a `Learner`)."""
+    """The world's learner with its training in a worker process (the same calls the world makes on a `Learner`). The
+    notebooks are kept here, where the brains act; each stretch carries the one it started from."""
 
-    def __init__(self, slots: int, seed: int) -> None:
+    def __init__(self, slots: int, seed: int, memory: int = 0) -> None:
         self.slots = slots
+        self.memory = memory
         _use_threads(core_split(os.cpu_count() or 1)[0])  # the world's share of the cores (its worker takes the rest)
-        self._local = Learner(slots, seed)  # choosing and the creatures' steps, here
+        self._local = Learner(slots, seed, memory)  # choosing and the creatures' steps, here
         context = multiprocessing.get_context("spawn")
         self._inbox, self._outbox = context.Queue(), context.Queue()
-        self._worker = context.Process(target=_work, args=(slots, seed, self._inbox, self._outbox), daemon=True)
+        self._worker = context.Process(target=_work, args=(slots, seed, memory, self._inbox, self._outbox), daemon=True)
         self._worker.start()
 
     # the world's rules: its numbers (each batch carries them to the worker)
@@ -135,6 +137,9 @@ class LearnerApart:
 
     def inborn(self, slot: int) -> NetWeights:
         return self._local.inborn(slot)
+
+    def notebook(self, slot: int) -> np.ndarray:
+        return self._local.notebook(slot)
 
     # births, deaths and edits: here, then to the worker in order
     def _sent(self, slot: int) -> int:
@@ -193,9 +198,12 @@ class LearnerApart:
 
     def state(self) -> Dict[str, np.ndarray]:
         """What a save keeps: the worker's state, after every training sent before it has come back (a save is
-        whole: the world's copy then holds every trained weight)."""
+        whole: the world's copy then holds every trained weight), with the notebooks as the brains here wrote them."""
         self._inbox.put(("state",))
-        return self._take_back(until_state=True)
+        state = self._take_back(until_state=True)
+        if self.memory:
+            state["memory"] = self._local.notebooks()
+        return state
 
     def load_state(self, state: Dict[str, np.ndarray]) -> None:
         self._local.load_state(state)
@@ -214,6 +222,7 @@ class LearnerApart:
                 self._worker.join()
 
 
-def make_learner(slots: int, seed: int, apart: bool):
-    """The world's learner: training in its own process (`learn_apart` 1) or in the world's (0, every step in order)."""
-    return LearnerApart(slots, seed) if apart else Learner(slots, seed)
+def make_learner(slots: int, seed: int, apart: bool, memory: int):
+    """The world's learner: training in its own process (`learn_apart` 1) or in the world's (0, every step in order);
+    its brains with a notebook of `memory` numbers (the rule `memory_cells`)."""
+    return LearnerApart(slots, seed, memory) if apart else Learner(slots, seed, memory)

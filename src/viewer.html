@@ -7,13 +7,13 @@
 <style>
   :root {
     --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --muted: #52514e; --grid: #e4e3df; --warn: #b3261e;
-    --learning: #2a78d6; --instinct: #eb6834; --inborn: #1baf7a; --rules: #eda100; --random: #e87ba4; --other: #8a8983;
+    --learning: #2a78d6; --memory: #5b3fa0; --instinct: #eb6834; --inborn: #1baf7a; --rules: #eda100; --random: #e87ba4; --other: #8a8983;
     --food: #3fa34d; --eat: #1baf7a; --miss: #eda100;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --muted: #c3c2b7; --grid: #2e2e2b; --warn: #f2b8b5;
-      --learning: #3987e5; --instinct: #d95926; --inborn: #199e70; --rules: #c98500; --random: #d55181; --other: #8a8983;
+      --learning: #3987e5; --memory: #7b5fd0; --instinct: #d95926; --inborn: #199e70; --rules: #c98500; --random: #d55181; --other: #8a8983;
     }
   }
   * { box-sizing: border-box; }
@@ -228,6 +228,7 @@
   <b>Start a world</b>
   <select id="start-species" aria-label="Animals">
     <option value="learning">learning animals</option>
+    <option value="memory">learning animals with memory</option>
     <option value="instinct">instinct animals</option>
   </select>
   <label>seed <input id="start-seed" type="number" min="0" step="1" value="1"></label>
@@ -345,7 +346,7 @@ let view = { "#history": "history", "#rules": "rules", "#species": "species", "#
 const cards = new Map();  // a running world's controls, kept between polls so a drag is never interrupted
 
 const colorOf = (kind) => {
-  for (const [prefix, name] of [["learning-inborn", "inborn"], ["learning", "learning"], ["instinct", "instinct"],
+  for (const [prefix, name] of [["learning-inborn", "inborn"], ["learning", "learning"], ["memory", "memory"], ["instinct", "instinct"],
                                 ["rules", "rules"], ["random", "random"]]) if (kind.startsWith(prefix)) return `var(--${name})`;
   return "var(--other)";
 };
@@ -1602,7 +1603,9 @@ document.getElementById("watch-speed").addEventListener("change", (event) => {
 });
 
 // ---- History: one row per world, its scores, each explained on hover ----
-const KIND_WORDS = { learning: "blue: learning animals (they learn during life)", instinct: "orange: instinct animals (never learn)" };
+const KIND_WORDS = { learning: "blue: learning animals (they learn during life)",
+  memory: "purple: learning animals with memory (a notebook carried from step to step)",
+  instinct: "orange: instinct animals (never learn)" };
 const COLUMNS = [  // each column's title and what it sorts by
   { key: "world", label: "World", by: (run) => run.started },
   { key: "steps", label: "Steps", by: (run, s) => s.steps },
@@ -1733,7 +1736,7 @@ function historyTable(past) {
   box.innerHTML = `<div class="bar">
       <label>Sort <select data-f="shortcut">${options([["", "by column"], ...Object.entries(SHORTCUTS)],
         hist.desc && SHORTCUTS[hist.sort] ? hist.sort : "")}</select></label>
-      <label>Animals <select data-f="animals">${options([["all", "all"], ["learning", "learning"], ["instinct", "instinct"]], hist.animals)}</select></label>
+      <label>Animals <select data-f="animals">${options([["all", "all"], ["learning", "learning"], ["memory", "with memory"], ["instinct", "instinct"]], hist.animals)}</select></label>
       <label>Mode <select data-f="mode">${options([["all", "all"], ["auto", "Auto"], ["manual", "Manual"]], hist.mode)}</select></label>
       <label>At least <select data-f="minSteps">${options(STEP_FLOORS.map((n) => [n, n ? `${thousands(n)} steps` : "any steps"]), hist.minSteps)}</select></label>
       <label><input type="checkbox" data-f="smarter"${hist.smarter ? " checked" : ""}> Only smarter than random</label>

@@ -124,7 +124,8 @@ class TestBrainGenes(unittest.TestCase):
             else:
                 self.assertEqual(sizes[0], sizes[1])
                 self.assertTrue(0.01 * total < moved < 0.03 * total)  # about 2 % of its weights
-                largest = max(float(np.abs(a - b).max()) for a, b in zip(before.arrays()[:-1], after.arrays()[:-1]))
+                largest = max(float(np.abs(a - b).max()) for a, b in zip(before.arrays()[:-1], after.arrays()[:-1])
+                          if a.size)  # a brain without memory: its GRU's parts hold nothing
                 self.assertLess(largest, 0.15)  # each by a little (normal noise of 0.02)
 
     def test_learning_reads_its_rules(self):

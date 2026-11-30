@@ -162,6 +162,7 @@ RULES = (
     Rule("learn_guess", "learning", "How much learning to guess what a place is worth counts", 0.5, 0.0, 5.0),
     Rule("learn_spread", "learning", "How spread a newborn's moves are at first", 0.5, 0.01, 2.0),
     Rule("learn_apart", "learning", "Brains train in their own process (1) or the world's (0)", 1.0, 0.0, 1.0),
+    Rule("memory_cells", "learning", "How many numbers a brain's notebook holds (0: no memory)", 0.0, 0.0, 64.0),
     Rule("auto_per_creatures", "auto", "One nudge per this many creatures away from its target", 50.0, 1.0, 80.0),
     Rule("auto_per_alive_rate", "auto", "One nudge per this share a 1,000 steps the number alive moves", 0.10, 0.01, 1.0),
     Rule("auto_per_energy_rate", "auto", "One nudge per this share of a full tank a 1,000 steps energy falls", 0.05, 0.01, 1.0),
@@ -243,6 +244,7 @@ GROUPS = (("costs", "Costs"), ("knobs", "Knob ends"), ("world", "World"), ("body
 
 _BY_NAME = {rule.name: rule for rule in RULES}
 ROOM_SLOTS = int(_BY_NAME["room"].high)  # a learner keeps a slot for each creature there may ever be room for
+FIXED_AT_START = ("planet_radius", "memory_cells")  # a running world keeps its planet's size and its brains' notebooks
 
 
 # What each rule means, in plain words (the "What it means" column of the Rules page).
@@ -376,6 +378,10 @@ MEANS = {
                    "creature may act a few steps on weights before its newest training; the same seed then gives a "
                    "slightly different world). 0: in the world's process, every step in order. Taken when a world "
                    "starts or resumes (the owner, 2026-11-30).",
+    "memory_cells": "A notebook each brain carries from step to step (a GRU): each step it reads its senses and its "
+                    "notebook, chooses, and writes its next notebook; what to write is learned. A baby gets its "
+                    "parent's skill of remembering and an empty notebook. 0: no memory (as before 2026-11-30). Set when "
+                    "a world starts: a running world keeps its own.",
     "auto_target": "Auto makes the world harder or easier to keep about this many creatures alive.",
     "auto_hunters_at": "Hunting is switched on once Auto's difficulty number reaches this.",
     "auto_every": "Auto checks the world every this many steps.",

@@ -303,7 +303,7 @@ class TestControlRoom(unittest.TestCase):
 
     def test_start_refuses_a_bad_species(self):
         status, answer = self.server.post("/start", {"species": "dragons", "seed": 1, "mode": "auto"})
-        self.assertEqual((status, answer["error"]), (400, "species must be one of learning, instinct"))
+        self.assertEqual((status, answer["error"]), (400, "species must be one of learning, instinct, memory"))
         status, answer = self.server.post("/start", {"species": "learning", "seed": 1, "mode": "auto",
                                                      "settings": {"food_energy": 0.1}})
         self.assertEqual((status, answer["error"]), (400, "food_energy must be between 0.3 and 100, not 0.1"))

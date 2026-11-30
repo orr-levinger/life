@@ -18,7 +18,7 @@ from .food import Food
 from .policies import Action, decide_all
 from .senses import Senses, display_intent, perceived, sense_all
 from .species import FIRST, MIN_SPENT, SpeciesBook
-from .rules import EDITABLE_GENES, STUDY_GENES, Rules, gene_limits, starting_rules
+from .rules import EDITABLE_GENES, FIXED_AT_START, STUDY_GENES, Rules, gene_limits, starting_rules
 from .terrain import Terrain
 from .settings import Settings
 
@@ -122,8 +122,8 @@ class World:
         return self.rules[name]
 
     def change_rules(self, changes: Rules) -> None:
-        """The owner's rule changes, at once (a running planet keeps its own size)."""
-        self.rules.update({k: v for k, v in changes.items() if k != "planet_radius"})
+        """The owner's rule changes, at once (a running world keeps its own planet's size and its brains' notebooks)."""
+        self.rules.update({k: v for k, v in changes.items() if k not in FIXED_AT_START})
 
     def edit_genes(self, creature_id: int, genes: Dict[str, Any]) -> None:
         """The owner's change to a living creature's genes (checked by rules.check_genes); a creature gone is left be.

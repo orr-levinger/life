@@ -102,13 +102,23 @@ No weights land on the wrong creature (generations); a save is whole; the world 
 **Files:** `src/learner.py`, `src/rules.py`, `src/evolve.py`, `src/viewer.html` (the kind in Start a world), `src/saves.py`.
 Tests: `tests/test_memory.py` (new).
 
-- [ ] Step 1: tests first: with `memory_cells` 32 a slot's notebook changes from step to step and steers its choice (the
+- [x] Step 1: tests first: with `memory_cells` 32 a slot's notebook changes from step to step and steers its choice (the
   same senses, two notebooks, two odds); `memory_cells` 0 acts exactly as today; a stretch replayed in order with its
   first notebook gives the odds recorded; a baby's notebook starts empty and its GRU weights are its parent's; a save
   keeps the GRU weights, a world of before loads with no memory; the kind is on Start a world. Run → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_memory tests.test_learner tests.test_learner_apart
+  Done: 14 tests, 13 FAIL (no `memory`, no `notebook`, no kind "memory"); the 14th (a brain of no memory draws the
+  world's dice as before) passes on today's code, as it must.
+- [x] Step 2: the changes. Run `python -m unittest tests.test_memory tests.test_learner tests.test_learner_apart
   tests.test_saves tests.test_viewer` → OK.
-- [ ] Step 3: commit "A brain with memory (GRU)".
+  Done: OK (202). Also `tests.test_same_world` and every test file that makes a learner (learning genes, newcomers,
+  calls, kin, place, history groups, exam): OK (91), so the recorded world is unchanged. A world of no memory keeps no
+  GRU (no part, no save key); `memory_cells` is fixed when a world starts (with the planet's size: `FIXED_AT_START`).
+  Needed beyond the listed files: `src/exam.py` (its learner takes the world's `memory_cells`), `src/world.py` (a
+  running world keeps it), `src/learner_process.py` (the notebooks stay where the brains act; a save takes them from
+  there; its test added to `tests/test_memory.py`); two old tests now name the new kind and skip the empty GRU parts.
+  A half-size memory world, training apart, 400 steps: 110 alive, every one's notebook written, its exam runs, a
+  resume keeps every notebook.
+- [x] Step 3: commit "A brain with memory (GRU)".
 
 ### Task 5: The comparison
 

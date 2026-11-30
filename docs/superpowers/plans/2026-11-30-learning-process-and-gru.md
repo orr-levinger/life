@@ -1,0 +1,106 @@
+# Training in Its Own Process, Then a Brain With Memory, Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
+> Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** The brains' PPO training runs in its own process (the world never waits for it); then a GRU brain with a
+32-number notebook, compared with today's in two worlds.
+
+**Architecture:**
+- `src/learner.py`: `Learner.update` splits into `take_batch()` (the full stretches and lessons, as numpy) and
+  `train(batch)` (the PPO passes, returning the trained slots' weights); `update()` = both, as today. Each slot gets a
+  `generation` (raised at each `allocate`), carried with its batch and its weights, so weights trained for a dead
+  creature never land on its slot's next one.
+- `src/learner_process.py` (new): `LearnerApart`, the same methods the world calls (`act`, `record`, `watch`, `update`,
+  `allocate`, `newcomer`, `baby`, `release`, `reshape`, `set_lr`, `set_gene`, `gene`, `lr`, `layers`, `brain_size`,
+  `active_neurons`, `current`, `inborn`, `has_room`, `state`, `load_state`): a `Learner` in the world's process for
+  choosing and bookkeeping, a worker process (`multiprocessing`, spawn) with its own `Learner` for training; queues
+  carry births, deaths, edits and batches one way, trained weights (with their generations) back; `update()` sends the
+  batch and takes in the weights that have arrived; `state()` waits for the worker's.
+- `src/rules.py`: `learn_apart` (1, 0-1), `memory_cells` (0, 0-64). `src/evolve.py`: the learner by `learn_apart`; the
+  kind "learning animals with memory" (`memory_cells` 32). Tests' small world and the recorded world: `learn_apart` 0.
+- GRU (Task 4): `SHAPES` gain the GRU's weights (zero-sized use when `memory_cells` is 0); `_heads` reads the notebook;
+  `act` carries each slot's notebook; a stretch keeps its first notebook; `train` replays the stretch in order
+  (`tf.scan`); a baby's and a newcomer's notebook start empty; lessons are judged with an empty one.
+
+**Tech Stack:** Python 3.12 (`multiprocessing`, unittest), TensorFlow.
+
+**Spec:** `docs/superpowers/specs/2026-11-30-learning-process-and-gru-design.md`. Approved by the owner, 2026-11-30:
+"Yes!" (to writing the spec and plan for both; the plan goes to the owner before any code).
+
+## Global Constraints
+
+- `learn_apart` 0 gives today's world exactly (the recorded world's test); tests run with 0 except the worker's own.
+- One commit per task. Tests small; suite < 300 s or each file alone, said plainly. A long run opens live graphs first.
+
+## Review Focus
+
+No weights land on the wrong creature (generations); a save is whole; the world never waits for training.
+
+### Task 1: The learner's update in two halves, and generations
+
+**Files:** `src/learner.py`. Tests: `tests/test_learner_apart.py` (new).
+
+- [ ] Step 1: tests first: `update()` equals `train(take_batch())` (same weights after, same seed); a slot's generation
+  rises at `allocate`; `train` returns each trained slot's weights with the generation it trained; weights of an old
+  generation are refused by `take_weights`. Run → FAIL.
+- [ ] Step 2: the change. Run `python -m unittest tests.test_learner_apart tests.test_learner tests.test_learning_genes
+  tests.test_same_world` → OK (the recorded world unchanged).
+- [ ] Step 3: commit "The learner's update in two halves".
+
+### Task 2: The learner in its own process
+
+**Files:** `src/learner_process.py` (new), `src/rules.py`, `src/evolve.py`, `src/saves.py`. Tests:
+`tests/test_learner_apart.py`.
+
+- [ ] Step 1: tests first (a small learner, few slots): `LearnerApart` trains in its worker (a slot's weights change after
+  a full stretch, within a few steps, without the world waiting); births, deaths and edits reach the worker in order; a
+  baby born while its parent's weights are in flight gets the world's copy; a dead slot's late weights are dropped;
+  `state()` waits and matches the worker's; `load_state` then goes on; the worker ends with the world. Run → FAIL.
+- [ ] Step 2: the changes. Run `python -m unittest tests.test_learner_apart tests.test_saves tests.test_evolve_runs` → OK.
+- [ ] Step 3: commit "The learner in its own process".
+
+### Task 3: Measured
+
+**Files:** none (scratch scripts). 
+
+- [ ] Step 1: the owner's size (radius 37, 600 creatures, seed 7), `learn_apart` 0 and 1, 128 steps after 60, twice each:
+  ms a step; the time spent sending, measured.
+- [ ] Step 2: a 1,000-step half-size world with `learn_apart` 1 learns: brains' weights change; steering to food against
+  `learn_apart` 0 (live graphs open). Write both in the spec.
+
+### Task 4: A brain with memory (GRU)
+
+**Files:** `src/learner.py`, `src/rules.py`, `src/evolve.py`, `src/viewer.html` (the kind in Start a world), `src/saves.py`.
+Tests: `tests/test_memory.py` (new).
+
+- [ ] Step 1: tests first: with `memory_cells` 32 a slot's notebook changes from step to step and steers its choice (the
+  same senses, two notebooks, two odds); `memory_cells` 0 acts exactly as today; a stretch replayed in order with its
+  first notebook gives the odds recorded; a baby's notebook starts empty and its GRU weights are its parent's; a save
+  keeps the GRU weights, a world of before loads with no memory; the kind is on Start a world. Run → FAIL.
+- [ ] Step 2: the changes. Run `python -m unittest tests.test_memory tests.test_learner tests.test_learner_apart
+  tests.test_saves tests.test_viewer` → OK.
+- [ ] Step 3: commit "A brain with memory (GRU)".
+
+### Task 5: The comparison
+
+**Files:** none (scratch scripts and two check worlds).
+
+- [ ] Step 1: two half-size worlds (radius 18.5, 100 first creatures, seed 1), plain and with memory, 20,000 steps each,
+  live graphs open: steering to food, flees bigger, Performance, energy earned ÷ spent, ms a step, every 2,000 steps;
+  a table and a chart for the owner.
+- [ ] Step 2: `python scripts/run_tests.py` → OK (or each file alone, said plainly). Pushed when the owner says so.
+
+## Must be completed to mark this as done
+
+| # | Item | Command or check | What it must show |
+|---|------|------------------|-------------------|
+| 1 | Halves equal today | `python -m unittest tests.test_learner_apart` | `OK` |
+| 2 | Today's world unchanged with 0 | `python -m unittest tests.test_same_world` | `OK` |
+| 3 | Faster with 1 | Task 3 Step 1 | ms a step both ways, measured |
+| 4 | It still learns | Task 3 Step 2 | weights change, steering rises |
+| 5 | Memory works | `python -m unittest tests.test_memory` | `OK` |
+| 6 | The comparison | Task 5 Step 1 | the table and chart |
+| 7 | Everything else works | `python scripts/run_tests.py` | `OK`, or each file OK alone |
+
+Anything not done or not proven is reported as such, first.

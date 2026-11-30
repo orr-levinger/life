@@ -26,7 +26,8 @@
 **Tech Stack:** Python 3.12 (`multiprocessing`, unittest), TensorFlow.
 
 **Spec:** `docs/superpowers/specs/2026-11-30-learning-process-and-gru-design.md`. Approved by the owner, 2026-11-30:
-"Yes!" (to writing the spec and plan for both; the plan goes to the owner before any code).
+"Yes!" (to writing the spec and plan for both); to the plan, after "Babies shouldn't inherit memory?" and the answer
+(they inherit the learned brain; the notebook starts empty): "Ok".
 
 ## Global Constraints
 
@@ -41,12 +42,15 @@ No weights land on the wrong creature (generations); a save is whole; the world 
 
 **Files:** `src/learner.py`. Tests: `tests/test_learner_apart.py` (new).
 
-- [ ] Step 1: tests first: `update()` equals `train(take_batch())` (same weights after, same seed); a slot's generation
+- [x] Step 1: tests first: `update()` equals `train(take_batch())` (same weights after, same seed); a slot's generation
   rises at `allocate`; `train` returns each trained slot's weights with the generation it trained; weights of an old
   generation are refused by `take_weights`. Run → FAIL.
-- [ ] Step 2: the change. Run `python -m unittest tests.test_learner_apart tests.test_learner tests.test_learning_genes
+  Done: FAIL (no `take_batch`, no `generation`).
+- [x] Step 2: the change. Run `python -m unittest tests.test_learner_apart tests.test_learner tests.test_learning_genes
   tests.test_same_world` → OK (the recorded world unchanged).
-- [ ] Step 3: commit "The learner's update in two halves".
+  Done: all OK (5, 23, 11, 1) and `test_saves` 22: a save keeps each slot's generation, a learner's save of before
+  loads with 0 (`_learner_generations`). Lessons are taken as arrays and judged by the watcher's value in `train`.
+- [x] Step 3: commit "The learner's update in two halves".
 
 ### Task 2: The learner in its own process
 

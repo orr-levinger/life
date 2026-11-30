@@ -224,6 +224,8 @@ class Learner:
                        for kind in ("params", "m", "v")}  # every slot's weights and optimizer moments
         self._unwritten: Dict[int, Tuple[NetWeights, bool]] = {}  # brains waiting to go in (and whether fresh: no moments)
         self._t = np.zeros(slots)
+        self._generation = np.zeros(slots, dtype=np.int64)  # raised at each allocate: weights trained for a slot's dead
+        # creature never land on its next (training in its own process: src/learner_process.py)
         self._lr = np.zeros(slots)
         self._study = {gene: np.zeros(slots) for gene in STUDY_GENES}  # each slot's learning genes
         self._inborn: List[Optional[NetWeights]] = [None] * slots
@@ -288,6 +290,7 @@ class Learner:
         slot = self._free.pop(0)
         self._unwritten[slot] = (weights, True)  # written with the others before the brains are next used
         self._t[slot] = 0
+        self._generation[slot] += 1
         self._lr[slot] = lr
         for gene in STUDY_GENES:
             self._study[gene][slot] = HAND_MADE[gene] if study is None or gene not in study else study[gene]
@@ -308,7 +311,7 @@ class Learner:
     def state(self) -> Dict[str, np.ndarray]:
         """What a save keeps: every slot's weights, inborn weights, optimizer moments and step counts, learning speeds,
         which slots are free, and the dice. Unfinished experience (fewer than a rollout's steps) is not kept."""
-        state = {"t": self._t.copy(), "lr": self._lr.copy(), **{f"gene.{g}": self._study[g].copy() for g in STUDY_GENES},
+        state = {"t": self._t.copy(), "lr": self._lr.copy(), "generation": self._generation.copy(), **{f"gene.{g}": self._study[g].copy() for g in STUDY_GENES},
                  "free": np.array([slot in self._free for slot in range(self.slots)]),
                  "has_inborn": np.array([weights is not None for weights in self._inborn]),
                  "generator": self._gen.state.numpy(), "size": self._size.copy(),
@@ -331,6 +334,7 @@ class Learner:
             self._store["v"][name].assign(_with_new_senses(name, state[f"v.{name}"]))
         self._t = state["t"].copy()
         self._lr = state["lr"].copy()
+        self._generation = state["generation"].copy()
         self._study = {gene: state[f"gene.{gene}"].copy() for gene in STUDY_GENES}
         self._free = [slot for slot in range(self.slots) if state["free"][slot]]
         self._size = state["size"].copy()
@@ -398,6 +402,10 @@ class Learner:
     def set_gene(self, slot: int, gene: str, value: float) -> None:
         """The owner's change to one of a living creature's learning genes (STUDY_GENES)."""
         self._study[gene][slot] = value
+
+    def generation(self, slot: int) -> int:
+        """How many creatures this slot has held: its creature now is the latest."""
+        return int(self._generation[slot])
 
     def gene(self, slot: int, gene: str) -> float:
         """One of the genes the learner keeps for a slot (src/rules.py LEARNER_GENES)."""
@@ -485,9 +493,9 @@ class Learner:
             self._awaiting.setdefault(actor, []).append(lesson)
         self._lessons[watcher].append(lesson)
 
-    def _lesson_batch(self, slots: List[int]) -> Optional[Dict[str, tf.Tensor]]:
-        """The ready lessons of each slot (its step ended a life, or its next senses are known), judged one step
-        ahead by the watcher's own value, advantages normalized per slot; padded to one length. The rest wait."""
+    def _take_lessons(self, slots: List[int]) -> Optional[Dict[str, np.ndarray]]:
+        """The ready lessons of each slot (its step ended a life, or its next senses are known), padded to one length,
+        as arrays; taken from the slot (the rest wait). None when none is ready."""
         ready = []
         for slot in slots:
             done = [l for l in self._lessons[slot] if l["step"]["done"] or l["next_obs"] is not None]
@@ -510,6 +518,13 @@ class Learner:
                 if lesson["next_obs"] is not None:
                     next_obs[k, t] = lesson["next_obs"]
                 mask[k, t] = 1.0
+        return {"obs": obs, "next_obs": next_obs, "choice": choice, "move": move, "logp": logp, "attacks": attacks,
+                "calls": calls, "reward": reward, "done": done, "mask": mask, "weight": weight}
+
+    def _lesson_tensors(self, slots: List[int], raw: Dict[str, np.ndarray]) -> Dict[str, tf.Tensor]:
+        """Lessons judged one step ahead by each watcher's own value, advantages normalized per slot."""
+        obs, next_obs, reward, done, mask = raw["obs"], raw["next_obs"], raw["reward"], raw["done"], raw["mask"]
+        length = obs.shape[1]
         self._flush()
         both = tf.constant(np.concatenate([obs, next_obs], axis=1), tf.float32)
         size = tf.constant(self._size[slots], tf.float32)
@@ -521,9 +536,8 @@ class Learner:
             if known.any():
                 adv[k, known] = (adv[k, known] - adv[k, known].mean()) / (adv[k, known].std() + 1e-8)
         adv *= mask
-        arrays = {"obs": obs, "choice": choice, "move": move, "logp": logp, "attacks": attacks, "calls": calls,
-                  "adv": adv,
-                  "target": target, "mask": mask, "weight": weight}
+        arrays = {"obs": obs, "choice": raw["choice"], "move": raw["move"], "logp": raw["logp"], "attacks": raw["attacks"],
+                  "calls": raw["calls"], "adv": adv, "target": target, "mask": mask, "weight": raw["weight"]}
         batch = {key: tf.constant(value, dtype=tf.int32 if key == "choice" else tf.float32) for key, value in arrays.items()}
         return {**batch, "size": size}
 
@@ -543,13 +557,20 @@ class Learner:
         return _heads(p, obs, tf.ones(tf.shape(obs)[:2]), tf.zeros(tf.shape(obs)[:2]), size)[3]
 
     def update(self) -> int:
-        """One PPO update for every slot with a full rollout (64 steps plus the one that bootstraps them), each by its
-        own learning genes: a pass takes only the slots that have not yet had all their passes."""
+        """One PPO update for every slot with a full rollout (64 steps plus the one that bootstraps them): its batch
+        taken, then trained here (training in its own process takes the two halves apart: src/learner_process.py)."""
+        batch = self.take_batch()
+        return 0 if batch is None else len(self.train(batch))
+
+    def take_batch(self) -> Optional[Dict]:
+        """The full stretches (64 steps and the one that bootstraps them) of every slot that has one, with their
+        advantages (each slot's own patience and credit) and the lessons ready for those slots, as arrays, taken from
+        the slots; with each slot's generation. None when no slot's stretch is full."""
         self._flush()
         rollout = round(self.rules["learn_rollout"])
         full = [slot for slot in range(self.slots) if len(self._buffers[slot]) > rollout]
         if not full:
-            return 0
+            return None
         batch = {key: [] for key in ("obs", "choice", "move", "logp", "attacks", "calls", "adv", "ret")}
         for slot in full:
             steps = self._buffers[slot][:rollout]
@@ -561,21 +582,46 @@ class Learner:
             for key in ("obs", "choice", "move", "logp", "attacks", "calls"):
                 batch[key].append(column[key])
             self._buffers[slot] = self._buffers[slot][rollout:]
-        tensors = {key: tf.constant(np.stack(values), dtype=tf.int32 if key == "choice" else tf.float32)
-                   for key, values in batch.items()}
-        lessons = self._lesson_batch(full)
+        return {"slots": full, "generations": self._generation[full].copy(),
+                "steps": {key: np.stack(values) for key, values in batch.items()}, "lessons": self._take_lessons(full)}
+
+    def train(self, batch: Dict) -> List[int]:
+        """The PPO passes on `batch` (take_batch), each slot by its own learning genes (a pass takes only the slots
+        with a pass left); a slot that holds a newer creature than the batch's is left out. Returns the slots trained."""
+        keep = [k for k, slot in enumerate(batch["slots"]) if self._generation[slot] == batch["generations"][k]]
+        if not keep:
+            return []
+        full = [batch["slots"][k] for k in keep]
+        tensors = {key: tf.constant(values[keep], dtype=tf.int32 if key == "choice" else tf.float32)
+                   for key, values in batch["steps"].items()}
+        raw = batch["lessons"]
+        lessons = None if raw is None else self._lesson_tensors(full, {key: values[keep] for key, values in raw.items()})
         size = tf.constant(self._size[full], tf.float32)
         passes = np.round(self._study["passes"][full]).astype(int)
         for done in range(int(passes.max())):
-            keep = np.flatnonzero(passes > done)
-            if len(keep) == len(full):
+            left = np.flatnonzero(passes > done)
+            if len(left) == len(full):
                 self._ppo_step(full, tensors, lessons, size)
             else:  # the slots with a pass left: their rows of the batch
-                at = tf.constant(keep, tf.int32)
-                rows = lambda batch: {key: tf.gather(value, at) for key, value in batch.items()}  # noqa: E731
-                self._ppo_step([full[k] for k in keep], rows(tensors), None if lessons is None else rows(lessons),
+                at = tf.constant(left, tf.int32)
+                rows = lambda part: {key: tf.gather(value, at) for key, value in part.items()}  # noqa: E731
+                self._ppo_step([full[k] for k in left], rows(tensors), None if lessons is None else rows(lessons),
                                tf.gather(size, at))
-        return len(full)
+        return full
+
+    def weights_of(self, slots: List[int]) -> Dict[str, np.ndarray]:
+        """The trained weights of `slots` (each array [len(slots), ...]), to send back to the world's process."""
+        return {name: tf.gather(var, slots).numpy() for name, var in self._params.items()}
+
+    def take_weights(self, slots: List[int], generations: np.ndarray, arrays: Dict[str, np.ndarray]) -> List[int]:
+        """Weights trained elsewhere (weights_of) written in for each slot still holding the creature they were
+        trained for (its generation); late weights of a dead creature are dropped. Returns the slots written."""
+        keep = [k for k, slot in enumerate(slots) if self._generation[slot] == generations[k]]
+        if keep:
+            idx = tf.constant([[slots[k]] for k in keep], tf.int32)
+            for name, var in self._params.items():
+                var.scatter_nd_update(idx, tf.constant(arrays[name][keep], var.dtype))
+        return [slots[k] for k in keep]
 
     def _ppo_step(self, slots: List[int], b: Dict[str, tf.Tensor], lessons: Optional[Dict[str, tf.Tensor]],
                   size: tf.Tensor) -> None:

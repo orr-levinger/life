@@ -228,6 +228,12 @@ def _no_food_grown(about: Dict[str, Any]) -> None:
     about["counters"].setdefault("bites_by", [])
 
 
+def _learner_generations(arrays: Dict[str, Any]) -> None:
+    """A learner's save of before slots counted their creatures (2026-11-30): every slot starts at 0."""
+    if f"{LEARNER}lr" in arrays and f"{LEARNER}generation" not in arrays:
+        arrays[f"{LEARNER}generation"] = np.zeros(len(arrays[f"{LEARNER}lr"]), dtype=np.int64)
+
+
 def _water_steps(about: Dict[str, Any]) -> None:
     """A save of before creatures counted their steps in water (2026-11-28): each counts from its load on."""
     for saved in about["creatures"]:
@@ -344,6 +350,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
     about = arrays.pop("about")
     learner = None
     _learning_genes(arrays, about)
+    _learner_generations(arrays)
     if about["species"] == "learner":
         from .learner import Learner  # TensorFlow is loaded only for learning animals
 

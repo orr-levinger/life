@@ -9,7 +9,9 @@ waits for the worker, so it is whole.
 """
 from __future__ import annotations
 
+import logging
 import multiprocessing
+import os
 import queue
 from typing import Dict, List, Mapping, Optional
 
@@ -19,10 +21,30 @@ from .learner import Learner, NetWeights
 from .rules import STUDY_GENES
 
 STOP_WAIT = 30.0  # seconds the worker gets to end before it is ended
+LOG = logging.getLogger(__name__)
+
+
+def core_split(cores: int) -> tuple:
+    """The box's cores, half for the world and half for its training (the owner, 2026-11-30: "Split the cores"): the
+    world gets the odd one; each at least one."""
+    world = max(1, (cores + 1) // 2)
+    return world, max(1, cores - world)
+
+
+def _use_threads(threads: int) -> None:
+    """This process's TensorFlow uses `threads` for its math (set before TensorFlow starts); a process where it has
+    already started (a second learner, a test) keeps its own, and says so."""
+    import tensorflow as tf
+    try:
+        tf.config.threading.set_intra_op_parallelism_threads(threads)
+        tf.config.threading.set_inter_op_parallelism_threads(1)
+    except RuntimeError as started:
+        LOG.info("TensorFlow had already started here: it keeps its threads (%s)", started)
 
 
 def _work(slots: int, seed: int, inbox, outbox) -> None:
-    """The worker: trains what the world sends, in the order it was sent."""
+    """The worker: trains what the world sends, in the order it was sent, on its share of the cores."""
+    _use_threads(core_split(os.cpu_count() or 1)[1])
     learner = Learner(slots, seed)
     while True:
         kind, *rest = inbox.get()
@@ -61,6 +83,7 @@ class LearnerApart:
 
     def __init__(self, slots: int, seed: int) -> None:
         self.slots = slots
+        _use_threads(core_split(os.cpu_count() or 1)[0])  # the world's share of the cores (its worker takes the rest)
         self._local = Learner(slots, seed)  # choosing and the creatures' steps, here
         context = multiprocessing.get_context("spawn")
         self._inbox, self._outbox = context.Queue(), context.Queue()

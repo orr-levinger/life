@@ -87,11 +87,15 @@ No weights land on the wrong creature (generations); a save is whole; the world 
 
 **Files:** `src/learner_process.py`. Tests: `tests/test_learner_apart.py`.
 
-- [ ] Step 1: tests first: `core_split(cores)` gives the world and the worker half each (4 → 2 and 2; 1 → 1 and 1; 10 → 5
+- [x] Step 1: tests first: `core_split(cores)` gives the world and the worker half each (4 → 2 and 2; 1 → 1 and 1; 10 → 5
   and 5); the worker sets TensorFlow's threads to its share before its learner, the world to its own before its local
   learner (when TensorFlow has not started yet). Run → FAIL.
-- [ ] Step 2: the change. Run `python -m unittest tests.test_learner_apart` → OK; Task 3 Step 1's measure again, twice
+  Done: FAIL (`cannot import name 'core_split'`).
+- [x] Step 2: the change. Run `python -m unittest tests.test_learner_apart` → OK; Task 3 Step 1's measure again, twice
   each way; commit "Split the cores between the world and its training".
+  Done: `Ran 11 tests … OK`. Measured (4 cores, `scratchpad/apart_speed_split_1130.txt`): `learn_apart` 1, 2 and 2
+  threads: 240.2 and 239.6 ms a step; 0: 250.8 and 237.1 ms. No gain on this box: the world on 2 threads loses what
+  training elsewhere saves. A box with more cores (the owner's Mac) is not measured.
 
 ### Task 4: A brain with memory (GRU)
 

@@ -1,6 +1,7 @@
 """Training in its own process (the owner, 2026-11-30: "do the learning and training ... in another process so we can
 parallelize it"): the learner's update in two halves, generations so late weights never land on a newer creature."""
 import unittest
+from pathlib import Path
 
 import numpy as np
 
@@ -143,6 +144,12 @@ class TestTheLearnerApart(unittest.TestCase):
         self.addCleanup(again.close)
         again.load_state(state)
         np.testing.assert_array_equal(again.state()["params.w1"], state["params.w1"])
+
+    def test_the_cores_split_half_each(self):  # the owner, 2026-11-30: "Split the cores"
+        from src.learner_process import core_split
+        self.assertEqual([core_split(n) for n in (4, 1, 10, 3)], [(2, 2), (1, 1), (5, 5), (2, 1)])
+        source = (Path(__file__).resolve().parent.parent / "src" / "learner_process.py").read_text(encoding="utf-8")
+        self.assertIn("set_intra_op_parallelism_threads", source)  # each process uses only its share
 
     def test_the_worker_ends_with_the_world(self):
         from src.learner_process import LearnerApart

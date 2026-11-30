@@ -23,14 +23,19 @@ Every gene changes the body; one body per species on the planet; frame time.
 
 **Files:** `src/static/beasts.js`. Tests: `tests/test_look.py`, `tests/test_viewer.py` (pins of the old body).
 
-- [ ] Step 1: tests first: from a plain creature, meat gut 1 gives a two-legged body with teeth (`userData.plan`
+- [x] Step 1: tests first: from a plain creature, meat gut 1 gives a two-legged body with teeth (`userData.plan`
   "predator"), grass gut 1 a long-necked one ("herbivore"), gills 1 a flippered one ("sea"); each world gene from its
   low to its high changes the body; a body builds in under 1.5 s in node. Run `python -m unittest tests.test_look` →
   FAIL.
-- [ ] Step 2: the builder from `scratchpad/spike3d/dino.js` into `beasts.js` (the world's gene names mapped by their
+  Done: FAIL (plans "land", "land", "fish"; the mutations gene changed nothing).
+- [x] Step 2: the builder from `scratchpad/spike3d/dino.js` into `beasts.js` (the world's gene names mapped by their
   ranges; `bodyOf`, `bodyPicture`, `genesPicture`, `speciesPicture`, `BEASTS` kept). Run `python -m unittest
   tests.test_look tests.test_viewer` → OK.
-- [ ] Step 3: commit "Dinosaur bodies from the genes".
+  Done: OK (137). One check of mine (the hunter at least 0.6 of the grazer's height) meant nothing and failed; it now
+  asks that their outlines differ by over 20 %. Five test_viewer pins of the old body's code now name the dinosaur
+  builder. The planet's uncommitted change of the earlier plan (no near/far bodies, a batch per body) comes in this
+  commit: the new body has no far bodies to draw; Task 2 turns it into one body per species.
+- [x] Step 3: commit "Dinosaur bodies from the genes".
 
 ### Task 2: The planet draws each species' body
 

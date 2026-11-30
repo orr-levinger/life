@@ -686,8 +686,8 @@ class TestControlRoom(unittest.TestCase):
             planet = response.read().decode("utf-8")
         with urllib.request.urlopen(self.server.base + "/static/beasts.js") as response:
             beasts = response.read().decode("utf-8")
-        self.assertIn("at.scale.setScalar(x.c.radius)", planet)
-        self.assertIn("body.scale.setScalar(c.radius)", beasts)
+        self.assertIn("at.scale.setScalar(x.c.radius)", planet)  # the body (about 2 long) and its ring, by its radius
+        self.assertIn("at.matrix.clone()", self.function_of(planet, "function drawBeasts("))
         self.assertNotIn("x.c.size", planet)
         self.assertNotIn("setScalar(Math.max(c.size", beasts)
 
@@ -713,17 +713,26 @@ class TestControlRoom(unittest.TestCase):
             beasts = response.read().decode("utf-8")
         with urllib.request.urlopen(self.server.base + "/static/planet.js") as response:
             planet = response.read().decode("utf-8")
-        for gene in ("radius", "love_of_babies", "energy", "meat_gut", "gills", "fear_of_death", "layers", "neurons",
+        self.assertIn("x.c.radius", planet)  # its size: the body drawn by its radius
+        for gene in ("love_of_babies", "energy", "meat_gut", "gills", "fear_of_death", "layers", "neurons",
                      "learns_from_others", "learning_speed", "vision_width", "vision_reach", "hearing", "armour",
                      "stealth", "calls", "kin"):
             self.assertIn(f"c.{gene}", beasts, gene)  # each gene shows in the body (size: by its radius, size x body_radius)
-        for words in ("export function beastModel(", "export const BEASTS", "farGeometry(", "ringColour(", "export const DOT"):
-            self.assertIn(words, beasts)  # a full body near, a simple one far, a simplest one farther, a hunger ring
+        for words in ("export function beastModel(", "export const BEASTS", "ringColour("):
+            self.assertIn(words, beasts)  # a full body, a hunger ring
         self.assertIn('from "/static/beasts.js"', planet)
-        # drawn in batches (this box draws without a graphics card): far bodies by body plan, all hunger rings in one,
-        # the rocks in one and the ponds in one
-        for words in ("look.farKey(", "look.ringGeometry", "mergeGeometries(rocks)", "mergeGeometries(ponds)"):
+        # the same full body at every distance (the owner, 2026-11-30: "they should always look the same no matter the
+        # distance"), drawn in batches (this box draws without a graphics card): the bodies alike in one each, all
+        # hunger rings in one, the rocks in one and the ponds in one
+        for words in ("NEAR", "DOT", "farKey", "farGeometry", "farMaterial", "PLAIN"):
+            self.assertNotRegex(beasts + planet, rf"\b{words}\b", words)
+        draw = self.function_of(planet, "function drawBeasts(")
+        for words in ("look.parts(", "batch(", "look.ringGeometry"):
+            self.assertIn(words, draw)
+        self.assertNotIn("distanceTo(", draw)
+        for words in ("mergeGeometries(rocks)", "mergeGeometries(ponds)"):
             self.assertIn(words, planet)
+        self.assertNotIn("state.beasts", planet)  # no body of its own per creature: picking reads the batches' ids
         with urllib.request.urlopen(self.server.base + "/static/gallery.html") as response:
             self.assertIn("beastModel", response.read().decode("utf-8"))  # each gene low, middle and high
 
@@ -878,7 +887,7 @@ class TestControlRoom(unittest.TestCase):
         for words in ('id="follow-view"', 'data-view="above"', 'data-view="eyes"', ">Above<", ">Eyes<"):
             self.assertIn(words, page)
         self.assertNotIn('id="follow-pov"', page)
-        for words in ("export function view(", "camera.fov", "vision_width", "body.visible = false"):
+        for words in ("export function view(", "camera.fov", "vision_width", 'if (x === followed && state.view === "eyes") return;'):
             self.assertIn(words, planet)  # its eyes: as wide as its vision, its own body not in the way
         for words in ("export function sensedBy(", "hears.set(", "c.moved"):  # only what it senses: seen, or a sound's blur
             self.assertIn(words, planet)
@@ -1064,21 +1073,18 @@ class TestControlRoom(unittest.TestCase):
         "neurons in layer 2 ... same changes", "care for kin 0 affect"; "more drastic changes to look"."""
         beasts = self.beasts_file()
         genes = self.function_of(beasts, "function genesOf(")
-        for words in ("c.lungs", "c.grass_gut", "c.brain", "c.vision_reach", "c.eye_pixels", "* 10) / 10"):
+        for words in ("c.lungs", "c.grass_gut", "c.brain", "c.vision_reach", "c.eye_pixels", "c.healing", "c.mutations", "* 10) / 10"):
             self.assertIn(words, genes)
-        model = self.function_of(beasts, "function walker(") + self.function_of(beasts, "function swimmer(")  # 2026-11-30: the
-        for words in ("g.lungs", "g.grass", "g.brain[", "g.kin", "g.swim"):  # alien bodies (each gene changing the body:
-            self.assertIn(words, model + self.function_of(beasts, "export function beastModel("))  # tests/test_look.py)
+        model = self.function_of(beasts, "function grow(")  # 2026-11-30: dinosaurs (each gene changing the body: tests/test_look.py)
+        for words in ("g.lungs", "g.grass", "g.gills", "g.kin", "g.layers", "g.neurons"):
+            self.assertIn(words, model)
 
     def test_the_coat_comes_from_the_genes(self):
         """The owner, 2026-11-28: "all animal have same color thats borring"; colour "From its genes"."""
         beasts = self.beasts_file()
-        coat = self.function_of(beasts, "function coatOf(")
-        for words in ("g.meat", "g.swim", "g.fear", "g.stealth", "g.armour"):
-            self.assertIn(words, coat)
-        mark = self.function_of(beasts, "function markOf(")
-        for words in ("g.love", "g.kin", "g.learns"):
-            self.assertIn(words, mark)
+        grow = self.function_of(beasts, "function grow(")  # 2026-11-30: a dinosaur's skin: by diet, sea and stealth; stripes; glowing
+        for words in ("const hue = mix(mix(0.22, 0.06, g.meat), 0.56, sea);", "g.stealth", "const stripes", "g.love", "g.healing"):  # markings
+            self.assertIn(words, grow)
 
     def test_the_picture_frames_the_body(self):
         """A big creature's head is not cut at the picture's edge."""
@@ -1089,13 +1095,13 @@ class TestControlRoom(unittest.TestCase):
         page, _ = self.page_files()
         self.assertIn("brain:", self.function_of(page, "function drawMadeBody("))
         genes = self.function_of(self.beasts_file(), "function genesOf(")
-        self.assertIn("c.neurons /", genes)
+        self.assertIn("c.brain.reduce(", genes)  # a creature's own layers' neurons, or a species' neurons
         self.assertIn("c.layers", genes)
 
     def test_eyes_grow_with_reach(self):
         """The owner, 2026-11-28: "THE EYES eveer grow enogu ... predetor eyes are even none seen at all"."""
-        eyes = self.function_of(self.beasts_file(), "function eyes(")  # 2026-11-30: 1-6 eyes, sized by reach (tests/test_look.py)
-        self.assertIn("0.06 + 0.11 * g.reach", eyes)
+        grow = self.function_of(self.beasts_file(), "function grow(")  # 2026-11-30: a dinosaur's eyes, sized by reach
+        self.assertIn("const eyeR = headH * (0.18 + 0.35 * g.reach);", grow)
 
     def test_make_reads_the_rules_each_time(self):
         """A rule changed after Make was opened reaches its sliders without a reload."""
@@ -1188,7 +1194,7 @@ class TestControlRoom(unittest.TestCase):
         """Speed: longer, slimmer legs; stamina: a deeper chest; reserve: a rounder body; strike: bigger jaws."""
         beasts = self.beasts_file()
         genes = self.function_of(beasts, "function genesOf(")
-        model = self.function_of(beasts, "function walker(") + self.function_of(beasts, "function swimmer(")  # 2026-11-30
+        model = self.function_of(beasts, "function grow(")  # 2026-11-30: dinosaurs
         for gene in ("speed", "stamina", "reserve", "strike"):
             self.assertIn(f"c.{gene}", genes)
             self.assertIn(f"g.{gene}", model)

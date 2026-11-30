@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "/static/OrbitControls.js";
 import { mergeGeometries } from "/static/BufferGeometryUtils.js";
-import { BEASTS, NEAR, DOT } from "/static/beasts.js";
+import { BEASTS } from "/static/beasts.js";
 import { SMALL_ANIMALS, earlierPoints, smallAnimalScale } from "/static/small_animals.js";
 export { bodyPicture, speciesPicture, genesPicture } from "/static/beasts.js";  // the legend's, the species' and the
 // Make page's bodies (the page has only this module)
@@ -203,9 +203,9 @@ export function makePlanet(container, { onPick } = {}) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.enablePan = false; controls.zoomSpeed = 1.1; controls.rotateSpeed = 0.6;
   state = { container, renderer, scene, camera, controls, onPick, R: null, terrainKey: null, ground: null, terrain: null,
-            food: {}, beasts: new THREE.Group(), herd: new THREE.Group(), batches: new Map(), marks: new THREE.Group(), follow: null, view: "above", picture: null,
+            food: {}, herd: new THREE.Group(), batches: new Map(), marks: new THREE.Group(), follow: null, view: "above", picture: null,
             dragged: false };
-  scene.add(state.beasts, state.herd, state.marks);
+  scene.add(state.herd, state.marks);
   const mine = state;
   renderer.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); mine.lost = true; });  // the
   // browser took its surface (too many 3D views at once): the page makes the planet anew (lost())
@@ -318,43 +318,27 @@ function drawFood(picture, R, sensed, before, t) {
 }
 
 function drawBeasts(placed, R, sensed, followed, options) {
-  // near the camera each creature has its full body; far away it joins its body plan's batch; all rings are one batch
-  const keep = new Set(), far = new Map(), eye = state.camera.position, at = new THREE.Object3D(), ringAt = new THREE.Object3D();
+  // every creature its full body at every distance: the bodies alike drawn as one batch each; all rings are one batch
+  const alike = new Map(), at = new THREE.Object3D(), ringAt = new THREE.Object3D();
   const shown = sensed ? placed.filter((x) => x === followed || sensed.sees.has(x.c.id)) : placed;
   const rings = batch("rings", look.ringGeometry, look.ringMaterial, shown.length);
   shown.forEach((x, i) => {
     standOn(at, x.p, R, 0, x.f); at.scale.setScalar(x.c.radius); at.updateMatrix();  // its true size, as rocks and trees
     standOn(ringAt, x.p, R, WATER_LIFT + 0.01, x.f); ringAt.scale.setScalar(x.c.radius); ringAt.updateMatrix();  // above the water
     rings.setMatrixAt(i, ringAt.matrix); rings.setColorAt(i, look.ring(x.c)); rings.userData.ids[i] = x.c.id;
-    const away = at.position.distanceTo(eye);
-    if (away >= NEAR) {
-      const key = look.farKey(x.c, away >= DOT ? "dot" : "far");
-      if (!far.has(key)) far.set(key, []);
-      far.get(key).push([x.c, at.matrix.clone()]);
-      return;
-    }
-    keep.add(x.c.id);
-    let body = state.beasts.children.find((b) => b.userData.id === x.c.id);
+    if (x === followed && state.view === "eyes") return;  // the camera is inside its head
     const key = look.key(x.c);
-    if (body && body.userData.key !== key) { state.beasts.remove(body); body = null; }
-    if (!body) {
-      body = look.make(x.c);
-      body.userData.id = x.c.id; body.userData.key = key;
-      state.beasts.add(body);
-    }
-    standOn(body, x.p, R, 0, x.f);
-    look.dress(body, x.c, { followed: x === followed, hovered: x.c.id === options.hover });
-    if (x === followed && state.view === "eyes") body.visible = false;  // the camera is inside its head
-    else body.visible = true;
+    if (!alike.has(key)) alike.set(key, { parts: look.parts(x.c), list: [] });
+    alike.get(key).list.push([x.c.id, at.matrix.clone()]);
   });
   done(rings, shown.length);
-  for (const b of [...state.beasts.children]) if (!keep.has(b.userData.id)) state.beasts.remove(b);
-  for (const [key, mesh] of state.batches) if (key !== "rings" && !far.has(key)) done(mesh, 0);
-  for (const [key, list] of far) {
-    const mesh = batch(key, look.farGeometry(key), look.farMaterial, list.length);
-    list.forEach(([c, matrix], i) => { mesh.setMatrixAt(i, matrix); mesh.setColorAt(i, look.coat(c)); mesh.userData.ids[i] = c.id; });
-    done(mesh, list.length);
-  }
+  const used = new Set(["rings"]);
+  for (const [key, { parts, list }] of alike) parts.forEach(({ geometry, material }, k) => {
+    const mesh = batch(`${key}|${k}`, geometry, material, list.length);
+    list.forEach(([id, matrix], i) => { mesh.setMatrixAt(i, matrix); mesh.userData.ids[i] = id; });
+    done(mesh, list.length); used.add(`${key}|${k}`);
+  });
+  for (const [key, mesh] of state.batches) if (!used.has(key)) done(mesh, 0);
   drawMarks(shown, R, sensed, followed, options);
   drawActions(shown, R);
 }
@@ -576,7 +560,7 @@ export function creatureAt(event) {  // the creature under the pointer, or null
   const mouse = new THREE.Vector2(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1);
   const ray = new THREE.Raycaster(); ray.setFromCamera(mouse, state.camera);
   const batched = [...state.batches].filter(([key]) => key !== "rings").map(([, mesh]) => mesh);
-  for (const hit of ray.intersectObjects([...state.beasts.children, ...batched], true)) {
+  for (const hit of ray.intersectObjects(batched, true)) {
     if (hit.instanceId !== undefined && hit.object.userData.ids) return hit.object.userData.ids[hit.instanceId];
     let o = hit.object;
     while (o && o.userData.id === undefined) o = o.parent;

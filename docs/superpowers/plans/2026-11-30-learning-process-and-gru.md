@@ -83,6 +83,16 @@ No weights land on the wrong creature (generations); a save is whole; the world 
   0.013, 0.016, 0.015, 0.043, 0.039; 1: 0.023, 0.008, 0.006, 0.024, 0.035, 0.032; the first creatures' weights moved
   alike (15-115 in both).
 
+### Task 3b: Split the cores (amendment, 2026-11-30; the owner: "Split the cores")
+
+**Files:** `src/learner_process.py`. Tests: `tests/test_learner_apart.py`.
+
+- [ ] Step 1: tests first: `core_split(cores)` gives the world and the worker half each (4 → 2 and 2; 1 → 1 and 1; 10 → 5
+  and 5); the worker sets TensorFlow's threads to its share before its learner, the world to its own before its local
+  learner (when TensorFlow has not started yet). Run → FAIL.
+- [ ] Step 2: the change. Run `python -m unittest tests.test_learner_apart` → OK; Task 3 Step 1's measure again, twice
+  each way; commit "Split the cores between the world and its training".
+
 ### Task 4: A brain with memory (GRU)
 
 **Files:** `src/learner.py`, `src/rules.py`, `src/evolve.py`, `src/viewer.html` (the kind in Start a world), `src/saves.py`.

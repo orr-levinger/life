@@ -173,8 +173,19 @@ def world_now(world: World) -> Dict[str, Any]:
         "rules": dict(world.rules),
         "sun": math.degrees(2.0 * math.pi * world.step_count / world.rules["day_steps"]) % 360.0,  # where the sun stands
         "genes": {key: counts.spread(_gene_values(world, key)) for key in GENE_TILES},
+        "memory": _memory_now(world),
         "placed": world.placed,  # the owner's last creature to place: {seq, id} or {seq, why}
     }
+
+
+def _memory_now(world: World) -> Dict[str, Any]:
+    """The brains' memory for the Live page: the notebook's cells (the world's rule `memory_cells`) and how much the
+    living write in it: each learner's average size of its notebook's numbers (0 to 1), as lowest, average, highest
+    (None without memory)."""
+    cells, learner = round(world.rules["memory_cells"]), world.learner
+    used = [float(np.abs(learner.notebook(c.slot)).mean()) for c in world.creatures
+            if cells and learner is not None and c.policy == "learner" and c.slot is not None]
+    return {"cells": cells, "in_use": counts.spread(used)}
 
 
 GENE_TILES = ("size", "neurons", "vision_width", "vision_reach", "hearing", "fear_of_death", "love_of_babies",

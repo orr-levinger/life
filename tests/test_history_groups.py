@@ -193,12 +193,12 @@ class TestTheChartsInThreeGroups(unittest.TestCase):
             self.assertNotIn(f'key: "{key}"', panels, key)
 
     def test_a_heatmap_for_every_gene_under_lives_headings(self):
-        script = const("LIVE_GROUPS") + const("TILE_GENES") + """
-          const genes = LIVE_GROUPS.find(([name]) => name === "Genes")[1];
+        script = const("LIVE_GROUPS") + const("NOT_GENES") + const("GENE_GROUPS") + const("TILE_GENES") + """
+          const genes = GENE_GROUPS;  // the Genes group without the tiles that are not genes (memory)
           console.log(JSON.stringify(genes.flatMap(([, tiles]) => tiles.map(([key]) => TILE_GENES[key] || key))));"""
         self.assertEqual(sorted(node(script)), sorted(GENE_TILES))
         heat = function("drawGeneCharts")
-        for words in ("/genes?run=", "LIVE_GROUPS", "drawHeat("):
+        for words in ("/genes?run=", "GENE_GROUPS", "drawHeat("):
             self.assertIn(words, heat)
         hover = function("drawHeat")
         for words in ('addEventListener("mousemove"', "tip.innerHTML", "geneAverage("):

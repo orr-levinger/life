@@ -178,7 +178,8 @@ class TestEvolveRuns(unittest.TestCase):
         self.assertEqual(set(now), {"step", "alive", "energy", "food", "grass", "fruit", "births", "deaths", "time", "rules",
                                     "sun", "genes", "placed",  # placed: the owner's last creature to place, for the page
                                     "algae", "meat", "crickets", "plankton", "species", "deaths_by", "health", "age",
-                                    "death_age"})  # the Live page's three groups (2026-11-29)
+                                    "death_age",  # the Live page's three groups (2026-11-29)
+                                    "memory"})  # the brains' memory (2026-11-30)
         low, mean, high = now["genes"]["size"]
         self.assertTrue(low <= mean <= high)
         self.assertEqual((now["step"], now["alive"]), (200, int(rows[-1]["population"])))

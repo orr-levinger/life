@@ -189,6 +189,44 @@ class TestSaves(unittest.TestCase):
         self.assertEqual(loaded.rules["memory_cells"], 0.0)
 
 
+class TestOnTheLivePage(unittest.TestCase):  # the owner, 2026-11-30: "add something about memory here?"
+    def test_a_world_with_memory_shows_its_cells_and_how_much_its_notebooks_are_used(self):
+        from src.evolve import world_now
+        learner = Learner(8, 0, memory=CELLS)
+        world = make_world(learner=learner, species="learner", seed=1)
+        world.rules["memory_cells"] = float(CELLS)
+        populate(world, 4)
+        slots = [c.slot for c in world.creatures]
+        for _ in range(3):
+            learner.act(slots, np.full((len(slots), N_SENSES), 0.5), attacks_on=True, learning=False)
+        memory = world_now(world)["memory"]
+        self.assertEqual(memory["cells"], CELLS)
+        low, average, high = memory["in_use"]
+        self.assertTrue(0.0 < low <= average <= high <= 1.0)
+
+    def test_a_world_without_memory_shows_none(self):
+        from src.evolve import world_now
+        world = make_world(learner=Learner(8, 0), species="learner", seed=1)
+        populate(world, 4)
+        self.assertEqual(world_now(world)["memory"], {"cells": 0, "in_use": None})
+
+    def test_the_tiles_are_in_the_brain_group(self):
+        page = (Path(__file__).resolve().parent.parent / "src" / "viewer.html").read_text(encoding="utf-8")
+        brain = page.split('["Brain", [', 1)[1].split("]]],", 1)[0] + "]"
+        self.assertIn('["memory", "Memory"]', brain)
+        self.assertIn('["notebook", "Notebook in use"]', brain)
+        self.assertIn("now.memory", page)
+
+    def test_the_gene_charts_draw_genes_only(self):  # the memory tiles are not genes: no empty panel for them
+        page = (Path(__file__).resolve().parent.parent / "src" / "viewer.html").read_text(encoding="utf-8")
+        self.assertIn('const NOT_GENES = new Set(["memory", "notebook"]);', page)
+        self.assertEqual(page.count('name === "Genes")'), 1)  # only GENE_GROUPS looks the group up
+        for place in ("async function drawGeneCharts(", "function geneCategory(", "async function drawSpeciesHistory(",
+                      "function speciesStats("):
+            body = page.split(place, 1)[1].split("\n}\n", 1)[0]
+            self.assertIn("GENE_GROUPS", body, place)
+
+
 class TestTheKind(unittest.TestCase):
     def test_learning_animals_with_memory_start_with_a_notebook(self):
         from src import evolve

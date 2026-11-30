@@ -1362,7 +1362,7 @@ class TestEachSpeciesCharts(unittest.TestCase):
         self.assertIn("drawSpeciesHistory(", card)
         self.assertIn('class="sp-history"', card)
         history = self.function("drawSpeciesHistory")
-        for words in ("/species_history?run=", "drawPanel(", "SPECIES_PANELS", "LIVE_GROUPS"):
+        for words in ("/species_history?run=", "drawPanel(", "SPECIES_PANELS", "GENE_GROUPS"):
             self.assertIn(words, history, words)
         panels = self.PAGE.split("const SPECIES_PANELS = [", 1)[1].split("\n];", 1)[0]
         for key in ('key: "alive"', 'key: "births"', '["deaths_hunger"', 'key: "performance"', 'parts: [["hardness"',

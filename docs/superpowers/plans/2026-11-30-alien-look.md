@@ -25,24 +25,30 @@ Every shown gene changes the body; one geometry per body; no near/far left; fram
 
 **Files:** none (a scratch measure).
 
-- [ ] Step 1: a world of 600 creatures (radius 37, the starting rules), Live in the pane, following nobody: the mean ms
+- [x] Step 1: a world of 600 creatures (radius 37, the starting rules), Live in the pane, following nobody: the mean ms
   of 300 frames at the usual zoom and at 4×, read by `performance.now()` around `paint` (a scratch snippet in the pane,
   no code change). Write both numbers in this plan.
+  Done: 11.6 ms at the usual zoom (11.8, 11.5, 11.4) and 12.1 ms at 4× (12.4, 12.0, 12.0), 600 alive, following
+  nobody (`learn_apart` 0 for the check world). A first run read 41 ms while the page was still settling.
 
 ### Task 2: The new body
 
 **Files:** `src/static/beasts.js`. Tests: `tests/test_look.py` (new; node runs `src/static/beasts.js` with three).
 
-- [ ] Step 1: tests first: the six water animals of the spec come out with different part lists (octopus, jellyfish,
+- [x] Step 1: tests first: the six water animals of the spec come out with different part lists (octopus, jellyfish,
   pufferfish, eel, ray, fish); land bodies differ by segments, limbs, shell, head; each shown gene moved from low to high
   changes the geometry (its vertex count or positions); a body is one opaque geometry with vertex colours (and one
   see-through at most); fear and love take their share of 0.1–30; triangles per body under 6,000. Run
   `python -m unittest tests.test_look` → FAIL.
-- [ ] Step 2: the builder in `beasts.js` (from the example's parts, merged per body, colours in the vertices); `PLAIN`,
+  Done: FAIL (today's body needs a page for its skins: `document is not defined`).
+- [x] Step 2: the builder in `beasts.js` (from the example's parts, merged per body, colours in the vertices); `PLAIN`,
   the skins and `beastModel`'s old plan removed; `bodyOf`, `bodyPicture`, `genesPicture`, `speciesPicture`, `BEASTS.key`
   and `BEASTS.make` kept. Run `python -m unittest tests.test_look tests.test_viewer` → OK (old pins of the far bodies
   in test_viewer moved to the new facts).
-- [ ] Step 3: commit "Alien bodies from the genes".
+  Done: OK (139). The land test first compared triangle counts, which a legged and a tentacled body share; it now
+  compares outlines (height and width ÷ length, each spread over 1.3×: 1.63× and 2.4×). Three old test_viewer pins of
+  the old body's wording now name the new parts. The far bodies stay until Task 3 (built by the new builder, coat white).
+- [x] Step 3: commit "Alien bodies from the genes".
 
 ### Task 3: The same body at every distance
 

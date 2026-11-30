@@ -1064,11 +1064,11 @@ class TestControlRoom(unittest.TestCase):
         "neurons in layer 2 ... same changes", "care for kin 0 affect"; "more drastic changes to look"."""
         beasts = self.beasts_file()
         genes = self.function_of(beasts, "function genesOf(")
-        for words in ("c.lungs", "c.grass_gut", "c.brain", "c.vision_reach", "/ 29", "* 10) / 10"):
+        for words in ("c.lungs", "c.grass_gut", "c.brain", "c.vision_reach", "c.eye_pixels", "* 10) / 10"):
             self.assertIn(words, genes)
-        model = self.function_of(beasts, "export function beastModel(")
-        for words in ("g.lungs", "g.grass", "g.brain[", "g.kin", "legLen > 0.05"):
-            self.assertIn(words, model)
+        model = self.function_of(beasts, "function walker(") + self.function_of(beasts, "function swimmer(")  # 2026-11-30: the
+        for words in ("g.lungs", "g.grass", "g.brain[", "g.kin", "g.swim"):  # alien bodies (each gene changing the body:
+            self.assertIn(words, model + self.function_of(beasts, "export function beastModel("))  # tests/test_look.py)
 
     def test_the_coat_comes_from_the_genes(self):
         """The owner, 2026-11-28: "all animal have same color thats borring"; colour "From its genes"."""
@@ -1094,7 +1094,8 @@ class TestControlRoom(unittest.TestCase):
 
     def test_eyes_grow_with_reach(self):
         """The owner, 2026-11-28: "THE EYES eveer grow enogu ... predetor eyes are even none seen at all"."""
-        self.assertIn("headR * (0.15 + 0.45 * g.reach)", self.function_of(self.beasts_file(), "export function beastModel("))
+        eyes = self.function_of(self.beasts_file(), "function eyes(")  # 2026-11-30: 1-6 eyes, sized by reach (tests/test_look.py)
+        self.assertIn("0.06 + 0.11 * g.reach", eyes)
 
     def test_make_reads_the_rules_each_time(self):
         """A rule changed after Make was opened reaches its sliders without a reload."""
@@ -1187,7 +1188,7 @@ class TestControlRoom(unittest.TestCase):
         """Speed: longer, slimmer legs; stamina: a deeper chest; reserve: a rounder body; strike: bigger jaws."""
         beasts = self.beasts_file()
         genes = self.function_of(beasts, "function genesOf(")
-        model = self.function_of(beasts, "export function beastModel(")
+        model = self.function_of(beasts, "function walker(") + self.function_of(beasts, "function swimmer(")  # 2026-11-30
         for gene in ("speed", "stamina", "reserve", "strike"):
             self.assertIn(f"c.{gene}", genes)
             self.assertIn(f"g.{gene}", model)

@@ -246,6 +246,7 @@
     <label>steps a second <input id="watch-speed" type="range" min="1" max="30" step="1" value="10"><output id="watch-speed-shown">10</output></label>
     <button id="show-cones" class="act" type="button" aria-pressed="true">Vision cones: on</button>
     <span class="zoom"><button id="zoom-out" class="act" type="button" aria-label="Zoom out">−</button><output id="zoom-shown">1×</output><button id="zoom-in" class="act" type="button" aria-label="Zoom in">+</button></span>
+    <label class="tilt" data-tip="Tilt: 90 looks straight down; lower looks at the ground from an angle; 0 is on the ground among the creatures">Tilt <input id="tilt" type="range" min="0" max="90" step="1" value="90" aria-label="Tilt"></label>
     <span id="follow-note" hidden>following <b id="follow-who"></b> <span class="seg" id="follow-view" data-tip="Above: watch it from above. Eyes: see from its own eyes, only what it senses; what it hears shows as a blur"><button type="button" data-view="above" class="on">Above</button><button type="button" data-view="eyes">Eyes</button><button type="button" data-view="pixels">Pixels</button></span> <button id="follow-genes" class="act" type="button" aria-expanded="false">Genes</button> <button id="follow-stop" class="act" type="button">Stop following</button></span>
     <button id="legend-toggle" class="act" type="button" aria-expanded="false">Legend</button>
     <button id="full-screen" class="act" type="button">Full screen</button>
@@ -1478,6 +1479,7 @@ function paint() {
       follow(c ? c.id : null, c ? creatureName(c) : "");
     } });
     planetMade = true;
+    Planet.tilt(Number(document.getElementById("tilt").value));  // a planet made anew keeps the tilt the slider shows
     if (camera.follow !== null) Planet.followCreature(camera.follow);  // one followed before the planet was made (Follow
     // in Live from the Species page, the owner 2026-11-30: "its just takes me to the general live view")
   }
@@ -1537,6 +1539,7 @@ function drawPixels(eye) {
 let planetMade = false;
 
 document.getElementById("zoom-in").addEventListener("click", () => zoomBy(ZOOMS.step));
+document.getElementById("tilt").addEventListener("input", (e) => { if (window.Planet) Planet.tilt(Number(e.target.value)); });
 document.getElementById("zoom-out").addEventListener("click", () => zoomBy(1 / ZOOMS.step));
 document.getElementById("follow-stop").addEventListener("click", () => follow(null));
 function showCones(on) {

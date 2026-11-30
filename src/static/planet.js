@@ -200,9 +200,11 @@ export function makePlanet(container, { onPick } = {}) {
   const sun = new THREE.DirectionalLight(0xfff3dd, 1.6); sun.position.set(90, 70, 110);
   const camera = new THREE.PerspectiveCamera(ABOVE_FOV, 1, NEAR_FAR.near, NEAR_FAR.far);
   camera.add(sun); scene.add(camera);  // the sun over the viewer's shoulder: the side in view is lit
-  const controls = new OrbitControls(camera, renderer.domElement);
+  const rig = new THREE.PerspectiveCamera(ABOVE_FOV, 1, NEAR_FAR.near, NEAR_FAR.far);  // the controls turn this hidden rig;
+  // the drawing camera follows it, tilted (tiltedEye)
+  const controls = new OrbitControls(rig, renderer.domElement);
   controls.enableDamping = true; controls.enablePan = false; controls.zoomSpeed = 1.1; controls.rotateSpeed = 0.6;
-  state = { container, renderer, scene, camera, controls, onPick, R: null, terrainKey: null, ground: null, terrain: null,
+  state = { container, renderer, scene, camera, rig, tilt: 90, controls, onPick, R: null, terrainKey: null, ground: null, terrain: null,
             food: {}, herd: new THREE.Group(), batches: new Map(), marks: new THREE.Group(), follow: null, view: "above", picture: null,
             dragged: false };
   scene.add(state.herd, state.marks);
@@ -211,7 +213,7 @@ export function makePlanet(container, { onPick } = {}) {
   // browser took its surface (too many 3D views at once): the page makes the planet anew (lost())
   const size = () => {
     const w = container.clientWidth || 800, h = container.clientHeight || 500;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); rig.aspect = w / h; rig.updateProjectionMatrix();
   };
   new ResizeObserver(size).observe(container); size();
   let down = null;
@@ -244,7 +246,7 @@ export function updatePlanet(picture, before, t, options) {
     state.ground = makeGround(R, state.renderer); state.scene.add(state.ground); state.sunAt = null;
     state.R = R;
     state.controls.minDistance = R + 2.5; state.controls.maxDistance = R * 7;  // closest: 2.5 above the ground
-    state.camera.position.set(0, R * 0.6, R * 3.0); state.controls.target.set(0, 0, 0);
+    state.rig.position.set(0, R * 0.6, R * 3.0); state.controls.target.set(0, 0, 0);
   }
   if (picture.sun) {  // the green half follows the sun: the ground repainted when it has moved a little
     const sun = v3(picture.sun).normalize();
@@ -386,7 +388,7 @@ function drawMarks(shown, R, sensed, followed, options) {
   state.marks.clear();
   const ground = (mesh, p, f, lift) => { standOn(mesh, p, R, lift, f); state.marks.add(mesh); };
   for (const x of shown) {
-    const close = state.camera.position.length() < R * 1.6;  // from afar every cone would wash the grass out
+    const close = state.rig.position.length() < R * 1.6;  // from afar every cone would wash the grass out
     const coned = sensed ? x === followed : (options.cones && close) || x.c.id === options.hover || x === followed;
     if (coned) {
       const cone = new THREE.Mesh(coneGeometry(x.c.vision_width), markMats.cone);
@@ -537,21 +539,40 @@ function steer(followed, R) {
   }
   if (camera.fov !== ABOVE_FOV) { camera.fov = ABOVE_FOV; camera.updateProjectionMatrix(); }
   controls.enabled = true;
-  camera.up.set(0, 1, 0);
+  const rig = state.rig;
   if (followed) {  // the ball turns under the camera: the creature stays in the middle, at the same height
-    const distance = camera.position.length();
+    const distance = rig.position.length();
     const want = followed.p.clone().normalize().multiplyScalar(distance);
-    camera.position.lerp(want, 0.2);
+    rig.position.lerp(want, 0.2);
   }
   controls.update();
+  // the drawing camera: the ground point under the rig (or the followed creature) seen from the tilt (the owner,
+  // 2026-11-30: "all the way up, it's fully 90 degrees ... full down, it's like I can be walking on the Earth")
+  const n = (followed ? followed.p.clone() : rig.position.clone()).normalize(), ground = n.clone().multiplyScalar(R);
+  const screenUp = v3([0, 1, 0]).sub(n.clone().multiplyScalar(n.y)), back = (screenUp.lengthSq() < 1e-6 ? v3([0, 0, 1]) : screenUp.normalize()).negate();
+  const { eye, look } = tiltedEye(ground, n, back, rig.position.length() - R, state.tilt, EYE_HEIGHT);
+  const t = state.tilt * Math.PI / 180;
+  camera.position.copy(eye); camera.up.copy(n.clone().multiplyScalar(Math.cos(t)).sub(back.clone().multiplyScalar(Math.sin(t))));
+  camera.lookAt(look);
 }
+const EYE_HEIGHT = 0.4;  // the camera's height above the ground at tilt 0: among the creatures
+// Where the tilted camera stands and what it looks at: over `ground` (its up `n`), leaning back toward `back` (the
+// screen's bottom) by the tilt (90: straight down from `height`; 0: on the ground at `eyeHeight`, close, looking along it).
+export function tiltedEye(ground, n, back, height, tilt, eyeHeight) {
+  const t = tilt * Math.PI / 180, lift = eyeHeight * (1 - Math.sin(t));
+  const near = height * (0.12 + 0.88 * Math.sin(t));  // it comes closer as it tilts down: at 0 among the creatures
+  const look = ground.clone().addScaledVector(n, lift);
+  const eye = look.clone().addScaledVector(n, near * Math.sin(t)).addScaledVector(back, near * Math.cos(t));
+  return { eye, look };
+}
+export function tilt(degrees) { if (state) state.tilt = degrees; }  // the page's Tilt slider: 90 straight down, 0 on the ground
 
 export function followCreature(id) { if (state) state.follow = id; }
 export function zoomBy(factor) {  // the page's zoom buttons: nearer (factor > 1) or farther, within the controls' limits
   if (!state) return;
-  const { camera, controls } = state, d = camera.position.distanceTo(controls.target);
+  const { rig, controls } = state, d = rig.position.distanceTo(controls.target);
   const want = Math.max(controls.minDistance, Math.min(controls.maxDistance, d / factor));
-  camera.position.sub(controls.target).setLength(want).add(controls.target); controls.update();
+  rig.position.sub(controls.target).setLength(want).add(controls.target); controls.update();
 }
 export function groundAt(event) {  // the point of the ball under the pointer (length 1, as the world keeps points), or null
   if (!state || !state.R) return null;

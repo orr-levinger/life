@@ -21,14 +21,19 @@ The drawing camera and the rays agree; the controls still turn and zoom.
 
 **Files:** `src/static/planet.js`, `src/viewer.html`. Tests: `tests/test_tilt.py` (new).
 
-- [ ] Step 1: tests first: `tiltedEye` in node: tilt 90 → the eye straight above the ground point at the given height;
+- [x] Step 1: tests first: `tiltedEye` in node: tilt 90 → the eye straight above the ground point at the given height;
   tilt 0 → at eye height above the ground, looking along it; tilt 45 → the eye 45° above the ground seen from the
   point. The page has a range input `id="tilt"` (0-90, value 90) that calls `Planet.tilt(`; `planet.js` exports
   `tilt(` and casts rays from the drawing camera. Run `python -m unittest tests.test_tilt` → FAIL.
-- [ ] Step 2: the change. Run `python -m unittest tests.test_tilt tests.test_viewer` → OK.
-- [ ] Step 3: in the browser pane (a half-size world): screenshots at 90°, 45° and 0°; a click on a creature at 45°
+  Done: FAIL (no `tiltedEye`, no slider, no rig).
+- [x] Step 2: the change. Run `python -m unittest tests.test_tilt tests.test_viewer` → OK.
+  Done: OK (139). Seen in Step 3: at 0° the camera stood as far from the point as its height, so it showed the
+  planet's edge from afar; it now comes closer as it tilts (all the way at 90°, an eighth at 0°): OK (5).
+- [x] Step 3: in the browser pane (a half-size world): screenshots at 90°, 45° and 0°; a click on a creature at 45°
   follows it.
-- [ ] Step 4: commit "Tilt the camera in Live"; push `HEAD:evolve-from-scratch` and `HEAD:master` (fast-forwards), as
+  Done: 90° as before; 45° the ground from an angle; 0° on the ground among trees, rocks and plankton. At 45°, centred
+  on creature 3, the click's picking (`creatureAt`) returns 3 at the centre and below it; a click at 90° follows it.
+- [x] Step 4: commit "Tilt the camera in Live"; push `HEAD:evolve-from-scratch` and `HEAD:master` (fast-forwards), as
   the owner asked for the last change ("push it to main").
 
 ## Must be completed to mark this as done

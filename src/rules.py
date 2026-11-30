@@ -179,8 +179,6 @@ RULES = (
     Rule("exam_food_energy_low", "exam", "The exam world: a food's energy at least", 10.0, 1.0, 100.0),
     Rule("exam_food_energy_high", "exam", "The exam world: a food's energy at most", 25.0, 1.0, 100.0),
     Rule("exam_food_per_step", "exam", "The exam world: new food a step", 3.0, 0.1, 20.0),
-    Rule("exam_move_cost", "exam", "The exam world: cost of moving, per unit", 1.0, 0.0, 5.0),
-    Rule("exam_step_cost", "exam", "The exam world: cost of being alive, each step", 0.10, 0.0, 2.0),
     Rule("exam_start_share", "exam", "The exam: creatures start with this share of a full tank", 0.5, 0.05, 1.0),
     Rule("save_every", "runner", "The world saves itself every this many steps", 2000.0, 250.0, 20000.0),
     Rule("report_every", "runner", "The world reports its state (report/state.jsonl) every this many steps", 500.0,
@@ -402,8 +400,6 @@ MEANS = {
     "exam_food_energy_low": "The test world: a food piece is worth at least this.",
     "exam_food_energy_high": "The test world: a food piece is worth at most this.",
     "exam_food_per_step": "The test world: new food pieces each step.",
-    "exam_move_cost": "The test world: energy moving costs, per unit of distance.",
-    "exam_step_cost": "The test world: energy being alive costs, each step.",
     "exam_start_share": "In the test, creatures start with this share of a full tank.",
     "save_every": "The world saves itself to disk every this many steps.",
     "report_every": "The world writes a line of its state to its report (report/state.jsonl, for the owner's Mac to "

@@ -25,16 +25,20 @@ Brains and wanderers pay identical costs; old saves load; the hover is never wid
 
 **Files:** `src/exam.py`, `src/rules.py`, `src/saves.py`. Tests: `tests/test_exam.py`.
 
-- [ ] Step 1: tests first: with the world's `move_cost` 0.064 and `sprint_power` 0.16 (and every other cost changed),
+- [x] Step 1: tests first: with the world's `move_cost` 0.064 and `sprint_power` 0.16 (and every other cost changed),
   both test worlds' costs equal them; the test of 2 brains' spending (today's line 77) follows the world's costs; a
   save whose rules hold `exam_move_cost` and `exam_step_cost` loads without them. Run
   `python -m unittest tests.test_exam tests.test_saves` → FAIL.
-- [ ] Step 2: the change; the two rules and their words removed. Run `python -m unittest tests.test_exam
+  Done: FAIL (4: the test's step cost 0.1 not the world's; its spending; its two rules still there; a save keeps them).
+- [x] Step 2: the change; the two rules and their words removed. Run `python -m unittest tests.test_exam
   tests.test_saves tests.test_same_world tests.test_rules` → OK; `grep -rn "exam_move_cost\|exam_step_cost" src tests`
   shows only the converter.
-- [ ] Step 3: the 20,000-step save of the plain comparison world: the test with the world's costs; its brains' score
+  Done: OK (53); the grep shows only `_exam_at_world_costs` and the tests.
+- [x] Step 3: the 20,000-step save of the plain comparison world: the test with the world's costs; its brains' score
   and the wanderers' (scratch script, read-only). Must show the brains above the wanderers.
-- [ ] Step 4: commit "The test at the world's costs".
+  Done: plain world: brains 3.10 (1,074 bites), wanderers 1.39 (385); memory world: brains 2.39 (957), wanderers 0.84
+  (322). Before, at the test's own costs: brains 0.077, wanderers 0.124.
+- [x] Step 4: commit "The test at the world's costs".
 
 ### Task 2: The chart hover
 

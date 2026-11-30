@@ -23,17 +23,39 @@ def brains(n: int, seed: int = 0):
 
 
 class TestExam(unittest.TestCase):
-    def test_the_exam_pays_todays_costs(self):  # the living world's costs never reach the exam
-        import math
+    def test_the_exam_pays_the_worlds_costs(self):  # the owner, 2026-11-30: "Test at world's costs"
         from src.exam import _exam_world
-        changed = {**starting_rules(), "eat_miss": 0.25, "attack_damage": 20.0}  # the owner turned the living world's
-        world = _exam_world("random", [None], [1.0], 0, changed)
-        today = {"sprint_power": 2.0, "eat_miss": 0.2, "attack_cost": 1.0, "bump_cost": 0.5,
-                 "vision_cost": 0.05 / (math.pi * 9.0), "hearing_cost": 0.05 / (math.pi * 9.0), "neuron_cost": 0.0005,
-                 "stealth_cost": 0.3, "armour_cost": 0.3, "move_cost": changed["exam_move_cost"],
-                 "step_cost": changed["exam_step_cost"]}
-        for name, now in today.items():
-            self.assertAlmostEqual(world.cost(name), now, msg=name)
+        from src.rules import COST_NAMES
+        changed = {**starting_rules(), "move_cost": 0.064, "sprint_power": 0.16}  # as Auto had them in the 20,000 world
+        changed.update({name: changed[name] * 0.5 + 0.001 for name in COST_NAMES if name not in ("move_cost", "sprint_power")})
+        for policy, brains_ in (("random", [None]), ("brain", brains(1))):  # brains and wanderers pay the same
+            world = _exam_world(policy, brains_, [1.0], 0, changed)
+            for name in COST_NAMES:
+                self.assertAlmostEqual(world.cost(name), changed[name], msg=f"{policy} {name}")
+
+    def test_the_exam_has_no_costs_of_its_own(self):
+        self.assertFalse({"exam_move_cost", "exam_step_cost"} & set(starting_rules()))
+
+    def test_a_save_with_the_exams_own_costs_loads_without_them(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from src.dial import Dial
+        from src.saves import load_world, save_world
+        from tests.helpers import make_world
+        world = make_world(seed=3)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "old.npz"
+            save_world(path, world, Dial(), {})
+            with np.load(path) as data:
+                arrays = {name: data[name] for name in data.files}
+            about = json.loads(str(arrays["about"]))
+            about["rules"].update(exam_move_cost=1.0, exam_step_cost=0.1)  # a save of before 2026-11-30
+            arrays["about"] = np.array(json.dumps(about))
+            np.savez_compressed(path, **arrays)
+            loaded, _, _ = load_world(path, learner_seed=0)
+        self.assertNotIn("exam_move_cost", loaded.rules)
+        self.assertNotIn("exam_step_cost", loaded.rules)
 
     def test_the_exam_planet_stays_as_it_was(self):
         from src.exam import _exam_world
@@ -74,7 +96,8 @@ class TestExam(unittest.TestCase):
         for _ in range(10):
             with_brains.step()
         self.assertEqual(with_brains.energy_earned, 0.0)
-        self.assertAlmostEqual(with_brains.energy_spent, 2 * 10 * (0.2 + RULES["exam_step_cost"] + LIVING - TODAY_COSTS["step_cost"]))
+        living = with_brains.creatures[0].living_parts(with_brains)["total"]  # at the world's costs
+        self.assertAlmostEqual(with_brains.energy_spent, 2 * 10 * (RULES["eat_miss"] + living))
 
     def test_wanderers_are_measured_beside_the_brains(self):
         result = run_exam(brains(6), [1.0] * 6, seed=3, rules={**RULES, "exam_steps": 200})

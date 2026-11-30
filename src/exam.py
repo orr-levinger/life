@@ -2,8 +2,9 @@
 
 Intelligence is energy earned ÷ energy spent (the owner, 2026-11-23: "intelligence should be rewards / waste").
 
-The test world never changes, however hard the living world is, so scores compare across time, and nobody is
-born or dies in it, so crowding cannot skew the comparison.
+The test world's planet, food and bodies never change, however hard the living world is; its costs are the living
+world's at the moment of the test, so a brain is tested at the prices it learned with (the owner, 2026-11-30). Nobody
+is born or dies in it, so crowding cannot skew the comparison.
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ from .brain import Brain
 from . import body
 from .creature import Creature
 from .sphere import random_point
-from .rules import TODAY_COSTS, Rules, starting_rules
+from .rules import COST_NAMES, Rules, starting_rules
 from .settings import Settings
 from .world import World
 
@@ -35,8 +36,9 @@ def exam_settings(rules: Rules) -> Settings:
 
 
 def exam_costs(rules: Rules) -> Rules:
-    """The exam world's costs: as they were before 2026-11-27, moving and living its own rules'."""
-    return {**TODAY_COSTS, "move_cost": rules["exam_move_cost"], "step_cost": rules["exam_step_cost"]}
+    """The exam world's costs: the living world's now (the owner, 2026-11-30: "Test at world's costs"), so a brain is
+    tested at the prices it learned with; brains and wanderers pay the same."""
+    return {name: rules[name] for name in COST_NAMES}
 
 
 @dataclass(frozen=True)
@@ -56,7 +58,7 @@ def _exam_world(policy: str, brains: Sequence[Any], sizes: Sequence[float], seed
         for weights in brains:  # a fresh learner hands out slots 0, 1, 2 … in order
             learner.allocate(weights, lr=0.0)
     exam_rules = {**starting_rules(), "planet_radius": rules["exam_radius"],
-                  **EXAM_BODIES, **exam_costs(rules)}  # its own small planet, bodies and costs as they were: the test stays
+                  **EXAM_BODIES, **exam_costs(rules)}  # its own small planet and bodies, the world's costs: the test stays
     world = World(exam_rules["planet_radius"], exam_settings(rules), policy,
                   random.Random(seed + 2), np.random.default_rng(seed), random.Random(seed + 1), evolving=False,
                   learner=learner, rules=exam_rules)

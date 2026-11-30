@@ -221,6 +221,12 @@ def _gentler_auto(about: Dict[str, Any]) -> None:
         rules.update({name: new for name, (_, new) in GENTLER_AUTO.items()})
 
 
+def _exam_at_world_costs(about: Dict[str, Any]) -> None:
+    """A save of before the test took the world's costs (2026-11-30): the test's own two cost rules are dropped."""
+    for name in ("exam_move_cost", "exam_step_cost"):
+        about["rules"].pop(name, None)
+
+
 def _no_food_grown(about: Dict[str, Any]) -> None:
     """A save of before the world counted the food it grows and each species' bites (2026-11-29): it counts from its
     load on."""
@@ -359,6 +365,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
         learner.load_state({key[len(LEARNER):]: value for key, value in arrays.items() if key.startswith(LEARNER)})
     _two_guts(about)
     _gentler_auto(about)
+    _exam_at_world_costs(about)
     _no_food_grown(about)
     _water_steps(about)
     _health(about)

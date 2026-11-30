@@ -57,12 +57,15 @@ No weights land on the wrong creature (generations); a save is whole; the world 
 **Files:** `src/learner_process.py` (new), `src/rules.py`, `src/evolve.py`, `src/saves.py`. Tests:
 `tests/test_learner_apart.py`.
 
-- [ ] Step 1: tests first (a small learner, few slots): `LearnerApart` trains in its worker (a slot's weights change after
+- [x] Step 1: tests first (a small learner, few slots): `LearnerApart` trains in its worker (a slot's weights change after
   a full stretch, within a few steps, without the world waiting); births, deaths and edits reach the worker in order; a
   baby born while its parent's weights are in flight gets the world's copy; a dead slot's late weights are dropped;
   `state()` waits and matches the worker's; `load_state` then goes on; the worker ends with the world. Run → FAIL.
-- [ ] Step 2: the changes. Run `python -m unittest tests.test_learner_apart tests.test_saves tests.test_evolve_runs` → OK.
-- [ ] Step 3: commit "The learner in its own process".
+  Done: FAIL (`No module named 'src.learner_process'`).
+- [x] Step 2: the changes. Run `python -m unittest tests.test_learner_apart tests.test_saves tests.test_evolve_runs` → OK.
+  Done: `Ran 10` (37 s: each worker test starts a real process), `22`, `22` OK, and `test_rules`. The small test world
+  keeps `learn_apart` 0; `Learner.close()` ends nothing, `LearnerApart.close()` its worker; a run ends its learner.
+- [x] Step 3: commit "The learner in its own process".
 
 ### Task 3: Measured
 

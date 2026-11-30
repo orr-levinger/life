@@ -318,7 +318,8 @@ function drawFood(picture, R, sensed, before, t) {
 }
 
 function drawBeasts(placed, R, sensed, followed, options) {
-  // every creature its full body at every distance: the bodies alike drawn as one batch each; all rings are one batch
+  // every creature its species' body at every distance, at its own size: a species is one batch; all rings are one
+  // batch. At most one new species body is built a frame (a species not built yet shows from the next frame on).
   const alike = new Map(), at = new THREE.Object3D(), ringAt = new THREE.Object3D();
   const shown = sensed ? placed.filter((x) => x === followed || sensed.sees.has(x.c.id)) : placed;
   const rings = batch("rings", look.ringGeometry, look.ringMaterial, shown.length);
@@ -327,13 +328,19 @@ function drawBeasts(placed, R, sensed, followed, options) {
     standOn(ringAt, x.p, R, WATER_LIFT + 0.01, x.f); ringAt.scale.setScalar(x.c.radius); ringAt.updateMatrix();  // above the water
     rings.setMatrixAt(i, ringAt.matrix); rings.setColorAt(i, look.ring(x.c)); rings.userData.ids[i] = x.c.id;
     if (x === followed && state.view === "eyes") return;  // the camera is inside its head
-    const key = look.key(x.c);
-    if (!alike.has(key)) alike.set(key, { parts: look.parts(x.c), list: [] });
-    alike.get(key).list.push([x.c.id, at.matrix.clone()]);
+    const species = x.c.species ?? `one ${x.c.id}`;
+    if (!alike.has(species)) alike.set(species, { members: [], list: [] });
+    alike.get(species).members.push(x.c); alike.get(species).list.push([x.c.id, at.matrix.clone()]);
   });
+  let built = 0;
+  for (const [species, group] of alike) {
+    const { key, typical } = look.speciesKey(species, group.members);
+    group.key = key;
+    group.parts = look.speciesParts(key, null) || (built++ < 1 ? look.speciesParts(key, typical) : null);
+  }
   done(rings, shown.length);
   const used = new Set(["rings"]);
-  for (const [key, { parts, list }] of alike) parts.forEach(({ geometry, material }, k) => {
+  for (const { key, parts, list } of alike.values()) if (parts) parts.forEach(({ geometry, material }, k) => {
     const mesh = batch(`${key}|${k}`, geometry, material, list.length);
     list.forEach(([id, matrix], i) => { mesh.setMatrixAt(i, matrix); mesh.userData.ids[i] = id; });
     done(mesh, list.length); used.add(`${key}|${k}`);

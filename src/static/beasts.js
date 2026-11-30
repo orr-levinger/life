@@ -11,6 +11,18 @@ import { mergeGeometries } from "/static/BufferGeometryUtils.js";
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const share = (v, low, high) => clamp01((v - low) / (high - low));
 const CELLS = 260000;  // the skin's fineness: cells in its box (a body builds in well under a second)
+const PLANET_CELLS = 50000;  // the planet's bodies, one per species, many drawn at once: a coarser skin
+// the genes a species' typical body averages over its living members
+const TYPICAL = ["lungs", "meat_gut", "grass_gut", "gills", "armour", "kin", "fear_of_death", "strike", "calls", "hearing", "learns_from_others",
+  "speed", "stamina", "reserve", "learning_speed", "stealth", "vision_width", "vision_reach", "eye_pixels", "love_of_babies", "mutations",
+  "mutation_size", "healing"];
+function typical(members) {  // a species' typical member: the mean of each gene; its brain as total neurons and layers
+  const mean = (f) => members.reduce((a, c) => a + (f(c) ?? 0), 0) / members.length;
+  const t = Object.fromEntries(TYPICAL.map((k) => [k, mean((c) => c[k])]));
+  t.neurons = mean((c) => (c.brain ? c.brain.reduce((a, b) => a + b, 0) : c.neurons));
+  t.layers = mean((c) => (c.brain ? c.brain.length : c.layers ?? 1));
+  return t;
+}
 
 function genesOf(c) {  // the world's genes (or a species' typical member's) as the body's 0..1 shares, in tenths
   const step = (v) => Math.round(clamp01(v) * 10) / 10;
@@ -355,11 +367,15 @@ export function genesPicture(c, size = 120, close = false) {
 }
 
 export const BEASTS = {
-  key: (c) => keyOf(genesOf(c)),
-  parts(c) {  // its body's parts (one, or two with a see-through one): [{geometry, material}], shared by alike genes; a
-    // body is about 2 long: drawn at its true size by the creature's radius
-    const g = genesOf(c), key = keyOf(g);
-    if (!models.has(key)) models.set(key, beastModel(g).children.map((mesh) => ({ geometry: mesh.geometry, material: mesh.material })));
+  // each species' body on the planet: its typical member's (the owner, 2026-11-30: dinosaur bodies, fast enough for the
+  // planet), rebuilt when its typical genes move a tenth; a body is about 2 long, drawn at each creature's own radius
+  speciesKey(species, members) { const t = typical(members); return { key: `${species}|${keyOf(genesOf(t))}`, typical: t }; },
+  speciesParts(key, typicalGenes) {  // [{geometry, material}], or null when it is not built and no typical genes are given
+    if (!models.has(key)) {
+      if (!typicalGenes) return null;
+      if (models.size > 300) models.delete(models.keys().next().value);  // the oldest bodies go
+      models.set(key, beastModel(genesOf(typicalGenes), PLANET_CELLS).children.map((mesh) => ({ geometry: mesh.geometry, material: mesh.material })));
+    }
     return models.get(key);
   },
   ringGeometry: new THREE.RingGeometry(0.78, 0.92, 24).rotateX(-Math.PI / 2).scale(1.2, 1.2, 1.2).translate(0, 0.02, 0),

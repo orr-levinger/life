@@ -81,7 +81,7 @@ class TestEvolveRuns(unittest.TestCase):
         self.assertEqual(len(view["creatures"]), int(rows[-1]["population"]))
         self.assertGreater(len(view["foods"]), 0)
         creature = view["creatures"][0]
-        self.assertEqual(set(creature), {"id", "p", "radius", "energy", "heading", "did", "generation", "age",
+        self.assertEqual(set(creature), {"id", "species", "p", "radius", "energy", "heading", "did", "generation", "age",
                                          "lifespan", "earned", "spent", "size", "facing", "vision_width",
                                          "vision_reach", "hearing", "fear_of_death", "love_of_babies",
                                          "learns_from_others", "neurons", "layers", "moved", "bumped", "brain", "mutations", "mutation_size", "grass_gut", "meat_gut", "calls", "call", "kin", "gills", "lungs", "stealth", "armour",

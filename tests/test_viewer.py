@@ -727,8 +727,13 @@ class TestControlRoom(unittest.TestCase):
         for words in ("NEAR", "DOT", "farKey", "farGeometry", "farMaterial", "PLAIN"):
             self.assertNotRegex(beasts + planet, rf"\b{words}\b", words)
         draw = self.function_of(planet, "function drawBeasts(")
-        for words in ("look.parts(", "batch(", "look.ringGeometry"):
-            self.assertIn(words, draw)
+        for words in ("look.speciesKey(", "look.speciesParts(", "batch(", "look.ringGeometry"):  # one body per species
+            self.assertIn(words, draw)  # (the owner, 2026-11-30: dinosaur bodies; each species' at its own size)
+        self.assertNotIn("look.parts(", draw)
+        for words in ("speciesKey(", "speciesParts(", "PLANET_CELLS"):
+            self.assertIn(words, beasts)
+        from src.evolve import _creature_view  # each creature's species reaches the planet
+        self.assertIn('"species": c.species', __import__("inspect").getsource(_creature_view))
         self.assertNotIn("distanceTo(", draw)
         for words in ("mergeGeometries(rocks)", "mergeGeometries(ponds)"):
             self.assertIn(words, planet)

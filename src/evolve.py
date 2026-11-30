@@ -106,7 +106,7 @@ def _exam_brains(world: World, sample: Sequence[Creature]) -> List[Any]:
 
 def _creature_view(c: Creature, world: World) -> Dict[str, Any]:
     """One creature as the page draws and shows it (the watched picture and the list of the living)."""
-    return {"id": c.id, "p": [round(float(v), 6) for v in c.p], "radius": round(c.radius, 3), "size": round(c.size, 3),
+    return {"id": c.id, "species": c.species, "p": [round(float(v), 6) for v in c.p], "radius": round(c.radius, 3), "size": round(c.size, 3),
             "energy": round(max(c.energy, 0.0) / c.max_energy, 3),
             "heading": [round(v, 3) for v in c.intended_vector], "did": c.last_action, "intent": c.intent,
             "target": c.target, "baby": c.had_baby_at == world.step_count,
@@ -127,7 +127,7 @@ def world_alive(world: World) -> Dict[str, Any]:
     """Every living creature for the Species page (`alive.json`): as the page draws it, and its species, family, what
     it ate, its steps in water and its eye (the owner, 2026-11-29: "one dashboard where I can manage and see all the
     existing living creatures")."""
-    return {"step": world.step_count, "creatures": [{**_creature_view(c, world), "species": c.species,
+    return {"step": world.step_count, "creatures": [{**_creature_view(c, world),
                                                      "parent_id": c.parent_id, "eaten": round(c.food_eaten, 2),
                                                      "in_water": c.in_water, "eye_pixels": c.eye_pixels}
                                                     for c in world.creatures]}

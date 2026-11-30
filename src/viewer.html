@@ -1462,6 +1462,9 @@ function showGenes(open) {
   if (c) drawGenes(c);
 }
 
+// A creature as the "following" line names it.
+const creatureName = (c) => `creature ${c.id} (generation ${c.generation})`;
+
 // The live view: each picture of the world handed to the planet (src/static/planet.js), which draws it in 3D.
 function paint() {
   if (!watching) return;
@@ -1472,9 +1475,11 @@ function paint() {
   if (!planetMade || Planet.lost()) {  // made anew when the browser took its 3D surface (the white screen, 2026-11-29)
     Planet.makePlanet(document.getElementById("watch-planet"), { onPick: (id) => {
       const c = id === null || !watching || !watching.cur ? null : watching.cur.creatures.find((x) => x.id === id);
-      follow(c ? c.id : null, c ? `creature ${c.id} (generation ${c.generation})` : "");
+      follow(c ? c.id : null, c ? creatureName(c) : "");
     } });
     planetMade = true;
+    if (camera.follow !== null) Planet.followCreature(camera.follow);  // one followed before the planet was made (Follow
+    // in Live from the Species page, the owner 2026-11-30: "its just takes me to the general live view")
   }
   Planet.placing(placingNow ? placeAt : null);  // while placing, a click on the planet is for the ground
   if (camera.follow !== null && !picture.creatures.some((c) => c.id === camera.follow)) follow(null);  // it died
@@ -2727,7 +2732,8 @@ function creatureDrawer(id) {
       if (!run) return;
       show("live");
       if (!watching || watching.name !== run.name) await jumpIn(run);
-      follow(id, null);
+      follow(id, creatureName(c));
+      document.getElementById("watch").scrollIntoView({ block: "start" });  // the world, not the charts below it
     });
     drawer.querySelector(".copy-it").addEventListener("click", () => { makeFromCreature = c; show("make"); });
     creatureView3d?.close();  // the last creature's view gives its 3D surface back

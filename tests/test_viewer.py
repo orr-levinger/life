@@ -1350,6 +1350,27 @@ class TestTreeHidesTheExtinct(unittest.TestCase):
         self.assertEqual(shown, [1, 2, 3, 4, 5])
 
 
+class TestFollowInLiveFromSpecies(unittest.TestCase):
+    """The owner, 2026-11-30: "if i pick a creature from the species page and click follow live it doesnt work! its
+    just takes me to the general live view". Proven in the pane: the follow was set before the 3D planet was made, so
+    the planet never heard of it (the whole globe shown); its name was blank; the page stayed scrolled at the charts."""
+    PAGE = (Path(__file__).resolve().parent.parent / "src" / "viewer.html").read_text(encoding="utf-8")
+
+    def function(self, name):
+        return self.PAGE.split(f"function {name}(", 1)[1].split("\n}\n", 1)[0]
+
+    def test_a_planet_made_follows_the_one_already_followed(self):
+        paint = self.function("paint")
+        made = paint.split("Planet.makePlanet(", 1)[1].split("planetMade = true;", 1)[1].split("}", 1)[0]
+        self.assertIn("Planet.followCreature(camera.follow)", made)
+
+    def test_follow_in_live_names_it_and_shows_the_world(self):
+        drawer = self.PAGE.split('drawer.querySelector(".follow-it").addEventListener', 1)[1].split("});", 1)[0]
+        self.assertIn("follow(id, creatureName(c))", drawer)
+        self.assertIn('scrollIntoView', drawer)
+        self.assertIn("creatureName(c)", self.function("paint"))  # picked in Live: the same name
+
+
 class TestEachSpeciesCharts(unittest.TestCase):
     """The owner, 2026-11-29: "per spicies metrics and charts similar to all but per spieces"."""
     PAGE = (Path(__file__).resolve().parent.parent / "src" / "viewer.html").read_text(encoding="utf-8")

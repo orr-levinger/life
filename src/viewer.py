@@ -31,7 +31,7 @@ from .saves import FIRST_PLANET, FLAT_WORLD, SaveError, save_format, save_header
 from .rules import COST_NAMES, EDITABLE_GENES, GENE_MEANS, GROUPS, RULES, check, check_genes, means, starting_rules
 from .scoreboard import OLDER_LAYOUTS, ROW_KEYS, read_rows
 from .settings import START, Settings
-from .upload import ServerLog, Uploader
+from .upload import S3, ServerLog, Uploader
 
 PAGE = Path(__file__).with_name("viewer.html")
 STATIC = Path(__file__).with_name("static")  # three.js and the page's own scripts, served as they are
@@ -623,8 +623,8 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     server = make_server(args.runs, args.port)
     print(f"life viewer on http://localhost:{args.port} (runs: {args.runs})", flush=True)
     if args.report_to:
-        Uploader(args.runs, args.report_to, args.report_profile, log=log).start()
-        print(f"reports copied to {args.report_to} every {Uploader.EVERY:.0f} s (profile {args.report_profile})",
+        Uploader(args.runs, S3(args.report_to, args.report_profile, log=log)).start()
+        print(f"reports and saves copied to {args.report_to} every {Uploader.EVERY:.0f} s (profile {args.report_profile})",
               flush=True)
     server.serve_forever()
 

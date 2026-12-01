@@ -1,24 +1,31 @@
-"""The owner's Mac sends its worlds' reports to their own S3 bucket (the owner, 2026-11-27: "a shared S3 bucket on my
-personal AWS account"), so Claude can read what happens there without screenshots.
+"""The owner's Mac sends its worlds to their own S3 bucket (the owner, 2026-11-27: "a shared S3 bucket on my personal
+AWS account"; 2026-12-01: "saving a world ... should create a copy in S3 automatically ... not even ever be stored on my
+local machine. Maybe just for caching").
 
-`Uploader`: every `EVERY` seconds, each run whose report changed is copied with the AWS command-line tool (`aws s3
-sync` of its `report/`, `aws s3 cp` of its `species.json`, `scoreboard.csv` and `run.json`), and the page server's own log; the owner's profile holds
-the keys, never this code. A failure (no network, no tool, no profile) is written to the server's log and tried again
-next time: it never stops the page or a world.
+`S3`: the one place the AWS command-line tool runs (`aws s3 ...` with the owner's profile, which holds the keys, never
+this code). A failure (no network, no tool, no profile) is written to the server's log and answered as False or None.
+
+`Uploader`: every `EVERY` seconds, each world's changed parts are sent: its `report/`, `saves/` and `best/` (synced) and
+its `WHOLE_FILES` (copied), and the page server's own log. After its saves are synced, S3's list of them is read, and
+every save but the newest is deleted from the disk if S3 lists it: the disk keeps only a cache. It never stops the page
+or a world.
 
 `ServerLog`: the page server's own log (`runs/server.log`): what it prints and every error, each line with its time,
 trimmed to its last `keep` lines.
 """
 from __future__ import annotations
 
+import re
 import subprocess
 import threading
 import time
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
 WHOLE_FILES = ("species.json", "scoreboard.csv", "run.json", "genes.jsonl", "species_history.jsonl")  # a run's files sent whole: its tree of species, its
 # history (a row every 250 steps, what the page's charts draw) and its record
+FOLDERS = ("report", "saves", "best")  # a world's folders, synced: its reports, its saves and its best brains
+SAVE_NAME = re.compile(r"^step-(\d{7})\.npz$")  # a save's file name (src/saves.py save_path)
 
 
 class ServerLog:
@@ -44,54 +51,119 @@ class ServerLog:
         pass
 
 
+class S3:
+    """The owner's bucket under `target` (e.g. s3://life-reports-e78c2aad/mac), reached with the AWS tool."""
+
+    def __init__(self, target: str, profile: str, run: Callable = subprocess.run, log: Optional[ServerLog] = None) -> None:
+        self.target, self.profile, self.run, self.log = target.rstrip("/"), profile, run, log
+
+    def _aws(self, *words: str) -> Optional[str]:
+        """The command's output, or None when it failed (said in the log)."""
+        command = ["aws", "s3", *words, "--profile", self.profile, "--only-show-errors"]
+        try:
+            done = self.run(command, capture_output=True, text=True, timeout=600)
+            if done.returncode != 0:
+                raise RuntimeError(done.stderr.strip() or f"exit {done.returncode}")
+            return done.stdout or ""
+        except Exception as problem:  # no network, no tool, no profile: said, and tried again next time
+            if self.log is not None:
+                self.log.write(f"upload failed: {' '.join(command[:5])}: {problem}")
+            return None
+
+    def key(self, *parts: str) -> str:
+        return "/".join((self.target, *parts))
+
+    def sync(self, local: Path, key: str) -> bool:
+        return self._aws("sync", str(local), key, "--exclude", "*.tmp") is not None  # a save being written is not sent
+
+    def copy(self, local: Path, key: str) -> bool:
+        return self._aws("cp", str(local), key) is not None
+
+    def fetch(self, key: str, local: Path) -> bool:
+        return self._aws("cp", key, str(local)) is not None
+
+    def _names(self, key: str) -> Optional[List[str]]:
+        """The names just under `key/` (a folder's end in "/"), or None when the list failed."""
+        said = self._aws("ls", key.rstrip("/") + "/")
+        return None if said is None else [line.split()[-1] for line in said.splitlines() if line.strip()]
+
+    def steps(self, world: str) -> Optional[Set[int]]:
+        """The steps of the saves S3 holds of `world`, or None when the list failed."""
+        names = self._names(self.key(world, "saves"))
+        return None if names is None else {int(m.group(1)) for m in map(SAVE_NAME.match, names) if m}
+
+    def worlds(self) -> Optional[List[str]]:
+        """The worlds S3 holds (its folders), or None when the list failed."""
+        names = self._names(self.target)
+        return None if names is None else sorted(name.rstrip("/") for name in names if name.endswith("/"))
+
+    def remove(self, world: str) -> bool:
+        return self._aws("rm", self.key(world), "--recursive") is not None
+
+
 class Uploader:
     EVERY = 120.0  # seconds between two looks
 
-    def __init__(self, runs: Path, target: str, profile: str, run: Callable = subprocess.run,
-                 log: Optional[ServerLog] = None) -> None:
-        self.runs, self.target, self.profile = Path(runs), target.rstrip("/"), profile
-        self.run, self.log = run, log
-        self._sent: Dict[str, float] = {}  # each file's time of change when it was last sent
+    def __init__(self, runs: Path, s3: S3) -> None:
+        self.runs, self.s3 = Path(runs), s3
+        self._sent: Dict[str, Tuple] = {}  # each part's look (its files and times) when it last went in full
+        self._in_s3: Dict[str, Set[int]] = {}  # each world's saves in S3, at the last good list
 
-    def _aws(self, *words: str) -> None:
-        command = ["aws", "s3", *words, "--profile", self.profile, "--only-show-errors"]
-        try:
-            done = self.run(command, capture_output=True, text=True, timeout=300)
-            if done.returncode != 0:
-                raise RuntimeError(done.stderr.strip() or f"exit {done.returncode}")
-        except Exception as problem:  # no network, no tool, no profile: said, and tried again next time
-            if self.log is not None:
-                self.log.write(f"upload failed: {' '.join(command[:4])}: {problem}")
-            raise _Failed() from problem
+    def in_s3(self, world: str) -> Set[int]:
+        """The steps of `world`'s saves S3 held at the last good list (none before one)."""
+        return set(self._in_s3.get(world, ()))
 
-    def _changed(self, path: Path) -> bool:
-        if not path.exists():
-            return False
-        latest = max((p.stat().st_mtime for p in path.rglob("*")), default=0.0) if path.is_dir() else path.stat().st_mtime
-        return latest > self._sent.get(str(path), -1.0)
+    @staticmethod
+    def _look(path: Path) -> Tuple:
+        """What a part is now: its files with their times (a file fetched with an old time still counts)."""
+        if path.is_dir():
+            return tuple(sorted((p.relative_to(path).as_posix(), p.stat().st_mtime) for p in path.rglob("*") if p.is_file()))
+        return (path.stat().st_mtime,)
 
-    def _send(self, path: Path, *words: str) -> None:
-        latest = max((p.stat().st_mtime for p in path.rglob("*")), default=0.0) if path.is_dir() else path.stat().st_mtime
-        try:
-            self._aws(*words)
-            self._sent[str(path)] = latest
-        except _Failed:
-            pass
+    def _trim(self, folder: Path) -> None:
+        """S3's list of the world's saves read; every save but the newest deleted from the disk if S3 lists it."""
+        listed = self.s3.steps(folder.name)
+        if listed is None:
+            return
+        self._in_s3[folder.name] = listed
+        disk = sorted((int(m.group(1)), p) for p in (folder / "saves").iterdir() if (m := SAVE_NAME.match(p.name)))
+        for step, path in disk[:-1]:
+            if step in listed:
+                path.unlink()
+
+    def _world(self, folder: Path, force: bool) -> bool:
+        """One world's changed parts sent (every part when `force`), its saves then trimmed; whether all of them
+        went."""
+        went = True
+        for part in (*FOLDERS, *WHOLE_FILES):
+            path = folder / part
+            if not path.exists() or (not force and self._sent.get(str(path)) == self._look(path)):
+                continue
+            look = self._look(path)
+            sent = (self.s3.sync(path, self.s3.key(folder.name, part)) if path.is_dir()
+                    else self.s3.copy(path, self.s3.key(folder.name, part)))
+            went = went and sent
+            if not sent:
+                continue
+            if part == "saves":
+                self._trim(folder)
+                look = self._look(path)
+            self._sent[str(path)] = look
+        return went
+
+    def send_all(self, folder: Path) -> bool:
+        """Every part of one world sent now (Archive's first step); True only if every one went."""
+        return self._world(Path(folder), force=True)
 
     def once(self) -> None:
-        """One look: every changed report, species book, whole history (scoreboard) and record, and the server's log,
-        sent."""
+        """One look: every world's changed parts sent (its saves then trimmed), and the server's log."""
         for folder in sorted(p for p in self.runs.iterdir() if p.is_dir()):
-            report = folder / "report"
-            if self._changed(report):
-                self._send(report, "sync", str(report), f"{self.target}/{folder.name}/report")
-            for file in WHOLE_FILES:
-                path = folder / file
-                if self._changed(path):
-                    self._send(path, "cp", str(path), f"{self.target}/{folder.name}/{file}")
+            self._world(folder, force=False)
         log = self.runs / "server.log"
-        if self._changed(log):
-            self._send(log, "cp", str(log), f"{self.target}/server.log")
+        if log.exists() and self._sent.get(str(log)) != self._look(log):
+            look = self._look(log)
+            if self.s3.copy(log, self.s3.key("server.log")):
+                self._sent[str(log)] = look
 
     def start(self) -> threading.Thread:
         def forever() -> None:
@@ -99,13 +171,9 @@ class Uploader:
                 try:
                     self.once()
                 except Exception as problem:  # never the page's end
-                    if self.log is not None:
-                        self.log.write(f"upload failed: {problem}")
+                    if self.s3.log is not None:
+                        self.s3.log.write(f"upload failed: {problem}")
                 time.sleep(self.EVERY)
         thread = threading.Thread(target=forever, daemon=True, name="upload")
         thread.start()
         return thread
-
-
-class _Failed(Exception):
-    """An upload that did not go (already written to the log)."""

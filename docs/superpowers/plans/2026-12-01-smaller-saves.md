@@ -4,7 +4,11 @@
 and one in each 10,000 steps before.
 
 **Architecture:**
-- `src/learner.py` `state()` makes a free slot's inborn zeros as `float32`, so the stack stays `float32`.
+- `src/learner.py` keeps every inborn copy at `float32`: `allocate`, `reshape` and `load_state` round it (a private
+  `_float32(weights) -> NetWeights`, its weight parts as `float32`, its `size` as it is); `state()` makes a free slot's
+  inborn zeros as `float32`, so the stack stays `float32`. (Amended 2026-12-01: a newcomer's inborn copy was double
+  precision, so writing it at `float32` would have changed a resumed world; the owner chose to keep it at `float32` from
+  birth: "1".)
 - `src/saves.py` writes only the used slots' rows of the per-slot brain arrays (`params.`, `m.`, `v.`, `inborn.`,
   `memory`), with `learner.used` (their slot numbers). On load it puts each row back in its slot and leaves the free
   slots at zero. A save without `learner.used` (of before) is read as it is.
@@ -42,8 +46,11 @@ whole: they are small, and `generation` counts a slot's creatures even while it 
     `float32`. It has `learner.used`.
   - (c) New: a save written the old way (every slot, no `learner.used`) loads, and its state equals the saved one.
   - (d) `test_a_resumed_world_goes_on_as_the_old_one_did` is kept as it is.
+  - (e) New: a newcomer's `learner.inborn(slot)` weight parts are `float32`, and so are those of a baby of inherit
+    "inborn" whose weights changed; a learning-inborn world saved, loaded and stepped on equals the saving world stepped
+    on (its creatures' brains and the learner's state).
   - Run `python -m unittest tests.test_saves` → FAIL ((a) and (b): the free slot's old numbers are still there, and
-    the save holds 600 rows of `float64` inborn).
+    the save holds 600 rows of `float64` inborn; (e): the inborn copies are `float64`).
 - [ ] Step 2: the change. Run `python -m unittest tests.test_saves tests.test_learner tests.test_learner_apart` → OK.
 - [ ] Step 3: measure. A half-size world (`planet_radius` 18.5, `first_creatures` 100) run 1,000 steps with
   `python -m src.evolve`, once on the code before (`git archive` of the commit before this task, unpacked in the

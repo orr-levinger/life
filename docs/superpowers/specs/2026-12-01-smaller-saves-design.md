@@ -26,8 +26,11 @@ Diffs between saves would not help: almost every number in a brain changes betwe
 1. **Each save keeps only the living creatures' brains** (the slots in use), and their numbers, so loading puts each
    brain back in its own slot. The free slots are empty after loading. Nothing a world does reads a free slot (a new
    creature's slot is filled when it is born); the tests prove a loaded world goes on exactly like the one that saved.
-2. **Inborn brains are written at `float32`**, like the rest. Nothing is lost, because they are `float32` numbers to
-   begin with.
+2. **Inborn brains are kept at `float32` from birth, and written at `float32`**, like the rest. A creature's working
+   brain is already `float32`; until now the copy kept for its babies ("inborn") was double precision for a newcomer
+   (drawn at random) and for a baby of a "learning-inborn" world (its parent's inborn copy, changed a little). That copy
+   is now rounded to `float32` when the creature is born (and when a save of before is loaded), so a save loses nothing.
+   This is a tiny change to the world's numbers (the owner's choice, 2026-12-01: "1").
 3. **S3 keeps fewer old saves.** Every save from a world's last 20,000 steps stays. Before that, only the first save
    in each 10,000 steps stays (the saves at steps 10,000, 20,000, 30,000 ...). The uploader removes the rest from S3
    after it lists the world's saves. A world's newest save is never removed. The Mac's cache is as before (its newest

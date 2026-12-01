@@ -60,7 +60,7 @@ The world's rules do not change: `save_every` stays 2000.
   loaded. The loaded world's next steps equal the saving world's next steps. The save has only the used slots, and its
   inborn arrays are `float32`. A save of the old shape (every slot) still loads.
 - `tests/test_upload.py`, with the fake `aws`: S3 lists the saves 2,000 to 60,000 (every 2,000). After the uploader's
-  look, S3 keeps 10,000, 20,000, 30,000 and 40,000, then every save from 42,000 to 60,000. A failed list removes
+  look, S3 keeps 2,000, 10,000, 20,000, 30,000 and 40,000, then every save from 42,000 to 60,000. A failed list removes
   nothing.
 - On this box: a half-size world's save is measured before and after the change; the size must shrink by at least a
   third.

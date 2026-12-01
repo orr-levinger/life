@@ -80,7 +80,8 @@ whole: they are small, and `generation` counts a slot's creatures even while it 
 - In `Uploader._trim`, after S3's list: each listed step not in `kept` is removed from S3 and from the list.
 
 - [ ] Step 1: tests first:
-  - (a) `kept` of 2,000 to 60,000 (every 2,000) gives 10,000, 20,000, 30,000, 40,000 and 42,000 to 60,000.
+  - (a) `kept` of 2,000 to 60,000 (every 2,000) gives 2,000, 10,000, 20,000, 30,000, 40,000 and 42,000 to 60,000
+    (2,000: the first save of the first 10,000 steps; amended 2026-12-01, the owner: "Ok").
   - (b) `kept` of saves at 250-step spacing keeps the first of each 10,000 block (e.g. 250 when there is no 0).
   - (c) A world with only recent saves loses none.
   - (d) The uploader with the fake `aws` holding 2,000 to 60,000 leaves S3 with (a)'s steps, and `in_s3` says so.

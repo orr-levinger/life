@@ -558,6 +558,97 @@ class TestControlRoom(unittest.TestCase):
         self.assertIn(["aws", "s3", "cp", f"s3://b/mac/{name}/saves/step-0002000.npz", str(save), "--profile",
                        "orr-personal", "--only-show-errors"], aws.commands)
 
+    # ---- Delete, Archive, Archived and Restore (the owner, 2026-12-01: "add delete button ... and archive that deletes
+    # it locally but not in s3 and show archived to restore"; Delete: "Yes, everywhere") ----
+    def stopped_world(self, name="20261123-110000-5-learning"):
+        """A world that has ended: its record, its rows, a report, two saves; and the server with S3."""
+        run_folder(self.root, name, brain_rows()[:8],
+                   record={"seed": 5, "kind": "learning", "steps": None, "started": "2026-11-23T11:00:00"},
+                   seconds=12.0)
+        folder = self.root / name
+        (folder / "report").mkdir()
+        (folder / "report" / "state.jsonl").write_text('{"step": 4000}\n')
+        (folder / "saves").mkdir()
+        for step in (2000, 4000):
+            (folder / "saves" / f"step-{step:07d}.npz").write_bytes(b"save %d" % step)
+        self.aws = FakeAws()
+        self.uploader = Uploader(self.root, S3("s3://b/mac", "orr-personal", run=self.aws))
+        self.server.close()
+        self.server = Server(self.root, self.recorder, self.uploader)
+        return name
+
+    def test_delete_removes_a_world_everywhere(self):
+        name = self.stopped_world()
+        self.uploader.once()
+        self.assertIn(f"s3://b/mac/{name}/run.json", self.aws.bucket)
+        self.assertEqual(self.server.post("/delete", {"run": name}), (200, {"deleted": name}))
+        self.assertFalse((self.root / name).exists())
+        self.assertFalse([key for key in self.aws.bucket if f"/{name}/" in key])
+        self.assertIn(["aws", "s3", "rm", f"s3://b/mac/{name}", "--recursive", "--profile", "orr-personal",
+                       "--only-show-errors"], self.aws.commands)
+
+    def test_a_running_world_is_neither_deleted_nor_archived(self):
+        self.stopped_world()
+        name = self.running_world()
+        for route in ("/delete", "/archive"):
+            status, answer = self.server.post(route, {"run": name})
+            self.assertEqual(status, 409, route)
+            self.assertIn("stop it first", answer["error"])
+        self.assertTrue((self.root / name).exists())
+
+    def test_delete_without_s3_removes_the_disk_only(self):
+        name = self.running_world("20261123-100000-5-learning")
+        (self.root / name / "time.txt").write_text("1.0\n")  # it ended
+        os.utime(self.root / name / "scoreboard.csv", (1, 1))
+        self.assertEqual(self.server.post("/delete", {"run": name})[0], 200)
+        self.assertFalse((self.root / name).exists())
+        self.assertEqual(self.server.post("/archive", {"run": "x"})[0], 400)  # no S3: no Archive
+
+    def test_archive_removes_the_disk_after_a_good_send(self):
+        name = self.stopped_world()
+        self.assertEqual(self.server.post("/archive", {"run": name}), (200, {"archived": name}))
+        self.assertFalse((self.root / name).exists())
+        for part in ("run.json", "scoreboard.csv", "report/state.jsonl", "saves/step-0002000.npz",
+                     "saves/step-0004000.npz"):
+            self.assertIn(f"s3://b/mac/{name}/{part}", self.aws.bucket)
+
+    def test_a_failed_send_archives_nothing(self):
+        name = self.stopped_world()
+        self.aws.fail = {"cp"}
+        status, answer = self.server.post("/archive", {"run": name})
+        self.assertEqual(status, 502)
+        self.assertIn("not archived", answer["error"])
+        self.assertTrue((self.root / name / "run.json").exists())
+
+    def test_archived_lists_the_worlds_only_in_s3(self):
+        name = self.stopped_world()
+        self.assertEqual(self.server.get("/archived"), {"s3": True, "worlds": []})
+        self.server.post("/archive", {"run": name})
+        self.assertEqual(self.server.get("/archived"), {"s3": True, "worlds": [{"name": name, "newest": 4000}]})
+
+    def test_without_s3_there_is_no_archived(self):
+        self.assertEqual(self.server.get("/archived"), {"s3": False, "worlds": []})
+
+    def test_restore_brings_a_world_back(self):
+        name = self.stopped_world()
+        self.server.post("/archive", {"run": name})
+        self.assertEqual(self.server.post("/restore", {"run": name}), (200, {"restored": name}))
+        folder = self.root / name
+        for part in ("run.json", "scoreboard.csv", "report/state.jsonl", "saves/step-0004000.npz"):
+            self.assertTrue((folder / part).exists(), part)
+        self.assertFalse((folder / "saves" / "step-0002000.npz").exists())  # older saves stay in S3 until needed
+        self.assertIn(name, [run["name"] for run in self.server.get("/data")])
+        self.assertEqual(self.server.post("/restore", {"run": name})[0], 409)  # already on the disk
+
+    def test_the_page_deletes_archives_and_restores(self):
+        with urllib.request.urlopen(self.server.base + "/") as response:
+            page = response.read().decode("utf-8")
+        for words in ('send("/delete"', 'send("/archive"', 'send("/restore"', 'fetch("/archived"', "Archived",
+                      "Restore", "Delete", "Archive"):
+            self.assertIn(words, page)
+        self.assertRegex(page, r'confirm\([^)]*[Dd]elete')
+        self.assertRegex(page, r'confirm\([^)]*[Aa]rchive')
+
     def test_runs_say_how_many_saves(self):
         name = self.saved_world()
         self.assertEqual([run["saves"] for run in runs(self.root)], [2])

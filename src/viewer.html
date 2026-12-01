@@ -204,6 +204,8 @@
   #watch:fullscreen #watch-planet { height: calc(100vh - 80px) !important; }
   .resume { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; margin-top: 8px; }
   .resume select { background: var(--page); border: 1px solid var(--grid); border-radius: 6px; padding: 2px 6px; }
+  .world-actions { display: inline-flex; gap: 6px; margin-left: auto; }
+  #archived { margin-top: 14px; } #archived .bar { display: flex; gap: 12px; align-items: center; font-size: 13px; margin: 4px 0; }
   #resume-bar { grid-column: 1 / -1; background: var(--surface); border: 1px solid var(--grid); border-radius: 8px; padding: 8px 12px; }
   .paused { color: var(--miss); font-weight: 600; }
   [hidden] { display: none !important; }
@@ -1999,7 +2001,7 @@ function render() {
     return drawCharts(running);
   }
   const past = data.filter((run) => run.status !== "running");
-  document.getElementById("runs").replaceChildren(historyTable(past));
+  document.getElementById("runs").replaceChildren(historyTable(past), archivedBox());
   if (!past.length) return message("No past runs yet", "A run appears here when it ends.");
   const chosen = past.find((run) => run.name === picked);
   if (!chosen) return message("Pick a run", "Click a run above to see its charts and its saves. To carry on a paused world, press Continue on it in Live.");
@@ -2007,7 +2009,53 @@ function render() {
   const bar = document.createElement("div");
   bar.id = "resume-bar";
   bar.append(resumePicker(chosen, (problem) => { if (problem) alert(problem.message); }));
+  bar.querySelector(".resume").append(worldActions(chosen));
   document.getElementById("charts").prepend(bar);
+}
+
+// ---- Delete, Archive, Archived and Restore (the owner, 2026-12-01: "add delete button ... and archive that deletes it
+// locally but not in s3 and show archived to restore"; Delete removes it from S3 too: "Yes, everywhere") ----
+let archived = { s3: false, worlds: [] };  // from /archived: whether this server keeps worlds in S3, and those only there
+async function loadArchived() {
+  archived = await (await fetch("/archived", { cache: "no-store" })).json().catch(() => archived);
+  if (!Array.isArray(archived.worlds)) archived = { s3: false, worlds: [] };
+  if (view === "history") render();
+}
+async function act(doing) {
+  try { await doing(); picked = null; signature = ""; await poll(); await loadArchived(); } catch (problem) { alert(problem.message); }
+}
+function worldActions(run) {
+  const box = document.createElement("span");
+  box.className = "world-actions";
+  box.innerHTML = `${archived.s3 ? '<button type="button" class="act" data-do="archive" data-tip="Archive: the world leaves this computer and stays in S3. Restore it from Archived below.">Archive</button>' : ""}
+    <button type="button" class="act" data-do="delete" data-tip="Delete: the world is gone for good${archived.s3 ? ", from this computer and from S3" : ""}.">Delete</button>`;
+  box.querySelector('[data-do="delete"]').addEventListener("click", () => {
+    if (!confirm(`Delete ${run.name}? It is removed from this computer${archived.s3 ? " and from S3" : ""}, for good.`)) return;
+    act(() => send("/delete", { run: run.name }));
+  });
+  box.querySelector('[data-do="archive"]')?.addEventListener("click", () => {
+    if (!confirm(`Archive ${run.name}? It leaves this computer and stays in S3; Restore brings it back.`)) return;
+    act(() => send("/archive", { run: run.name }));
+  });
+  return box;
+}
+function archivedBox() {
+  const box = document.createElement("div");
+  box.id = "archived";
+  box.hidden = !archived.s3;
+  box.innerHTML = `<h3>Archived</h3>${archived.worlds.length ? "" : "<p>No archived worlds. Archive one above: it stays in S3.</p>"}`;
+  for (const world of archived.worlds) {
+    const row = document.createElement("div");
+    row.className = "bar";
+    row.innerHTML = `<b>${world.name}</b><span>${world.newest === null ? "no saves" : `saved at step ${world.newest.toLocaleString()}`}</span>
+      <button type="button" class="act">Restore</button>`;
+    row.querySelector("button").addEventListener("click", (event) => {
+      event.target.disabled = true;
+      act(() => send("/restore", { run: world.name }));
+    });
+    box.append(row);
+  }
+  return box;
 }
 
 function show(next) {
@@ -2016,7 +2064,7 @@ function show(next) {
   render();
 }
 document.getElementById("tab-live").addEventListener("click", () => show("live"));
-document.getElementById("tab-history").addEventListener("click", () => show("history"));
+document.getElementById("tab-history").addEventListener("click", () => { show("history"); loadArchived(); });
 document.getElementById("tab-rules").addEventListener("click", () => show("rules"));
 document.getElementById("tab-species").addEventListener("click", () => show("species"));
 document.getElementById("tab-make").addEventListener("click", () => show("make"));
@@ -2808,6 +2856,7 @@ async function poll() {
   render();
   await poll();
   setInterval(poll, 2000);
+  loadArchived();  // whether this server keeps worlds in S3 (Archive, Archived)
 })();
 </script>
 </body>

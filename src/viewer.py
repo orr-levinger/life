@@ -13,6 +13,7 @@ import argparse
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -31,7 +32,7 @@ from .saves import FIRST_PLANET, FLAT_WORLD, SAVES, SaveError, save_format, save
 from .rules import COST_NAMES, EDITABLE_GENES, GENE_MEANS, GROUPS, RULES, check, check_genes, means, starting_rules
 from .scoreboard import OLDER_LAYOUTS, ROW_KEYS, read_rows
 from .settings import START, Settings
-from .upload import S3, ServerLog, Uploader
+from .upload import S3, WHOLE_FILES, ServerLog, Uploader
 
 PAGE = Path(__file__).with_name("viewer.html")
 STATIC = Path(__file__).with_name("static")  # three.js and the page's own scripts, served as they are
@@ -220,6 +221,87 @@ class Controls:
         if step not in saves_of(run, self.in_s3(run.name)):
             raise Refused(404, f"{run.name} has no save at step {step}")
         return save_path(run, step)
+
+    # ---- Delete, Archive, Archived and Restore (the owner, 2026-12-01: "add delete button that deletes the files
+    # locally and archive that deletes it locally but not in s3 and show archived to restore"; Delete: "Yes, everywhere")
+    def _ended_world(self, body: Dict) -> Path:
+        folder = self._run_folder(body.get("run"))
+        process = self.started.get(folder.name)
+        if folder.name in self._running() or (process is not None and process.poll() is None):
+            raise Refused(409, f"{folder.name} is running: stop it first")
+        return folder
+
+    def _with_s3(self, what: str) -> Uploader:
+        if self.uploader is None:
+            raise Refused(400, f"{what} needs S3, and this server has none (--report-to)")
+        return self.uploader
+
+    def delete(self, body: Dict) -> Dict:
+        """A world gone for good: from the disk, and from S3 when there is one."""
+        folder = self._ended_world(body)
+        if self.uploader is None:
+            shutil.rmtree(folder)
+            return {"deleted": folder.name}
+        with self.uploader.lock:
+            shutil.rmtree(folder)
+            self.uploader.forget(folder.name)
+            if not self.uploader.s3.remove(folder.name):
+                raise Refused(502, f"{folder.name}: deleted from this computer, but S3 did not remove it (see the "
+                                   "server's log)")
+        return {"deleted": folder.name}
+
+    def archive(self, body: Dict) -> Dict:
+        """A world off the disk, kept in S3: everything sent first; nothing removed unless all of it went."""
+        uploader = self._with_s3("Archive")
+        folder = self._ended_world(body)
+        with uploader.lock:
+            if not uploader.send_all(folder):
+                raise Refused(502, f"{folder.name} not archived: S3 did not take it all (see the server's log)")
+            shutil.rmtree(folder)
+            uploader.forget(folder.name)
+        return {"archived": folder.name}
+
+    def archived(self) -> Dict:
+        """The worlds in S3 that are not on the disk, each with its newest save's step (None: no saves)."""
+        if self.uploader is None:
+            return {"s3": False, "worlds": []}
+        s3 = self.uploader.s3
+        listed = s3.worlds()
+        if listed is None:
+            raise Refused(502, "S3 could not be read (see the server's log)")
+        here = {path.name for path in self.folder.iterdir()}
+        worlds = []
+        for name in listed:
+            if name not in here:
+                steps = s3.steps(name)
+                worlds.append({"name": name, "newest": max(steps) if steps else None})
+        return {"s3": True, "worlds": worlds}
+
+    def restore(self, body: Dict) -> Dict:
+        """An archived world back on the disk: its record, its statistics, its reports and its newest save (older
+        saves are fetched when needed)."""
+        s3 = self._with_s3("Restore").s3
+        name = body.get("run")
+        listed = s3.worlds()
+        if listed is None:
+            raise Refused(502, "S3 could not be read (see the server's log)")
+        if not isinstance(name, str) or name not in listed:
+            raise Refused(404, f"S3 has no world called {name!r}")
+        folder = self.folder / name
+        if folder.exists():
+            raise Refused(409, f"{name} is on this computer already")
+        files = set(s3.names(s3.key(name)) or ())
+        steps = s3.steps(name) if f"{SAVES}/" in files else set()
+        went = all(s3.fetch(s3.key(name, file), folder / file) for file in WHOLE_FILES if file in files)
+        if "report/" in files:
+            went = went and s3.sync_down(s3.key(name, "report"), folder / "report")
+        if steps:
+            newest = save_path(folder, max(steps))
+            went = went and s3.fetch(s3.key(name, SAVES, newest.name), newest)
+        if not went or not (folder / "run.json").exists():
+            shutil.rmtree(folder, ignore_errors=True)
+            raise Refused(502, f"{name} not restored: S3 did not give it all (see the server's log)")
+        return {"restored": name}
 
     def saves(self, name: Optional[str]) -> List[int]:
         folder = self._run_folder(name)
@@ -542,6 +624,11 @@ def make_server(folder: Path, port: int, launch: Launch = _launch,
                     self._send(refused.status, {"error": str(refused)})
                 except ValueError:
                     self._send(400, {"error": "from and points must be whole numbers"})
+            elif self.path.startswith("/archived"):
+                try:
+                    self._send(200, controls.archived())
+                except Refused as refused:
+                    self._send(refused.status, {"error": str(refused)})
             elif self.path.startswith(("/view", "/saves", "/now", "/rules", "/alive")):
                 try:
                     name = parse_qs(urlparse(self.path).query).get("run", [None])[0]
@@ -570,7 +657,8 @@ def make_server(folder: Path, port: int, launch: Launch = _launch,
 
         def do_POST(self) -> None:
             actions = {"/start": controls.start, "/control": controls.control, "/next-rules": controls.next_rules,
-                       "/price": controls.price}
+                       "/price": controls.price, "/delete": controls.delete, "/archive": controls.archive,
+                       "/restore": controls.restore}
             try:
                 if self.path not in actions:
                     raise Refused(404, f"no such request: {self.path}")

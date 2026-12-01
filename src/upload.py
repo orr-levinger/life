@@ -58,11 +58,14 @@ class S3:
     def __init__(self, target: str, profile: str, run: Callable = subprocess.run, log: Optional[ServerLog] = None) -> None:
         self.target, self.profile, self.run, self.log = target.rstrip("/"), profile, run, log
 
-    def _aws(self, *words: str) -> Optional[str]:
-        """The command's output, or None when it failed (said in the log)."""
+    def _aws(self, *words: str, none_is_empty: bool = False) -> Optional[str]:
+        """The command's output, or None when it failed (said in the log). `none_is_empty`: a list of nothing, which
+        the tool answers with exit 1 and no error, is an empty output."""
         command = ["aws", "s3", *words, "--profile", self.profile, "--only-show-errors"]
         try:
             done = self.run(command, capture_output=True, text=True, timeout=600)
+            if none_is_empty and done.returncode == 1 and not (done.stderr or "").strip():
+                return ""
             if done.returncode != 0:
                 raise RuntimeError(done.stderr.strip() or f"exit {done.returncode}")
             return done.stdout or ""
@@ -77,25 +80,28 @@ class S3:
     def sync(self, local: Path, key: str) -> bool:
         return self._aws("sync", str(local), key, "--exclude", "*.tmp") is not None  # a save being written is not sent
 
+    def sync_down(self, key: str, local: Path) -> bool:
+        return self._aws("sync", key, str(local)) is not None
+
     def copy(self, local: Path, key: str) -> bool:
         return self._aws("cp", str(local), key) is not None
 
     def fetch(self, key: str, local: Path) -> bool:
         return self._aws("cp", key, str(local)) is not None
 
-    def _names(self, key: str) -> Optional[List[str]]:
+    def names(self, key: str) -> Optional[List[str]]:
         """The names just under `key/` (a folder's end in "/"), or None when the list failed."""
-        said = self._aws("ls", key.rstrip("/") + "/")
+        said = self._aws("ls", key.rstrip("/") + "/", none_is_empty=True)
         return None if said is None else [line.split()[-1] for line in said.splitlines() if line.strip()]
 
     def steps(self, world: str) -> Optional[Set[int]]:
         """The steps of the saves S3 holds of `world`, or None when the list failed."""
-        names = self._names(self.key(world, "saves"))
+        names = self.names(self.key(world, "saves"))
         return None if names is None else {int(m.group(1)) for m in map(SAVE_NAME.match, names) if m}
 
     def worlds(self) -> Optional[List[str]]:
         """The worlds S3 holds (its folders), or None when the list failed."""
-        names = self._names(self.target)
+        names = self.names(self.target)
         return None if names is None else sorted(name.rstrip("/") for name in names if name.endswith("/"))
 
     def remove(self, world: str) -> bool:
@@ -108,6 +114,7 @@ class Uploader:
 
     def __init__(self, runs: Path, s3: S3, clock: Callable[[], float] = time.time) -> None:
         self.runs, self.s3, self.clock = Path(runs), s3, clock
+        self.lock = threading.Lock()  # held while a world is sent, and by the page while it deletes or archives one
         self._sent: Dict[str, Tuple] = {}  # each part's look (its files and times) when it last went in full
         self._in_s3: Dict[str, Set[int]] = {}  # each world's saves in S3, at the last good list
 
@@ -162,13 +169,23 @@ class Uploader:
         return went
 
     def send_all(self, folder: Path) -> bool:
-        """Every part of one world sent now (Archive's first step); True only if every one went."""
+        """Every part of one world sent now (Archive's first step; the caller holds `lock`); True only if every one
+        went."""
         return self._world(Path(folder), force=True)
+
+    def forget(self, world: str) -> None:
+        """A world gone from the disk (deleted or archived): what was sent of it, and its saves in S3, forgotten."""
+        self._in_s3.pop(world, None)
+        inside = str(self.runs / world)
+        for path in [p for p in self._sent if p == inside or p.startswith(inside + "/") or p.startswith(inside + "\\")]:
+            del self._sent[path]
 
     def once(self) -> None:
         """One look: every world's changed parts sent (its saves then trimmed), and the server's log."""
         for folder in sorted(p for p in self.runs.iterdir() if p.is_dir()):
-            self._world(folder, force=False)
+            with self.lock:
+                if folder.exists():  # not deleted or archived meanwhile
+                    self._world(folder, force=False)
         log = self.runs / "server.log"
         if log.exists() and self._sent.get(str(log)) != self._look(log):
             look = self._look(log)

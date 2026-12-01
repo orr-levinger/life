@@ -23,8 +23,9 @@ import time
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
-WHOLE_FILES = ("species.json", "scoreboard.csv", "run.json", "genes.jsonl", "species_history.jsonl")  # a run's files sent whole: its tree of species, its
-# history (a row every 250 steps, what the page's charts draw) and its record
+WHOLE_FILES = ("species.json", "scoreboard.csv", "run.json", "genes.jsonl", "species_history.jsonl", "time.txt")  # a run's files sent whole: its tree of species, its
+# history (a row every 250 steps, what the page's charts draw), its record and, once it ended, its time (so a restored
+# world is ended, not running)
 FOLDERS = ("report", "saves", "best")  # a world's folders, synced: its reports, its saves and its best brains
 SAVE_NAME = re.compile(r"^step-(\d{7})\.npz$")  # a save's file name (src/saves.py save_path)
 
@@ -61,7 +62,8 @@ class S3:
     def _aws(self, *words: str, none_is_empty: bool = False) -> Optional[str]:
         """The command's output, or None when it failed (said in the log). `none_is_empty`: a list of nothing, which
         the tool answers with exit 1 and no error, is an empty output."""
-        command = ["aws", "s3", *words, "--profile", self.profile, "--only-show-errors"]
+        quiet = [] if words[0] == "ls" else ["--only-show-errors"]  # ls has no such option (it fails with it)
+        command = ["aws", "s3", *words, "--profile", self.profile, *quiet]
         try:
             done = self.run(command, capture_output=True, text=True, timeout=600)
             if none_is_empty and done.returncode == 1 and not (done.stderr or "").strip():

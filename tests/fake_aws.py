@@ -23,6 +23,8 @@ class FakeAws:
         if self.broken is not None:  # no tool at all
             raise self.broken
         self.commands.append(command)
+        if command[2] == "ls" and "--only-show-errors" in command:  # like aws: ls has no such option
+            return Done(252, stderr="Unknown options: --only-show-errors")
         words = [w for w in command[2:] if w not in ("--only-show-errors", "--recursive")]
         words = words[:words.index("--profile")] + words[words.index("--profile") + 2:]
         excluded = []

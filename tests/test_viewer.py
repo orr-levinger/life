@@ -637,7 +637,8 @@ class TestControlRoom(unittest.TestCase):
         for part in ("run.json", "scoreboard.csv", "report/state.jsonl", "saves/step-0004000.npz"):
             self.assertTrue((folder / part).exists(), part)
         self.assertFalse((folder / "saves" / "step-0002000.npz").exists())  # older saves stay in S3 until needed
-        self.assertIn(name, [run["name"] for run in self.server.get("/data")])
+        self.assertEqual([run["status"] for run in self.server.get("/data") if run["name"] == name], ["finished"])  # as
+        # it was archived (its time.txt went too), not "running" because its files are new
         self.assertEqual(self.server.post("/restore", {"run": name})[0], 409)  # already on the disk
 
     def test_the_page_deletes_archives_and_restores(self):

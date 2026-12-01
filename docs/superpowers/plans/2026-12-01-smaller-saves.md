@@ -79,7 +79,7 @@ whole: they are small, and `generation` counts a slot's creatures even while it 
 - `S3.remove_file(key) -> bool`.
 - In `Uploader._trim`, after S3's list: each listed step not in `kept` is removed from S3 and from the list.
 
-- [ ] Step 1: tests first:
+- [x] Step 1: tests first:
   - (a) `kept` of 2,000 to 60,000 (every 2,000) gives 2,000, 10,000, 20,000, 30,000, 40,000 and 42,000 to 60,000
     (2,000: the first save of the first 10,000 steps; amended 2026-12-01, the owner: "Ok").
   - (b) `kept` of saves at 250-step spacing keeps the first of each 10,000 block (e.g. 250 when there is no 0).
@@ -87,9 +87,13 @@ whole: they are small, and `generation` counts a slot's creatures even while it 
   - (d) The uploader with the fake `aws` holding 2,000 to 60,000 leaves S3 with (a)'s steps, and `in_s3` says so.
   - (e) A failed list removes nothing.
   - Run `python -m unittest tests.test_upload` → FAIL (no `kept`).
-- [ ] Step 2: the change. Run `python -m unittest tests.test_upload tests.test_viewer` → OK.
-- [ ] Step 3: all tests: `python scripts/run_tests.py`; the files over its 300 s limit are run alone and said plainly.
-- [ ] Step 4: commit "S3 keeps fewer old saves". Check: `git show --stat HEAD` shows only `src/upload.py`,
+  - Done 2026-12-01: `FAILED (failures=1, errors=3)`: `cannot import name 'kept'` (3), and S3 kept every save (d).
+- [x] Step 2: the change. Run `python -m unittest tests.test_upload tests.test_viewer` → OK.
+  - Done 2026-12-01: `Ran 162 tests`, `OK`.
+- [x] Step 3: all tests: `python scripts/run_tests.py`; the files over its 300 s limit are run alone and said plainly.
+  - Done 2026-12-01: `run_tests.py` stopped at its 300 s limit with 28 files `ok`; the other 35 were run alone, 4 at
+    a time: all 35 `ok`. Over the limit alone: `test_evolve_runs` 327 s (`test_evolve` 280 s, `test_learner` 242 s).
+- [x] Step 4: commit "S3 keeps fewer old saves". Check: `git show --stat HEAD` shows only `src/upload.py`,
   `tests/test_upload.py`, `tests/fake_aws.py` and this plan.
 
 ### Task 3: Pushed

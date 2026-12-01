@@ -66,6 +66,9 @@ class FakeAws:
             lines = [f"                           PRE {f}/" for f in folders] + \
                     [f"2026-12-01 10:00:00          1 {f}" for f in files]
             return Done(0 if lines else 1, stdout="\n".join(lines) + "\n" if lines else "")
+        if verb == "rm" and "--recursive" not in command:  # one file (like aws: none there is no error)
+            self.bucket.pop(rest[0], None)
+            return Done()
         if verb == "rm":
             prefix = rest[0].rstrip("/") + "/"
             for key in [k for k in self.bucket if k.startswith(prefix)]:

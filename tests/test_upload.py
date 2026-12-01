@@ -178,5 +178,51 @@ class TestSavesGoToS3(unittest.TestCase):  # the owner, 2026-12-01: "saving a wo
             self.assertFalse(uploader.send_all(folder))
 
 
+class TestS3KeepsFewerOldSaves(unittest.TestCase):  # the owner, 2026-12-01: fewer old saves in S3 ("Yes")
+    def test_the_last_20000_steps_and_one_in_each_10000_before(self):
+        from src.upload import kept
+        self.assertEqual(kept(set(range(2000, 60001, 2000))),
+                         {2000, 10000, 20000, 30000, 40000, *range(42000, 60001, 2000)})
+
+    def test_the_first_save_of_each_10000_is_kept_whatever_the_spacing(self):
+        from src.upload import kept
+        self.assertEqual(kept(set(range(250, 50001, 250))),
+                         {250, 10000, 20000, *range(30000, 50001, 250)})
+
+    def test_a_young_world_loses_none(self):
+        from src.upload import kept
+        self.assertEqual(kept({2000, 4000, 18000, 22000}), {2000, 4000, 18000, 22000})
+        self.assertEqual(kept(set()), set())
+
+    def bucket_of(self, aws):
+        return {int(key[-11:-4]) for key in aws.bucket if "/saves/" in key}
+
+    def test_the_uploader_removes_the_rest_from_s3(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = a_run(Path(tmp))
+            saves(folder, 60000)
+            aws = FakeAws()
+            for step in range(2000, 60001, 2000):
+                aws.put(f"{TARGET}/{WORLD}/saves/step-{step:07d}.npz")
+            uploader = Uploader(Path(tmp), S3(TARGET, "orr-personal", run=aws), clock=LATER)
+            uploader.once()
+        thinned = {2000, 10000, 20000, 30000, 40000, *range(42000, 60001, 2000)}
+        self.assertEqual(self.bucket_of(aws), thinned)
+        self.assertEqual(uploader.in_s3(WORLD), thinned)
+        self.assertIn(["aws", "s3", "rm", f"{TARGET}/{WORLD}/saves/step-0004000.npz", "--profile", "orr-personal",
+                       "--only-show-errors"], aws.commands)
+
+    def test_a_failed_list_removes_nothing_from_s3(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = a_run(Path(tmp))
+            saves(folder, 60000)
+            aws = FakeAws(fail={"ls"})
+            for step in range(2000, 60001, 2000):
+                aws.put(f"{TARGET}/{WORLD}/saves/step-{step:07d}.npz")
+            Uploader(Path(tmp), S3(TARGET, "orr-personal", run=aws), clock=LATER).once()
+        self.assertEqual(self.bucket_of(aws), set(range(2000, 60001, 2000)))
+        self.assertFalse([c for c in aws.commands if c[2] == "rm"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -9,7 +9,8 @@ this code). A failure (no network, no tool, no profile) is written to the server
 its `WHOLE_FILES` (copied), and the page server's own log. After its saves are synced, S3's list of them is read, and
 every save but the newest is deleted from the disk if S3 lists it and it has been on the disk for an hour (the owner,
 2026-12-01: "very simple if the file is less then 1 hour old dont delte it": a save fetched for Go back is read by the
-new world first): the disk keeps only a cache. It never stops the page or a world.
+new world first): the disk keeps only a cache. S3 keeps a world's last `RECENT` steps of saves and the first save of
+each `OLD_EVERY` steps before (`kept`); the uploader removes the rest. It never stops the page or a world.
 
 `ServerLog`: the page server's own log (`runs/server.log`): what it prints and every error, each line with its time,
 trimmed to its last `keep` lines.
@@ -28,6 +29,21 @@ WHOLE_FILES = ("species.json", "scoreboard.csv", "run.json", "genes.jsonl", "spe
 # world is ended, not running)
 FOLDERS = ("report", "saves", "best")  # a world's folders, synced: its reports, its saves and its best brains
 SAVE_NAME = re.compile(r"^step-(\d{7})\.npz$")  # a save's file name (src/saves.py save_path)
+RECENT = 20000  # S3 keeps every save of a world's last 20,000 steps (the owner, 2026-12-01: fewer old saves, "Yes")
+OLD_EVERY = 10000  # and, before those, the first save of each 10,000 steps
+
+
+def kept(steps: Set[int]) -> Set[int]:
+    """The saves S3 keeps of a world's `steps`: every one within `RECENT` of the newest (the newest included), and the
+    first of each `OLD_EVERY` steps before that."""
+    if not steps:
+        return set()
+    newest = max(steps)
+    recent = {step for step in steps if step >= newest - RECENT}
+    first: Dict[int, int] = {}
+    for step in sorted(steps - recent):
+        first.setdefault(step // OLD_EVERY, step)
+    return recent | set(first.values())
 
 
 class ServerLog:
@@ -109,6 +125,9 @@ class S3:
     def remove(self, world: str) -> bool:
         return self._aws("rm", self.key(world), "--recursive") is not None
 
+    def remove_file(self, key: str) -> bool:
+        return self._aws("rm", key) is not None
+
 
 class Uploader:
     EVERY = 120.0  # seconds between two looks
@@ -132,14 +151,21 @@ class Uploader:
         return (path.stat().st_mtime,)
 
     def _trim(self, folder: Path) -> bool:
-        """S3's list of the world's saves read; every save but the newest deleted from the disk if S3 lists it and it
-        came over an hour ago. Whether the trim is complete (False: the list failed, or a save waits for its hour)."""
+        """S3's list of the world's saves read; the old saves `kept` drops removed from S3; every save but the newest
+        deleted from the disk if S3 listed it and it came over an hour ago. Whether the trim is complete (False: the
+        list or a removal failed, or a save waits for its hour)."""
         listed = self.s3.steps(folder.name)
         if listed is None:
             return False
-        self._in_s3[folder.name] = listed
-        disk = sorted((int(m.group(1)), p) for p in (folder / "saves").iterdir() if (m := SAVE_NAME.match(p.name)))
         complete = True
+        in_s3 = set(listed)
+        for step in sorted(listed - kept(listed)):
+            if self.s3.remove_file(self.s3.key(folder.name, "saves", f"step-{step:07d}.npz")):
+                in_s3.discard(step)
+            else:
+                complete = False  # tried again next time
+        self._in_s3[folder.name] = in_s3
+        disk = sorted((int(m.group(1)), p) for p in (folder / "saves").iterdir() if (m := SAVE_NAME.match(p.name)))
         for step, path in disk[:-1]:
             if step not in listed:
                 continue

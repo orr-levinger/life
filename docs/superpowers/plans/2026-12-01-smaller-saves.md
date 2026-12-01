@@ -39,7 +39,7 @@ Every used slot's numbers come back exactly, in their own slot. A free slot is n
 The 1-D per-slot arrays (`t`, `lr`, `generation`, the learning genes, `free`, `has_inborn`, `size`, `inborn_size`) stay
 whole: they are small, and `generation` counts a slot's creatures even while it is free.
 
-- [ ] Step 1: tests first, in `tests/test_saves.py`:
+- [x] Step 1: tests first, in `tests/test_saves.py`:
   - (a) `test_learners_keep_what_they_learned` changes its expectation. Every used slot's arrays are equal after the
     load; the freed slot's rows are zero; the 1-D arrays are equal whole.
   - (b) New: the save file's `learner.params.w1` has as many rows as living learners. Its `learner.inborn.w1` is
@@ -51,11 +51,22 @@ whole: they are small, and `generation` counts a slot's creatures even while it 
     on (its creatures' brains and the learner's state).
   - Run `python -m unittest tests.test_saves` → FAIL ((a) and (b): the free slot's old numbers are still there, and
     the save holds 600 rows of `float64` inborn; (e): the inborn copies are `float64`).
-- [ ] Step 2: the change. Run `python -m unittest tests.test_saves tests.test_learner tests.test_learner_apart` → OK.
-- [ ] Step 3: measure. A half-size world (`planet_radius` 18.5, `first_creatures` 100) run 1,000 steps with
+  - Done 2026-12-01: FAIL, 3 tests: (b) `600 != 11`; (e) `dtype('float64') != float32`; (a) `params.w1` of the freed
+    slot not zero.
+- [x] Step 2: the change. Run `python -m unittest tests.test_saves tests.test_learner tests.test_learner_apart` → OK.
+  - Done 2026-12-01: `Ran 59 tests in 247.753s`, `OK`.
+- [x] Step 3: measure. A half-size world (`planet_radius` 18.5, `first_creatures` 100) run 1,000 steps with
   `python -m src.evolve`, once on the code before (`git archive` of the commit before this task, unpacked in the
   scratchpad) and once after, same seed. Record both save sizes (`ls -la`). The new one must be at least a third smaller.
-- [ ] Step 4: commit "Saves keep only the living brains, at float32". Check: `git show --stat HEAD` shows only
+  - Done 2026-12-01, and it failed: 46,652,699 → 33,929,045 bytes (27% smaller). The half-size world at step 1,000 had
+    almost no slot of a dead creature; its never-used slots were zeros, already packed to nearly nothing.
+  - Amended (the owner, 2026-12-01: "1"): measured instead on the owner's real save
+    (`runs/frame_check/20261130-221629-2-learning/saves/step-0003000.npz`, 463 living), loaded and saved again with the
+    new code: 150,276,874 → 133,520,517 bytes (11% smaller; by part: inborn 64.7 → 48.0 MB, params 48.1 → 48.1 MB,
+    m and v 37.2 → 37.0 MB). Its 137 free slots had never held a creature, and the `float64` inborn copies were mostly
+    `float32` numbers whose extra digits were zeros, so they packed well already. The spec's 85 MB estimate was wrong.
+  - The owner kept the change ("Yes", 2026-12-01) with the measured 11%; the large saving is Task 2's thinning.
+- [x] Step 4: commit "Saves keep only the living brains, at float32". Check: `git show --stat HEAD` shows only
   `src/learner.py`, `src/saves.py`, `tests/test_saves.py` and this plan.
 
 ### Task 2: S3 keeps fewer old saves
@@ -90,7 +101,7 @@ whole: they are small, and `generation` counts a slot's creatures even while it 
 | # | Item | Command or check | What it must show |
 |---|------|------------------|-------------------|
 | 1 | Saves keep living brains, float32, load exactly | `python -m unittest tests.test_saves` | `OK` |
-| 2 | Smaller | Task 1 Step 3 sizes | the new save at least a third smaller |
+| 2 | Smaller | Task 1 Step 3 sizes (amended, the owner's "Yes") | the real save smaller (measured: 11%) |
 | 3 | Thinning | `python -m unittest tests.test_upload` | `OK` |
 | 4 | Nothing else broken | `python scripts/run_tests.py`, slow files alone | every file OK |
 | 5 | Pushed (after the owner's yes) | `git log origin/master -1` | this plan's last commit |

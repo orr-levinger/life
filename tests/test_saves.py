@@ -129,26 +129,83 @@ class TestSaves(unittest.TestCase):
             loaded, _, _ = load_world(path, learner_seed=0)
         self.assertEqual(loaded.creatures[0].in_water, 7)  # a save of today keeps it
 
-    def test_learners_keep_what_they_learned(self):
+    def learners_with_a_dead_one(self, inherit: str = "learned"):
+        """A learning world of 11 living creatures, three of which learned, and a freed slot in the middle (its dead
+        creature's brain still in it)."""
         learner = Learner(MAX_CREATURES, 0)
-        world = make_world(learner=learner, species="learner", seed=1)
+        world = make_world(learner=learner, species="learner", seed=1, inherit=inherit)
         populate(world, 12)
         for creature in world.creatures[:3]:
             live(learner, creature.slot, 65)
         learner.update()
         freed = world.creatures[5].slot
-        learner.release(freed)  # a free slot in the middle
+        learner.release(freed)
         world.creatures.pop(5)
+        return world, learner, freed
+
+    def test_learners_keep_what_they_learned(self):
+        world, learner, freed = self.learners_with_a_dead_one()
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "step.npz"
             save_world(path, world, Dial(), {})
             loaded, _, _ = load_world(path, learner_seed=0)
         before, after = learner.state(), loaded.learner.state()
         self.assertEqual(sorted(before), sorted(after))
+        used = sorted(c.slot for c in world.creatures)
         for key in before:
-            np.testing.assert_array_equal(before[key], after[key], err_msg=key)
+            if before[key].ndim > 1 and len(before[key]) == MAX_CREATURES and key not in ("size", "inborn_size"):
+                np.testing.assert_array_equal(before[key][used], after[key][used], err_msg=key)  # each in its own slot
+                self.assertFalse(after[key][freed].any(), key)  # the dead one's brain is not kept
+            else:
+                np.testing.assert_array_equal(before[key], after[key], err_msg=key)
         self.assertEqual([c.slot for c in loaded.creatures], [c.slot for c in world.creatures])
         self.assertEqual(loaded.learner.allocate(learner.inborn(0), 1e-3), freed)  # the free slot is still free
+
+    def test_a_save_keeps_only_the_living_brains_at_float32(self):
+        world, _, _ = self.learners_with_a_dead_one()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "step.npz"
+            save_world(path, world, Dial(), {})
+            with np.load(path) as data:
+                self.assertEqual(len(data["learner.params.w1"]), len(world.creatures))
+                self.assertEqual(data["learner.inborn.w1"].dtype, np.float32)
+                np.testing.assert_array_equal(data["learner.used"], sorted(c.slot for c in world.creatures))
+
+    def test_a_save_with_every_slot_still_loads(self):  # written before saves kept only the living brains
+        from src.saves import LEARNER
+        world, learner, _ = self.learners_with_a_dead_one()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "old.npz"
+            save_world(path, world, Dial(), {})
+            with np.load(path) as data:
+                arrays = {name: data[name] for name in data.files if not name.startswith(LEARNER)}
+            arrays.update({LEARNER + key: value for key, value in learner.state().items()})
+            np.savez_compressed(path, **arrays)
+            loaded, _, _ = load_world(path, learner_seed=0)
+        before, after = learner.state(), loaded.learner.state()
+        for key in before:
+            np.testing.assert_array_equal(before[key], after[key], err_msg=key)
+
+    def test_inborn_brains_are_float32_and_a_learning_inborn_world_resumes_the_same(self):
+        world, learner, _ = self.learners_with_a_dead_one("inborn")
+        parent = world.creatures[0].slot
+        self.assertEqual(learner.inborn(parent).w1.dtype, np.float32)  # a newcomer's
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "step.npz"
+            save_world(path, world, Dial(), {})
+            twin, _, _ = load_world(path, learner_seed=0)
+        babies = []
+        for one in (world, twin):
+            for _ in range(5):
+                one.step()
+            babies.append(one.learner.baby(parent, np.random.default_rng(7), 1e-3, "inborn", ["weights"],
+                                           random.Random(7), one.rules, {}))
+        self.assertEqual(babies[0], babies[1])
+        self.assertEqual(learner.inborn(babies[0]).w1.dtype, np.float32)  # a baby whose weights changed
+        before, after = learner.state(), twin.learner.state()
+        for key in before:
+            np.testing.assert_array_equal(before[key], after[key], err_msg=key)
+        self.assertEqual(picture(twin), picture(world))
 
     def test_auto_keeps_its_nudges(self):
         world = make_world(seed=2)

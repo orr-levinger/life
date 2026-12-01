@@ -183,6 +183,13 @@ class NetWeights:
         np.savez(path, **{f.name: getattr(self, f.name) for f in fields(self)})
 
 
+def _float32(weights: NetWeights) -> NetWeights:
+    """The weights as the brain works with them (`float32`), its size as it is: how an inborn copy is kept (the owner,
+    2026-12-01: "1"), so a save of it at `float32` loses nothing."""
+    return weights._with(**{f.name: np.asarray(getattr(weights, f.name), np.float32)
+                            for f in fields(weights) if f.name != "size"})
+
+
 def gae(rewards: np.ndarray, values: np.ndarray, dones: np.ndarray, last_value: float,
         gamma: float, lam: float) -> Tuple[np.ndarray, np.ndarray]:
     """Generalized advantage estimation. dones[t] = 1 means the life ended after step t (nothing bootstraps past it)."""
@@ -355,6 +362,7 @@ class Learner:
         if not self._free:
             raise RuntimeError(f"all {self.slots} learner slots are taken")
         slot = self._free.pop(0)
+        weights = _float32(weights)
         self._unwritten[slot] = (weights, True)  # written with the others before the brains are next used
         self._notebook[slot] = 0.0  # it remembers nothing yet
         self._t[slot] = 0
@@ -394,7 +402,8 @@ class Learner:
             state[f"params.{name}"] = self._params[name].numpy()
             state[f"m.{name}"] = self._m[name].numpy()
             state[f"v.{name}"] = self._v[name].numpy()
-            state[f"inborn.{name}"] = np.stack([np.zeros(shape) if w is None else getattr(w, name) for w in self._inborn])
+            state[f"inborn.{name}"] = np.stack([np.zeros(shape, np.float32) if w is None else getattr(w, name)
+                                                for w in self._inborn])
         return state
 
     def load_state(self, state: Dict[str, np.ndarray]) -> None:
@@ -412,8 +421,8 @@ class Learner:
         self._free = [slot for slot in range(self.slots) if state["free"][slot]]
         self._size = state["size"].copy()
         self._notebook = state["memory"].copy() if self.memory else self._notebook
-        self._inborn = [self._net({name: _with_new_senses(name, state[f"inborn.{name}"][slot]) for name in self._parts},
-                                  state["inborn_size"][slot].copy())
+        self._inborn = [_float32(self._net({name: _with_new_senses(name, state[f"inborn.{name}"][slot])
+                                            for name in self._parts}, state["inborn_size"][slot].copy()))
                         if state["has_inborn"][slot] else None for slot in range(self.slots)]
         self._gen.reset(state["generator"])
         self._buffers = [[] for _ in range(self.slots)]
@@ -467,7 +476,7 @@ class Learner:
         weights = resized(self.current(slot))
         self._unwritten[slot] = (weights, slot in self._unwritten and self._unwritten[slot][1])  # its moments stay
         self._size[slot] = weights.size
-        self._inborn[slot] = resized(self.inborn(slot))
+        self._inborn[slot] = _float32(resized(self.inborn(slot)))
 
     def set_lr(self, slot: int, lr: float) -> None:
         """The owner's change to a living creature's learning speed."""

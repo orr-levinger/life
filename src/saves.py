@@ -111,12 +111,37 @@ def save_world(path: Path, world: World, dial: Dial, extra: Dict[str, Any]) -> N
     if brains:
         arrays.update({f"brain.{part}": np.stack([getattr(b, part) for b in brains]) for part in BRAIN_PARTS})
     if world.learner is not None:
-        arrays.update({LEARNER + key: value for key, value in world.learner.state().items()})
+        arrays.update({LEARNER + key: value for key, value in _used_only(world.learner.state()).items()})
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
     with open(temporary, "wb") as f:
         np.savez_compressed(f, **arrays)
     os.replace(temporary, path)
+
+
+def _per_slot_brain(key: str) -> bool:
+    """A learner's array with a brain's worth of numbers per slot (its weights, moments, inborn weights, notebook)."""
+    return key.startswith(("params.", "m.", "v.", "inborn.")) or key == "memory"
+
+
+def _used_only(state: Dict[str, np.ndarray]) -> Dict[str, np.ndarray]:
+    """A learner's state with only the used slots' brains (the owner, 2026-12-01: smaller saves), and `used`: their
+    slots. The small per-slot arrays stay whole (a free slot's `generation` still counts its creatures)."""
+    used = np.flatnonzero(~state["free"])
+    return {**{key: value[used] if _per_slot_brain(key) else value for key, value in state.items()}, "used": used}
+
+
+def _every_slot(arrays: Dict[str, np.ndarray]) -> Dict[str, np.ndarray]:
+    """A learner's saved state with each used slot's brain back in its own slot, the free slots at zero (nothing reads
+    a free slot before a birth fills it). A save of before (no `used`) held every slot: it is read as it is."""
+    if "used" not in arrays:
+        return arrays
+    used, slots = arrays.pop("used"), len(arrays["free"])
+    for key in [key for key in arrays if _per_slot_brain(key)]:
+        whole = np.zeros((slots,) + arrays[key].shape[1:], arrays[key].dtype)
+        whole[used] = arrays[key]
+        arrays[key] = whole
+    return arrays
 
 
 def _read(path: Path) -> Dict[str, np.ndarray]:
@@ -362,7 +387,8 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
 
         kept = {**starting_rules(), **about["rules"]}  # a save of before memory: none (memory_cells 0)
         learner = make_learner(ROOM_SLOTS, learner_seed, bool(kept["learn_apart"]), round(kept["memory_cells"]))
-        learner.load_state({key[len(LEARNER):]: value for key, value in arrays.items() if key.startswith(LEARNER)})
+        learner.load_state(_every_slot({key[len(LEARNER):]: value for key, value in arrays.items()
+                                        if key.startswith(LEARNER)}))
     _two_guts(about)
     _gentler_auto(about)
     _exam_at_world_costs(about)

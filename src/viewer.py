@@ -19,7 +19,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence, Set
 from urllib.parse import parse_qs, unquote, urlparse
 
 from .control import (HUNTERS, MODES, WATCH_LEASE, Control, knob_values, new_run_folder, read_control,
@@ -27,7 +27,7 @@ from .control import (HUNTERS, MODES, WATCH_LEASE, Control, knob_values, new_run
 from .dial import KNOBS, value
 from .evolve import SPECIES
 from .price import price
-from .saves import FIRST_PLANET, FLAT_WORLD, SaveError, save_format, save_header, save_path, saves_of
+from .saves import FIRST_PLANET, FLAT_WORLD, SAVES, SaveError, save_format, save_header, save_path, saves_of
 from .rules import COST_NAMES, EDITABLE_GENES, GENE_MEANS, GROUPS, RULES, check, check_genes, means, starting_rules
 from .scoreboard import OLDER_LAYOUTS, ROW_KEYS, read_rows
 from .settings import START, Settings
@@ -56,7 +56,7 @@ KNOB_LABELS = {  # what the page calls each knob, and how far one notch of its s
 Launch = Callable[[List[str], Path], object]  # starts a world: its command and its folder; returns its process
 
 
-def runs(folder: Path) -> List[Dict]:
+def runs(folder: Path, in_s3: Callable[[str], Set[int]] = lambda name: set()) -> List[Dict]:
     """Every run under `folder`, newest first: its record (seed, kind, steps asked for or None, when it started), its
     rows as numbers (an empty cell is None), the seconds it took once finished, its mode (Auto or Manual), and its
     status: "running" while it keeps writing, "finished" once it has ended, "stopped" when it ended without finishing."""
@@ -83,7 +83,7 @@ def runs(folder: Path) -> List[Dict]:
             **json.loads(record.read_text()), "name": run.name, "status": status,
             "mode": control.mode if control is not None else "auto",
             "paused": control.paused if control is not None else False,
-            "saves": len(saves_of(run)),
+            "saves": len(saves_of(run, in_s3(run.name))),  # on the disk and in S3
             "rows": [{key: _number(row[key]) if key in row else None for key in ROW_KEYS}  # a newer column: empty
                      for row in rows],
             "seconds": float(timing.read_text()) if timing.exists() else None,
@@ -144,13 +144,26 @@ class Refused(Exception):
 class Controls:
     """Starting, steering and stopping worlds under `folder`."""
 
-    def __init__(self, folder: Path, launch: Launch) -> None:
+    def __init__(self, folder: Path, launch: Launch, uploader: Optional[Uploader] = None) -> None:
         self.folder = folder
         self.launch = launch
+        self.uploader = uploader  # with S3: the saves it holds, and where a save not on the disk is fetched from
         self.started: Dict[str, object] = {}  # this server's worlds by name: a world just started has no rows yet
 
     def _running(self) -> Dict[str, Dict]:
-        return {run["name"]: run for run in runs(self.folder) if run["status"] == "running"}
+        return {run["name"]: run for run in runs(self.folder, self.in_s3) if run["status"] == "running"}
+
+    def in_s3(self, name: str) -> Set[int]:
+        """The steps of a world's saves in S3 (none without S3)."""
+        return set() if self.uploader is None else self.uploader.in_s3(name)
+
+    def _on_disk(self, save: Path) -> Path:
+        """`save`, fetched from S3 first when the disk no longer has it."""
+        if not save.exists() and self.uploader is not None:
+            world = save.parent.parent.name
+            if not self.uploader.s3.fetch(self.uploader.s3.key(world, SAVES, save.name), save):
+                raise Refused(502, f"{world}: the save {save.name} could not be fetched from S3")
+        return save
 
     def start(self, body: Dict) -> Dict:
         """A new world: of a species and seed, or resumed from a save (`from: {run, step}`)."""
@@ -173,6 +186,7 @@ class Controls:
 
     def _start_from(self, save: Path, mode: str, settings: Optional[Settings]) -> Path:
         """A new world from a save (its own rules, converted by the save loader when the save is from older code)."""
+        save = self._on_disk(save)
         try:
             header = save_header(save)
         except SaveError as problem:  # a flat world from before the sphere, or a broken save: nothing starts
@@ -203,12 +217,13 @@ class Controls:
         if not isinstance(source, dict):
             raise Refused(400, "from must say the world and the step: {run, step}")
         run, step = self._run_folder(source.get("run")), source.get("step")
-        if step not in saves_of(run):
+        if step not in saves_of(run, self.in_s3(run.name)):
             raise Refused(404, f"{run.name} has no save at step {step}")
         return save_path(run, step)
 
     def saves(self, name: Optional[str]) -> List[int]:
-        return saves_of(self._run_folder(name))
+        folder = self._run_folder(name)
+        return saves_of(folder, self.in_s3(folder.name))
 
     def now(self, name: Optional[str]) -> bytes:
         """The world's numbers right now (it writes them every 25 steps); null before its first ones (or for a world
@@ -488,13 +503,14 @@ class Controls:
         return settings_from({**known, HUNTERS: bool(last["hunters"])}, START, ends=False)  # the world's own numbers
 
 
-def make_server(folder: Path, port: int, launch: Launch = _launch) -> ThreadingHTTPServer:
-    controls = Controls(folder, launch)
+def make_server(folder: Path, port: int, launch: Launch = _launch,
+                uploader: Optional[Uploader] = None) -> ThreadingHTTPServer:
+    controls = Controls(folder, launch, uploader)
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             if self.path.startswith("/data"):
-                self._send(200, runs(folder))
+                self._send(200, runs(folder, controls.in_s3))
             elif self.path.startswith("/knobs"):
                 self._send(200, knobs())
             elif urlparse(self.path).path == "/species":  # not /species_history
@@ -620,10 +636,11 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     args.runs.mkdir(parents=True, exist_ok=True)
     log = ServerLog(args.runs / "server.log")  # what it prints, and every error (with its traceback)
     sys.stdout, sys.stderr = _Both(sys.stdout, log), _Both(sys.stderr, log)
-    server = make_server(args.runs, args.port)
+    uploader = Uploader(args.runs, S3(args.report_to, args.report_profile, log=log)) if args.report_to else None
+    server = make_server(args.runs, args.port, uploader=uploader)
     print(f"life viewer on http://localhost:{args.port} (runs: {args.runs})", flush=True)
-    if args.report_to:
-        Uploader(args.runs, S3(args.report_to, args.report_profile, log=log)).start()
+    if uploader is not None:
+        uploader.start()
         print(f"reports and saves copied to {args.report_to} every {Uploader.EVERY:.0f} s (profile {args.report_profile})",
               flush=True)
     server.serve_forever()

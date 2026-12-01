@@ -7,8 +7,9 @@ this code). A failure (no network, no tool, no profile) is written to the server
 
 `Uploader`: every `EVERY` seconds, each world's changed parts are sent: its `report/`, `saves/` and `best/` (synced) and
 its `WHOLE_FILES` (copied), and the page server's own log. After its saves are synced, S3's list of them is read, and
-every save but the newest is deleted from the disk if S3 lists it: the disk keeps only a cache. It never stops the page
-or a world.
+every save but the newest is deleted from the disk if S3 lists it and it has been on the disk for an hour (the owner,
+2026-12-01: "very simple if the file is less then 1 hour old dont delte it": a save fetched for Go back is read by the
+new world first): the disk keeps only a cache. It never stops the page or a world.
 
 `ServerLog`: the page server's own log (`runs/server.log`): what it prints and every error, each line with its time,
 trimmed to its last `keep` lines.
@@ -103,9 +104,10 @@ class S3:
 
 class Uploader:
     EVERY = 120.0  # seconds between two looks
+    KEEP_NEW = 3600.0  # seconds a save stays on the disk at least, from when it came (`st_ctime`)
 
-    def __init__(self, runs: Path, s3: S3) -> None:
-        self.runs, self.s3 = Path(runs), s3
+    def __init__(self, runs: Path, s3: S3, clock: Callable[[], float] = time.time) -> None:
+        self.runs, self.s3, self.clock = Path(runs), s3, clock
         self._sent: Dict[str, Tuple] = {}  # each part's look (its files and times) when it last went in full
         self._in_s3: Dict[str, Set[int]] = {}  # each world's saves in S3, at the last good list
 
@@ -120,16 +122,23 @@ class Uploader:
             return tuple(sorted((p.relative_to(path).as_posix(), p.stat().st_mtime) for p in path.rglob("*") if p.is_file()))
         return (path.stat().st_mtime,)
 
-    def _trim(self, folder: Path) -> None:
-        """S3's list of the world's saves read; every save but the newest deleted from the disk if S3 lists it."""
+    def _trim(self, folder: Path) -> bool:
+        """S3's list of the world's saves read; every save but the newest deleted from the disk if S3 lists it and it
+        came over an hour ago. Whether the trim is complete (False: the list failed, or a save waits for its hour)."""
         listed = self.s3.steps(folder.name)
         if listed is None:
-            return
+            return False
         self._in_s3[folder.name] = listed
         disk = sorted((int(m.group(1)), p) for p in (folder / "saves").iterdir() if (m := SAVE_NAME.match(p.name)))
+        complete = True
         for step, path in disk[:-1]:
-            if step in listed:
-                path.unlink()
+            if step not in listed:
+                continue
+            if self.clock() - path.stat().st_ctime < self.KEEP_NEW:
+                complete = False  # looked at again next time
+                continue
+            path.unlink()
+        return complete
 
     def _world(self, folder: Path, force: bool) -> bool:
         """One world's changed parts sent (every part when `force`), its saves then trimmed; whether all of them
@@ -146,7 +155,8 @@ class Uploader:
             if not sent:
                 continue
             if part == "saves":
-                self._trim(folder)
+                if not self._trim(folder):
+                    continue
                 look = self._look(path)
             self._sent[str(path)] = look
         return went

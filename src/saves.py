@@ -17,7 +17,7 @@ import random
 import zipfile
 from types import SimpleNamespace
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, Iterable, List, Tuple
 
 import numpy as np
 
@@ -47,9 +47,9 @@ def save_path(run: Path, step: int) -> Path:
     return run / SAVES / f"step-{step:07d}.npz"
 
 
-def saves_of(run: Path) -> List[int]:
-    """The steps a run has saves of, in order."""
-    return sorted(int(path.stem.split("-")[1]) for path in (run / SAVES).glob("step-*.npz"))
+def saves_of(run: Path, also: Iterable[int] = ()) -> List[int]:
+    """The steps a run has saves of, in order: on the disk, and `also` (the ones S3 holds, src/upload.py)."""
+    return sorted({int(path.stem.split("-")[1]) for path in (run / SAVES).glob("step-*.npz")} | set(also))
 
 
 def random_state(rng: random.Random) -> list:

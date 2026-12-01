@@ -1,6 +1,7 @@
 """The owner's Mac sends its worlds' reports to their S3 bucket (the owner, 2026-11-27: "a shared S3 bucket on my
 personal AWS account")."""
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -64,6 +65,7 @@ class TestUpload(unittest.TestCase):
 
 
 TARGET, WORLD = "s3://my-bucket/mac", "20261127-094329-1-learning"
+LATER = lambda: time.time() + 2 * 3600  # a clock two hours on: every save on the disk is over an hour old
 
 
 def saves(folder: Path, *steps: int) -> None:
@@ -84,7 +86,7 @@ class TestSavesGoToS3(unittest.TestCase):  # the owner, 2026-12-01: "saving a wo
             (folder / "best").mkdir()
             (folder / "best" / "best_00.npz").write_bytes(b"brain")
             aws = FakeAws()
-            Uploader(Path(tmp), S3(TARGET, "orr-personal", run=aws)).once()
+            Uploader(Path(tmp), S3(TARGET, "orr-personal", run=aws), clock=LATER).once()
         sync = lambda part: ["aws", "s3", "sync", str(folder / part), f"{TARGET}/{WORLD}/{part}", "--exclude", "*.tmp",
                              "--profile", "orr-personal", "--only-show-errors"]
         self.assertIn(sync("saves"), aws.commands)
@@ -98,7 +100,7 @@ class TestSavesGoToS3(unittest.TestCase):  # the owner, 2026-12-01: "saving a wo
             saves(folder, 2000)
             (folder / "saves" / "step-0004000.npz.tmp").write_bytes(b"half")
             aws = FakeAws()
-            Uploader(Path(tmp), S3(TARGET, "orr-personal", run=aws)).once()
+            Uploader(Path(tmp), S3(TARGET, "orr-personal", run=aws), clock=LATER).once()
             self.assertNotIn(f"{TARGET}/{WORLD}/saves/step-0004000.npz.tmp", aws.bucket)
             self.assertIn("step-0004000.npz.tmp", on_disk(folder))  # the world is still writing it
 
@@ -106,7 +108,7 @@ class TestSavesGoToS3(unittest.TestCase):  # the owner, 2026-12-01: "saving a wo
         with tempfile.TemporaryDirectory() as tmp:
             folder = a_run(Path(tmp))
             saves(folder, 2000, 4000, 6000)
-            uploader = Uploader(Path(tmp), S3(TARGET, "orr-personal", run=FakeAws()))
+            uploader = Uploader(Path(tmp), S3(TARGET, "orr-personal", run=FakeAws()), clock=LATER)
             uploader.once()
             self.assertEqual(on_disk(folder), ["step-0006000.npz"])
             self.assertEqual(uploader.in_s3(WORLD), {2000, 4000, 6000})
@@ -117,7 +119,7 @@ class TestSavesGoToS3(unittest.TestCase):  # the owner, 2026-12-01: "saving a wo
             saves(folder, 2000, 4000, 6000)
             aws = FakeAws(fail={"sync"})  # nothing went; S3 has only 2000, from before
             aws.put(f"{TARGET}/{WORLD}/saves/step-0002000.npz")
-            uploader = Uploader(Path(tmp), S3(TARGET, "orr-personal", run=aws))
+            uploader = Uploader(Path(tmp), S3(TARGET, "orr-personal", run=aws), clock=LATER)
             uploader.once()
             self.assertEqual(len(on_disk(folder)), 3)  # a failed sync trims nothing
             aws.fail = set()
@@ -131,7 +133,7 @@ class TestSavesGoToS3(unittest.TestCase):  # the owner, 2026-12-01: "saving a wo
         with tempfile.TemporaryDirectory() as tmp:
             folder = a_run(Path(tmp))
             saves(folder, 2000, 4000)
-            uploader = Uploader(Path(tmp), S3(TARGET, "orr-personal", run=FakeAws(fail={"ls"})))
+            uploader = Uploader(Path(tmp), S3(TARGET, "orr-personal", run=FakeAws(fail={"ls"})), clock=LATER)
             uploader.once()
             self.assertEqual(len(on_disk(folder)), 2)
             self.assertEqual(uploader.in_s3(WORLD), set())
@@ -140,11 +142,25 @@ class TestSavesGoToS3(unittest.TestCase):  # the owner, 2026-12-01: "saving a wo
         with tempfile.TemporaryDirectory() as tmp:
             folder = a_run(Path(tmp))
             saves(folder, 2000, 4000)
-            uploader = Uploader(Path(tmp), S3(TARGET, "orr-personal", run=FakeAws()))
+            uploader = Uploader(Path(tmp), S3(TARGET, "orr-personal", run=FakeAws()), clock=LATER)
             uploader.once()
             saves(folder, 2000)
             import os
             os.utime(folder / "saves" / "step-0002000.npz", (1, 1))  # fetched files keep S3's (older) time
+            uploader.once()
+            self.assertEqual(on_disk(folder), ["step-0004000.npz"])
+
+    def test_a_save_less_than_an_hour_on_the_disk_is_kept(self):  # the owner, 2026-12-01: "very simple if the file is
+        # less then 1 hour old dont delte it" (a save fetched for Go back is read by the new world first)
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = a_run(Path(tmp))
+            saves(folder, 2000, 4000)
+            now = [time.time() + 30 * 60]  # half an hour after the saves came
+            uploader = Uploader(Path(tmp), S3(TARGET, "orr-personal", run=FakeAws()), clock=lambda: now[0])
+            uploader.once()
+            self.assertEqual(len(on_disk(folder)), 2)
+            self.assertEqual(uploader.in_s3(WORLD), {2000, 4000})
+            now[0] = time.time() + 61 * 60  # past the hour: the next look deletes it, though nothing changed
             uploader.once()
             self.assertEqual(on_disk(folder), ["step-0004000.npz"])
 
@@ -153,7 +169,7 @@ class TestSavesGoToS3(unittest.TestCase):  # the owner, 2026-12-01: "saving a wo
             folder = a_run(Path(tmp))
             saves(folder, 2000)
             aws = FakeAws()
-            uploader = Uploader(Path(tmp), S3(TARGET, "orr-personal", run=aws))
+            uploader = Uploader(Path(tmp), S3(TARGET, "orr-personal", run=aws), clock=LATER)
             self.assertTrue(uploader.send_all(folder))
             self.assertIn(f"{TARGET}/{WORLD}/scoreboard.csv", aws.bucket)
             self.assertIn(f"{TARGET}/{WORLD}/report/state.jsonl", aws.bucket)

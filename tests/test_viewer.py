@@ -15,6 +15,9 @@ from pathlib import Path
 from src.control import WATCH_LEASE, Control, read_control, write_control
 from src.dial import KNOBS
 from src.viewer import make_server, runs
+from src.saves import saves_of
+from src.upload import S3, Uploader
+from tests.fake_aws import FakeAws
 from tests.test_check_proof import brain_rows, write
 
 
@@ -119,8 +122,8 @@ class Recorder:
 
 
 class Server:
-    def __init__(self, root: Path, launch=None) -> None:
-        self.server = make_server(root, port=0, launch=launch or Recorder())
+    def __init__(self, root: Path, launch=None, uploader=None) -> None:
+        self.server = make_server(root, port=0, launch=launch or Recorder(), uploader=uploader)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
 
@@ -519,6 +522,41 @@ class TestControlRoom(unittest.TestCase):
         self.assertEqual([run["paused"] for run in runs(self.root)], [True])
         self.server.post("/control", {"run": name, "paused": False})
         self.assertFalse(read_control(self.root / name).paused)
+
+    def test_saves_of_adds_the_ones_in_s3(self):  # the owner, 2026-12-01: saves live in S3, the disk is a cache
+        name = self.saved_world()
+        self.assertEqual(saves_of(self.root / name, also={2000, 1000}), [1000, 2000, 4000])
+        self.assertEqual(saves_of(self.root / name), [2000, 4000])  # without S3: the disk's, as today
+
+    def in_s3(self):
+        """A world whose disk has only its newest save (4000); S3 has 2000 and 4000; the server knows S3."""
+        name = self.saved_world()
+        aws = FakeAws()
+        aws.put(f"s3://b/mac/{name}/saves/step-0002000.npz", b"the old save")
+        (self.root / name / "saves" / "step-0002000.npz").unlink()
+        self.uploader = uploader = Uploader(self.root, S3("s3://b/mac", "orr-personal", run=aws))
+        uploader.once()
+        self.server.close()
+        self.server = Server(self.root, self.recorder, uploader)
+        return name, aws
+
+    def test_saves_in_s3_are_listed(self):
+        name, _ = self.in_s3()
+        self.assertEqual(self.server.get(f"/saves?run={name}"), [2000, 4000])
+        self.assertEqual([run["saves"] for run in runs(self.root, self.uploader.in_s3)], [2])
+
+    def test_a_save_only_in_s3_is_fetched_before_the_world_starts(self):
+        name, aws = self.in_s3()
+        save = self.root / name / "saves" / "step-0002000.npz"
+        self.assertFalse(save.exists())
+        with mock.patch("src.viewer.save_header", return_value={"seed": 5, "kind": "learning", "step": 2000}):
+            status, _ = self.server.post("/start", {"from": {"run": name, "step": 2000}, "mode": "auto"})
+        self.assertEqual(status, 200)
+        command, _ = self.recorder.launched[0]
+        self.assertEqual(Path(command[command.index("--resume") + 1]), save.resolve())
+        self.assertEqual(save.read_bytes(), b"the old save")  # fetched from S3 first
+        self.assertIn(["aws", "s3", "cp", f"s3://b/mac/{name}/saves/step-0002000.npz", str(save), "--profile",
+                       "orr-personal", "--only-show-errors"], aws.commands)
 
     def test_runs_say_how_many_saves(self):
         name = self.saved_world()

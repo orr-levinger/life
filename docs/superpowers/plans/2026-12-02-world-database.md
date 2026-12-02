@@ -85,7 +85,7 @@ The tables are as the spec says:
 
 **Files:** `src/worlddb.py` (new); test `tests/test_worlddb.py` (new).
 
-- [ ] Step 1: tests first, in `tests/test_worlddb.py`:
+- [x] Step 1: tests first, in `tests/test_worlddb.py`:
   - **Round trips:** each writer method, then its read, gives back the same record. For example, `chart_point` at steps
     250 and 500 is followed by `rows`, `genes(since=0, points=200)`, `species_history(1, 200)` and `species_book`.
   - **Thinning:** `species_history` and `genes` thin to `points` and keep the newest, like `_thinned` today.
@@ -95,9 +95,12 @@ The tables are as the spec says:
   - **`snapshot`:** it makes a file that opens with the same rows.
   - **`ControlDb`:** the rules round-trip.
   - **No database:** reading a folder without one gives `None` or `[]`.
-- [ ] Step 2: run `python -m unittest tests.test_worlddb` → FAIL (no module).
-- [ ] Step 3: write `src/worlddb.py`. Run `python -m unittest tests.test_worlddb` → `OK`.
-- [ ] Step 4: commit "The world database module". Check: `git show --stat HEAD` shows only the module, its test and
+- [x] Step 2: run `python -m unittest tests.test_worlddb` → FAIL (no module).
+  - Done 2026-12-02: `FAILED (errors=1)`: `cannot import name 'worlddb'`.
+- [x] Step 3: write `src/worlddb.py`. Run `python -m unittest tests.test_worlddb` → `OK`.
+  - Done 2026-12-02: `Ran 11 tests`, `OK`. Its `thinned` is `viewer.py`'s `_thinned`; the viewer's own goes in Task 3,
+    when its routes read the database. The species book's `next_id` and `alive` are a one-row `book` table.
+- [x] Step 4: commit "The world database module". Check: `git show --stat HEAD` shows only the module, its test and
   this plan.
 
 ### Task 2: The run record and the charts

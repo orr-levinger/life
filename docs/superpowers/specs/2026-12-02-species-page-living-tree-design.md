@@ -25,7 +25,7 @@ The owner's memory world (`20261130-120425-1-memory`, its records copied from S3
    unticked. The tree and the list both show what came: the list no longer builds the extinct species' bodies.
 3. **One place filters.** The page's own filter (`treeSpecies`) goes; the server does it.
 
-## A consequence the owner accepted
+## A consequence, for the owner to check
 
 A species' Latin name gets "II" or "III" when an earlier species had the same name; extinct species outside the living
 tree are no longer counted, so a few names may change their number.

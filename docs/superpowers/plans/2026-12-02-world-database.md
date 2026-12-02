@@ -130,12 +130,26 @@ The tests build their hand-made worlds with `WorldDb` instead of writing those f
 - a paused world shown as running;
 - Update code ending and starting again.
 
-- [ ] Step 1: tests first, changed and added as above. Each test names the database read it expects. Run them, and
+- [x] Step 1: tests first, changed and added as above. Each test names the database read it expects. Run them, and
   they must FAIL: there is no `world.db`.
-- [ ] Step 2: the change. Delete `_history`, `migrate_scoreboard`'s use at resume, and the scoreboard file writer.
+  - Done 2026-12-02: `test_compare`, `test_check_proof`, `test_upload`, `test_viewer.TestViewer`: `FAILED (failures=5,
+    errors=17)`.
+- [x] Step 2: the change. Delete `_history`, `migrate_scoreboard`'s use at resume, and the scoreboard file writer.
   Run the files listed → `OK`.
-- [ ] Step 3: commit "The run record and the charts in the world's database". Check: `git show --stat HEAD` lists only
+  - Done 2026-12-02: every file listed, with `test_worlddb`, `test_saves`, `test_report`: `OK` (`test_viewer` 146
+    tests, `test_evolve` 25, `test_evolve_runs` 22). Found on the way and added:
+    - `WorldDb.forget_after(step)`: Update code goes on from its own save, its rows after it forgotten (the CSV was
+      rewritten up to it);
+    - `written` counts the write-ahead log only while it holds writes: a reader makes an empty one, and a world silent
+      for an hour showed as running (its test in `tests/test_worlddb.py`);
+    - `scoreboard.numbers` skips `None`, the database's empty number;
+    - `evolve.run` returns the world's folder; `tests/test_saves.py` and `tests/test_check_proof.py` build their worlds
+      with the database too.
+- [x] Step 3: commit "The run record and the charts in the world's database". Check: `git show --stat HEAD` lists only
   this task's files.
+  - Done 2026-12-02: b461b21 "The run record and the charts in the world's database"; this marking went in a commit of
+    the plan alone (the first marking did
+    not match the plan's wording).
 
 ### Task 3: The species and the gene history
 

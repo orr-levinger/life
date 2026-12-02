@@ -24,7 +24,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Set
 from urllib.parse import parse_qs, unquote, urlparse
 
 from .control import (HUNTERS, MODES, WATCH_LEASE, Control, knob_values, new_run_folder, read_control,
-                      settings_from, watch_speed_from, write_control, write_json)
+                      settings_from, watch_speed_from, write_control)
 from .dial import KNOBS, value
 from .evolve import SPECIES
 from .price import price
@@ -32,7 +32,7 @@ from .saves import FIRST_PLANET, FLAT_WORLD, SAVES, SaveError, save_format, save
 from .rules import COST_NAMES, EDITABLE_GENES, GENE_MEANS, GROUPS, RULES, check, check_genes, means, starting_rules
 from .scoreboard import ROW_KEYS
 from . import worlddb
-from .worlddb import DB_NAME
+from .worlddb import DB_NAME, ControlDb
 from .settings import START, Settings
 from .upload import S3, ServerLog, Uploader
 
@@ -43,7 +43,6 @@ REPO = Path(__file__).resolve().parent.parent
 RUNNING_WITHIN = 180.0  # seconds: a run with no end that wrote its scoreboard this recently is still running
 MAX_RUNNING = 2  # the box has 4 cores
 MAX_BODY = 10_000  # bytes a request may send
-NEXT_WORLD = "next_world.json"  # in the runs folder: the owner's changes to the rules the next new world starts on
 HANDOVER_WAIT = 300.0  # seconds Update code waits for a world to save and end before giving up
 HANDOVER_LOOK = 0.2
 KNOB_LABELS = {  # what the page calls each knob, and how far one notch of its slider moves it
@@ -319,10 +318,9 @@ class Controls:
         return living.read_bytes() if living.exists() else b"null"
 
     def _next_rules(self) -> Dict[str, float]:
-        """The owner's changes to the rules of the next new world (kept in the runs folder)."""
-        path = self.folder / NEXT_WORLD
+        """The owner's changes to the rules of the next new world (kept in the control room's database)."""
         known = starting_rules()  # a rule that has since become a knob (a cost, 2026-11-26) is dropped
-        return {name: value for name, value in json.loads(path.read_text())["rules"].items() if name in known} if path.exists() else {}
+        return {name: value for name, value in ControlDb(self.folder).next_rules().items() if name in known}
 
     def next_rules(self, body: Dict) -> Dict:
         """Changes the rules the next new world starts on, each checked like a running world's."""
@@ -337,7 +335,7 @@ class Controls:
             if problem:
                 raise Refused(400, problem)
             values[name] = changes[name] = float(value)
-        write_json(self.folder / NEXT_WORLD, {"rules": changes})
+        ControlDb(self.folder).set_next_rules(changes)
         return {"rules": changes}
 
     def rules(self, name: Optional[str]) -> Dict:

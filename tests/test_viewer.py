@@ -266,14 +266,15 @@ class TestControlRoom(unittest.TestCase):
         status, _ = self.server.post("/next-rules", {"rules": {"first_creatures": 12, "planet_radius": 40}})
         self.assertEqual(status, 200)
         values = {r["name"]: r["value"] for r in self.server.get("/rules")["rules"]}
-        self.assertEqual((values["first_creatures"], values["planet_radius"]), (12.0, 40.0))  # kept on disk
+        self.assertEqual((values["first_creatures"], values["planet_radius"]), (12.0, 40.0))  # kept on disk,
+        self.assertEqual(worlddb.ControlDb(self.root).next_rules(), {"first_creatures": 12.0, "planet_radius": 40.0})  # in
+        self.assertFalse((self.root / "next_world.json").exists())  # the control room's database
         status, answer = self.server.post("/next-rules", {"rules": {"first_creatures": 9999}})
         self.assertEqual(status, 400)
         self.assertIn("at most", answer["error"])
 
     def test_an_old_next_world_rule_that_is_gone_is_dropped(self):  # a cost's knob end went (2026-11-27)
-        (self.root / "next_world.json").write_text(json.dumps({"rules": {"knob.eat_miss.easy": 0.5, "eat_miss": 0.15,
-                                                                         "tank": 120.0}}))
+        worlddb.ControlDb(self.root).set_next_rules({"knob.eat_miss.easy": 0.5, "eat_miss": 0.15, "tank": 120.0})
         status, answer = self.server.post("/next-rules", {"rules": {"tank": 130.0}})
         self.assertEqual((status, answer["rules"]), (200, {"eat_miss": 0.15, "tank": 130.0}))  # a cost is a rule again
 

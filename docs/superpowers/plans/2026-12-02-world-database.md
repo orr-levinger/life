@@ -203,10 +203,12 @@ keep limits go. `report` leaves `FOLDERS`. `docs/mac-reports.md` says how a repo
 
 `next_rules` and `_next_rules` use `ControlDb(runs)`, and `NEXT_WORLD` goes.
 
-- [ ] Step 1: tests first. The Rules page's next-world changes round-trip through `runs/control.db`, and a rule no
+- [x] Step 1: tests first. The Rules page's next-world changes round-trip through `runs/control.db`, and a rule no
   longer known is dropped. Run → FAIL.
-- [ ] Step 2: the change. Run → `OK`.
-- [ ] Step 3: commit "The next world's rules in the control database". Check: `git show --stat HEAD`.
+  - Done 2026-12-02: `FAILED (failures=2)`.
+- [x] Step 2: the change. Run → `OK`.
+  - Done 2026-12-02: `python -m unittest tests.test_viewer`: `Ran 146 tests`, `OK`.
+- [x] Step 3: commit "The next world's rules in the control database". Check: `git show --stat HEAD`.
 
 ### Task 6: Existing worlds converted
 

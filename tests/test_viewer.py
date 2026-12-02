@@ -1203,6 +1203,11 @@ class TestControlRoom(unittest.TestCase):
         with urllib.request.urlopen(self.server.base + "/static/beasts.js") as response:
             return response.read().decode("utf-8")
 
+    def shape_of(self):
+        """How the genes shape a body (src/static/animal_types.js, 2026-12-02: the animal types and every gene's nudge)."""
+        with urllib.request.urlopen(self.server.base + "/static/animal_types.js") as response:
+            return self.function_of(response.read().decode("utf-8"), "export function shapeOf(")
+
     def test_every_gene_shows(self):
         """The owner, 2026-11-28: "lungs has 0 affect on look", "grass gus 0 affect", "gills 1 should have 0 legs",
         "neurons in layer 2 ... same changes", "care for kin 0 affect"; "more drastic changes to look"."""
@@ -1210,16 +1215,20 @@ class TestControlRoom(unittest.TestCase):
         genes = self.function_of(beasts, "function genesOf(")
         for words in ("c.lungs", "c.grass_gut", "c.brain", "c.vision_reach", "c.eye_pixels", "c.healing", "c.mutations", "* 10) / 10"):
             self.assertIn(words, genes)
-        model = self.function_of(beasts, "function grow(")  # 2026-11-30: dinosaurs (each gene changing the body: tests/test_look.py)
-        for words in ("g.lungs", "g.grass", "g.gills", "g.kin", "g.layers", "g.neurons"):
-            self.assertIn(words, model)
+        self.assertIn("shapeOf(g)", self.function_of(beasts, "function grow("))  # 2026-12-02: built from the animal types
+        shape = self.shape_of()  # (each gene changing the body: tests/test_look.py, tests/test_animal_types.py)
+        for gene in ("lungs", "grass", "gills", "kin", "layers", "neurons"):
+            self.assertIn(f'("{gene}")', shape)
 
     def test_the_coat_comes_from_the_genes(self):
         """The owner, 2026-11-28: "all animal have same color thats borring"; colour "From its genes"."""
         beasts = self.beasts_file()
-        grow = self.function_of(beasts, "function grow(")  # 2026-11-30: a dinosaur's skin: by diet, sea and stealth; stripes; glowing
-        for words in ("const hue = mix(mix(0.22, 0.06, g.meat), 0.56, sea);", "g.stealth", "const stripes", "g.love", "g.healing"):  # markings
+        grow = self.function_of(beasts, "function grow(")  # 2026-12-02: the skin by its type's hue, stripes, glowing markings, veins
+        for words in ("setHSL(0.6 - 0.55 * s.hue", "s.pattern", "s.glow", "s.veins"):
             self.assertIn(words, grow)
+        shape = self.shape_of()  # and the genes behind them: meat shifts the hue, stealth the stripes, love and healing glow
+        for words in ('s.hue += 0.1 * c("meat")', 's.pattern += 0.4 * c("stealth")', 's.glow += v("love")', 's.veins += v("healing")'):
+            self.assertIn(words, shape)
 
     def test_the_picture_frames_the_body(self):
         """A big creature's head is not cut at the picture's edge."""
@@ -1235,8 +1244,9 @@ class TestControlRoom(unittest.TestCase):
 
     def test_eyes_grow_with_reach(self):
         """The owner, 2026-11-28: "THE EYES eveer grow enogu ... predetor eyes are even none seen at all"."""
-        grow = self.function_of(self.beasts_file(), "function grow(")  # 2026-11-30: a dinosaur's eyes, sized by reach
-        self.assertIn("const eyeR = headH * (0.18 + 0.35 * g.reach);", grow)
+        grow = self.function_of(self.beasts_file(), "function grow(")  # 2026-12-02: eyes sized by reach, set on the skin
+        self.assertIn("const eyeR = hd * (0.12 + 0.22 * s.eyeSize)", grow)
+        self.assertIn('s.eyeSize += c("reach")', self.shape_of())
 
     def test_make_reads_the_rules_each_time(self):
         """A rule changed after Make was opened reaches its sliders without a reload."""
@@ -1329,10 +1339,10 @@ class TestControlRoom(unittest.TestCase):
         """Speed: longer, slimmer legs; stamina: a deeper chest; reserve: a rounder body; strike: bigger jaws."""
         beasts = self.beasts_file()
         genes = self.function_of(beasts, "function genesOf(")
-        model = self.function_of(beasts, "function grow(")  # 2026-11-30: dinosaurs
+        shape = self.shape_of()  # 2026-12-02: the animal types, nudged by each body gene
         for gene in ("speed", "stamina", "reserve", "strike"):
             self.assertIn(f"c.{gene}", genes)
-            self.assertIn(f"g.{gene}", model)
+            self.assertIn(f'c("{gene}")', shape)
         page, _ = self.page_files()
         self.assertIn('["strike", "Strike', page)  # Make and the gene boxes
 

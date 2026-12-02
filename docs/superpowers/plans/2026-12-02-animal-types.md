@@ -189,8 +189,15 @@ the gallery shows in the builder); a gallery page in the scratchpad (not in the 
 
 ### Task 4: All tests, pushed
 
-- [ ] Step 1: all tests: `python scripts/run_tests.py`. Files over its 300 s limit are run alone, and that is said
+- [x] Step 1: all tests: `python scripts/run_tests.py`. Files over its 300 s limit are run alone, and that is said
   plainly. Every file must be `ok`.
+  - Done 2026-12-02: `run_tests.py` stopped at its 300 s limit with 27 files `ok`; the other 37 run alone, 4 at a time:
+    36 `exit 0`, `test_viewer` `exit 1`: 4 checks read the old builder's code words (`g.lungs`, the old eye and colour
+    lines).
+- [x] Step 1b (amended 2026-12-02, the owner: "Yes, update them"): those 4 checks in `tests/test_viewer.py` read the
+  new code instead (`shapeOf` in `src/static/animal_types.js`: each gene's nudge; `grow`: the eye from `eyeSize`, the
+  skin from `hue`, `pattern`, `glow`, `veins`). `python -m unittest tests.test_viewer` → `Ran 146 tests`, `OK`. Commit
+  "Old body checks read the animal types": `tests/test_viewer.py` and this plan.
 - [ ] Step 2: push `HEAD:evolve-from-scratch` and `HEAD:master`, each after
   `git merge-base --is-ancestor origin/<branch> HEAD`. The owner approved this push ahead of time, 2026-12-02: "after
   it's all ready, let's push".

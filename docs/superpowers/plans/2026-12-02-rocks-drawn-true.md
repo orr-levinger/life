@@ -32,7 +32,7 @@ sinking (lift 0) and is exported for the test.
 **Interfaces:** `export function makeTerrain(terrain, R) -> THREE.Group` (as today, now exported). Its rocks' mesh is
 the group's first child when the terrain has rocks.
 
-- [ ] Step 1: the test, `tests/test_rocks_drawn.py`. It imports `/static/planet.js` in Node with the import hooks of
+- [x] Step 1: the test, `tests/test_rocks_drawn.py`. It imports `/static/planet.js` in Node with the import hooks of
   `tests/test_look.py` (`HOOKS`), calls `makeTerrain` on a terrain with one rock of two caps on a ball of `R = 100`:
   caps `[0, 1, 0, 1.0]` and the point 1.2 away along the ground from it, radius 0.8; no trees, ponds or beds. For each
   vertex of the rock mesh it takes the arc to the nearest cap's centre (`R × angle`) and the height `|v| − R`.
@@ -41,21 +41,30 @@ the group's first child when the terrain has rocks.
     circle: for some cap, `|arc − radius| ≤ radius × 0.01`.
   - `test_rocks_stay_bumpy`: `makeTerrain` of the same terrain with the caps swapped (another seed per cap) gives a
     rock mesh whose vertex positions differ.
-- [ ] Step 2: run `python -m unittest tests.test_rocks_drawn` → FAIL: `makeTerrain` is not exported. Then, with only
+  - Done 2026-12-02.
+- [x] Step 2: run `python -m unittest tests.test_rocks_drawn` → FAIL: `makeTerrain` is not exported. Then, with only
   the `export` added (kept for Step 3), run again → FAIL in the first two tests (points past the circle; the foot
   inside it), recording the worst ratios.
-- [ ] Step 3: the change in `src/static/planet.js`:
+  - Done 2026-12-02: first `TypeError: makeTerrain is not a function`; with the export, `FAILED (failures=2)`: a point
+    at 1.126 of its circle's radius (`not less than or equal to 1.01`), a foot point 0.708 off its circle.
+- [x] Step 3: the change in `src/static/planet.js`:
   - `rockGeometry(seed)`: from the same icosahedron, every vertex with local y ≤ 0 goes to horizontal radius exactly 1
     at y = −0.15 (the skirt); every vertex above keeps its sphere height pushed by `1 + 0.25 × noise` and its
     horizontal radius `sqrt(1 − y²)` times `1 − 0.25 × |noise|`, so never past 1.
   - `makeTerrain`: a rock stands with `standOn(at, p, R, 0)` (was `-0.15 * r`); its scale stays `(r, h, r)`.
   - Run `python -m unittest tests.test_rocks_drawn tests.test_look tests.test_tilt` → `OK`.
-- [ ] Step 4: seen in 3D. On the running page server (port 8765), a half-size world is opened in Live, zoomed on rocks
+  - Done 2026-12-02: `Ran 11 tests`, `OK`.
+- [x] Step 4: seen in 3D. On the running page server (port 8765), a half-size world is opened in Live, zoomed on rocks
   side by side; a screenshot shows the rocks' feet round and the creatures' rings never inside a rock. The browser pane
   is closed after.
-- [ ] Step 5: all tests: `python scripts/run_tests.py`; the files over its 300 s limit are run alone and said plainly.
+  - Done 2026-12-02, on a server of this worktree (port 8771; 8765 serves the main checkout), a half-size world
+    (`planet_radius` 18.5, `first_creatures` 100): rocks drawn with round feet, no error from the rocks (the console's
+    404s were the empty charts of a world with no data yet). Pane closed, server stopped.
+- [x] Step 5: all tests: `python scripts/run_tests.py`; the files over its 300 s limit are run alone and said plainly.
   Every file `ok`.
-- [ ] Step 6: commit "Rocks drawn where they block". Check: `git show --stat HEAD` shows only `src/static/planet.js`,
+  - Done 2026-12-02: `run_tests.py` stopped at its 300 s limit with 34 files `ok`; the other 30 run alone, 4 at a time:
+    all `exit 0`. Over the limit: `test_evolve_runs` 244 s alone (`test_evolve` 280 s in the suite).
+- [x] Step 6: commit "Rocks drawn where they block". Check: `git show --stat HEAD` shows only `src/static/planet.js`,
   `tests/test_rocks_drawn.py` and this plan.
 
 ### Task 2: Pushed

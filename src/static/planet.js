@@ -97,18 +97,25 @@ function tintGround(ground, sun) {
 const GRASS_LIT = new THREE.Color(0x7cc94f), GRASS_DARK = new THREE.Color(0xd8c060);  // green grass; yellowed grass
 
 // ---------- rocks rising out of the grass, ponds a little sunk, trees in their forests
-function rockGeometry(seed) {
+const ROCK_SKIRT = 0.15;  // a rock's foot reaches this far below the ground line (of its height): on the curved ground
+function rockGeometry(seed) {  // a unit rock whose foot is its circle (radius 1) and no part past it (the owner, 2026-12-02:
+  // what is seen is what blocks, src/terrain.py); bumpy only inward and up
   const geometry = new THREE.IcosahedronGeometry(1, 2), pos = geometry.attributes.position, w = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
     w.fromBufferAttribute(pos, i);
-    w.multiplyScalar(1 + 0.25 * noise3(w.x * 1.6, w.y * 1.6, w.z * 1.6, seed));
-    if (w.y < 0) w.y *= 0.25;  // its flat foot sunk in the ground
-    pos.setXYZ(i, w.x, w.y, w.z);
+    const across = Math.hypot(w.x, w.z), bump = noise3(w.x * 1.6, w.y * 1.6, w.z * 1.6, seed);
+    if (w.y <= 0 || across < 1e-9) {
+      if (w.y <= 0) pos.setXYZ(i, w.x / across, -ROCK_SKIRT, w.z / across);  // its foot: on the circle
+      else pos.setXYZ(i, 0, w.y * (1 + 0.25 * bump), 0);  // its top
+      continue;
+    }
+    const inward = 1 - 0.25 * Math.abs(bump);
+    pos.setXYZ(i, w.x * inward, w.y * (1 + 0.25 * bump), w.z * inward);
   }
   geometry.computeVertexNormals();
   return geometry;
 }
-function makeTerrain(terrain, R) {
+export function makeTerrain(terrain, R) {
   const group = new THREE.Group();
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x8b847c, roughness: 0.95, flatShading: true });
   const pondMat = new THREE.MeshStandardMaterial({ color: 0x2f6fb8, roughness: 0.15, metalness: 0.1 });
@@ -120,7 +127,7 @@ function makeTerrain(terrain, R) {
       at.scale.set(1, 1, 1);
       if (o.kind === "rock") {
         const geometry = rockGeometry(seed++);
-        standOn(at, p, R, -0.15 * r);
+        standOn(at, p, R, 0);
         at.scale.set(r, r * (0.8 + 0.5 * ((seed * 0.37) % 1)), r);
         at.rotateY(seed * 1.7);
         at.updateMatrix(); rocks.push(geometry.applyMatrix4(at.matrix));

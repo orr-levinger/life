@@ -1,0 +1,139 @@
+# Animal types from the genes: plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
+> Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** a creature's body is the blend of 22 animal types nearest its genes, every gene changes the look, and each
+type looks like its animal.
+
+**Architecture:**
+- A new module `src/static/animal_types.js` holds the type table and the blend. It is pure numbers, with no three.js.
+  - `TYPES`: each type's point on the 11 body genes, its named extra genes, and its shape numbers.
+  - `weights(g)`: each type's weight for gene shares `g`.
+  - `shapeOf(g)`: the blended shape numbers, after the per-gene nudges.
+- `src/static/beasts.js` keeps its public functions (`beastModel`, `bodyOf`, `bodyPicture`, `speciesPicture`,
+  `genesPicture`, `BEASTS`). Its `grow` builds the skin from `shapeOf(g)` instead of from genes directly.
+- `genesOf` gains `big`: the size gene as a log share, 0.5 → 0 and 20 → 1. `size` stays the drawing scale.
+- `TYPICAL` gains `size`.
+
+**Tech Stack:** JavaScript (three.js), Node for the tests, Python `unittest`.
+
+**Spec:** `docs/superpowers/specs/2026-12-02-animal-types-design.md` (approved by the owner, 2026-12-02: "Yes").
+
+## Global Constraints
+
+- The world, its genes and its rules do not change. Only `src/static/animal_types.js` (new) and
+  `src/static/beasts.js` change under `src/`.
+- Every screen keeps calling the same public functions, with no change to its own code.
+- A body builds in under 1.5 s as one coloured geometry (`tests/test_look.py`'s cheap-body test).
+- One commit per task.
+
+## Review Focus
+
+- **A creature far from every type** (all genes at 0, or all at 1). The weights still add to 1 and the body builds.
+- **Types next to each other** (raptor and big cat, T. rex and bear, sauropod and elephant). Each type's own genes
+  must make it the heaviest type. Task 1 tests every type.
+- **Legs.** No knee bends backward against its posture, and no foot floats. Checked in Task 3's gallery for every type.
+- **A tiny or a huge creature.** Size 0.5 and size 20 both build, shown in the gallery.
+- **The species card and Make** still draw: run in the browser in Task 3.
+
+### Task 1: The types and the blend
+
+**Files:** `src/static/animal_types.js` (new); test `tests/test_animal_types.py` (new).
+
+**Interfaces:**
+- `export const BODY_GENES = ["big", "speed", "stamina", "reserve", "armour", "strike", "stealth", "gills", "lungs",
+  "meat", "grass"]`: the gene shares as `genesOf` names them.
+- `export const TYPES`: an array of `{ name, point: {11 body genes}, named: {gene: value}, shape: {...} }`, 22 entries
+  named as in the spec's table ("T. rex", "Raptor", …, "Bear").
+- The shape numbers, each 0..1:
+  - posture: `twoLegs`, `noLegs`, `sprawl`
+  - legs: `legLen`, `legThick`, `heelUp`
+  - body: `bodyLen`, `girth`
+  - neck: `neckLen`, `neckLift`
+  - head: `headLen`, `headDepth`, `snout`, `teeth`, `beak`, `ears`, `noseHorn`, `browHorns`, `frill`, `crest`, `dome`,
+    `trunk`, `tusks`
+  - back: `plates`, `sail`, `shell`, `studs`, `backFin`
+  - tail and limbs: `tailLen`, `tailClub`, `tailSpikes`, `finUpright`, `flukeFlat`, `flippers`
+  - skin: `hue`, `pattern`
+- `export function weights(g) -> Array<{ name, w }>`, using the spec's rule:
+  - The squared distance is taken over the 11 body genes, plus the type's named genes at half weight.
+  - Each weight is `exp(−d² / SPREAD²)`, normalised to add to 1.
+  - `SPREAD` is a constant set in Task 3.
+- `export function shapeOf(g) -> {shape numbers}`: the weighted mix, then the spec's nudges. Every gene in `genesOf`
+  moves at least one number.
+
+- [ ] Step 1: tests first, in `tests/test_animal_types.py`. They run the module in Node, as `tests/test_tilt.py` does.
+  For each test creature they use `genesOf(PLAIN)` with a type's point and named genes on top, written as `share(type)`
+  below.
+  - `test_each_type_is_heaviest_on_its_own_genes`: for all 22 types, the top weight's name is the type's name.
+  - `test_weights_add_to_one`: within 1e-9, for `share(type)` and for all-0 and all-1 genes.
+  - `test_every_gene_moves_the_shape`: for each gene of `genesOf`, the value 0 and the value 1 give different
+    `shapeOf` numbers.
+  - `test_the_blend_is_smooth`: moving one body gene by 0.01 changes no shape number by more than 0.1.
+- [ ] Step 2: run `python -m unittest tests.test_animal_types`. It must FAIL, with no module.
+- [ ] Step 3: write `src/static/animal_types.js` with the 22 types' first values, from their animals' known
+  proportions. Run `python -m unittest tests.test_animal_types`: it must give `OK`.
+- [ ] Step 4: commit "Animal types and their blend". Check: `git show --stat HEAD` shows only the new module, its test
+  and this plan.
+
+### Task 2: Bodies built from the blend
+
+**Files:** `src/static/beasts.js`; test `tests/test_look.py`.
+
+**Interfaces:**
+- Consumes `shapeOf`, `weights` and `TYPES` from Task 1.
+- `genesOf(c)` gains `big`. `TYPICAL` gains `"size"`.
+- `beastModel(g)` sets `group.userData.type` to the heaviest type's name. `userData.plan` and the wings of skin go.
+
+- [ ] Step 1: tests first, in `tests/test_look.py`.
+  - `TestDinosaurs.test_a_hunter_a_grazer_and_a_sea_reptile` becomes `test_each_type_draws_as_itself`. For each type,
+    the body of `share(type)` has `userData.type` equal to its name, and the 22 fingerprints are all different.
+  - `test_every_gene_changes_the_body` gains `size: (0.5, 20)` in `SHOWN`.
+  - `test_one_coloured_geometry_built_fast` builds the 22 types' bodies. Each must have one opaque mesh, at most two
+    meshes, and take under 1500 ms.
+- [ ] Step 2: run `python -m unittest tests.test_look`. It must FAIL: no `type`, and size changes nothing.
+- [ ] Step 3: the change. `grow(g, cells)` reads `shapeOf(g)` for every part:
+  - posture
+  - legs by posture: pillar, bird-like, heel-up mammal, sprawling
+  - neck, head parts, back parts, tail and fins, and skin colours
+
+  Its skin, colour and merging are kept. Run `python -m unittest tests.test_look tests.test_animal_types` → `OK`.
+- [ ] Step 4: commit "Bodies built from the animal types". Check: `git show --stat HEAD` shows only
+  `src/static/beasts.js`, `tests/test_look.py` and this plan.
+
+### Task 3: Tried against the animals until each reads right
+
+**Files:** `src/static/animal_types.js` (only its numbers and `SPREAD`); a gallery page in the scratchpad (not in the
+repository).
+
+- [ ] Step 1: the gallery page. It is served from the scratchpad, with `/static/` pointing at this worktree's
+  `src/static`. It shows the 22 types' bodies from `share(type)`, each with its name, plus a tiny and a huge creature.
+- [ ] Step 2: for each type, look at its animal's encyclopedia page in the browser and at its body in the gallery.
+  Correct its numbers until the body shows the animal's marks: outline, posture, neck, head, horns or fins, tail.
+  Write one line per type in this plan: what was changed. Rerun
+  `python -m unittest tests.test_animal_types tests.test_look` → `OK` after each round.
+- [ ] Step 3: the Make page and a species card in a half-size world on this worktree's server. Each body draws.
+  Screenshot.
+- [ ] Step 4: send the owner the gallery screenshots (SendUserFile). Close the browser pane and stop the server.
+- [ ] Step 5: commit "Animal types tried against their animals". Check: `git show --stat HEAD` shows only
+  `src/static/animal_types.js` and this plan.
+
+### Task 4: All tests, pushed
+
+- [ ] Step 1: all tests: `python scripts/run_tests.py`. Files over its 300 s limit are run alone, and that is said
+  plainly. Every file must be `ok`.
+- [ ] Step 2: push `HEAD:evolve-from-scratch` and `HEAD:master`, each after
+  `git merge-base --is-ancestor origin/<branch> HEAD`. The owner approved this push ahead of time, 2026-12-02: "after
+  it's all ready, let's push".
+
+## Must be completed to mark this as done
+
+| # | Item | Command or check | What it must show |
+|---|------|------------------|-------------------|
+| 1 | Each type heaviest on its genes; smooth; every gene moves the shape | `python -m unittest tests.test_animal_types` | `OK`, after a FAIL in Task 1 Step 2 |
+| 2 | Bodies drawn by type; every gene, size included, changes the body; cheap | `python -m unittest tests.test_look` | `OK`, after a FAIL in Task 2 Step 2 |
+| 3 | Each type looks like its animal | Task 3's gallery, one line per type in this plan | 22 lines; screenshots sent to the owner |
+| 4 | Screens still draw | Task 3 Step 3 screenshots | Make and a species card show bodies |
+| 5 | Nothing else broken | `python scripts/run_tests.py`, slow files alone | every file `ok` |
+| 6 | Pushed | `git log origin/master -1` | Task 3's commit |

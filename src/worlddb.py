@@ -153,7 +153,7 @@ def _all(folder: Path, sql: str, values: tuple = ()) -> List[tuple]:
 
 
 def run_record(folder: Path) -> Optional[Dict[str, Any]]:
-    """The run's record as run.json was: its updates in it when it has any."""
+    """The run's record (seed, kind, steps, started, where it came from): its updates in it when it has any."""
     found = _all(folder, "SELECT data FROM run WHERE id = 1")
     if not found:
         return None
@@ -175,7 +175,7 @@ def rows(folder: Path) -> List[Dict[str, Any]]:
 
 
 def species_book(folder: Path) -> Optional[Dict[str, Any]]:
-    """The tree of species as species.json was: next_id, alive, and every species in id order."""
+    """The tree of species: next_id, alive, and every species in id order."""
     found = _all(folder, "SELECT data FROM book WHERE id = 1")
     if not found:
         return None

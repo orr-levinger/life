@@ -688,7 +688,7 @@ function drawCharts(runs) {
 
 // ---- The genes on History (the owner, 2026-11-29: "per gene a grap of distributions ... or heatmaps?"; the mockup:
 // "ok"): one heatmap for each gene, under Live's gene headings: across, time; up, the gene's value from its lowest to its
-// highest; darker, more creatures with that value then (genes.jsonl, src/evolve.py gene_counts); a line, the average.
+// highest; darker, more creatures with that value then (the world's genes at each chart point, src/evolve.py gene_counts); a line, the average.
 let geneLines = { key: null, lines: [] };  // the world's gene lines last fetched (fetched again when a new row comes)
 async function drawGeneCharts(box, run, xMin, xMax) {
   if (!run) return;
@@ -2524,7 +2524,7 @@ function treePoint(event) {  // the tree's own coordinates under the pointer
 })();
 
 // Each species' own History (the owner, 2026-11-29: "per spicies metrics and charts similar to all but per spieces"):
-// its numbers at each chart point it was alive (species_history.jsonl, src/scoreboard.py), drawn as History draws, and
+// its numbers at each chart point it was alive (its own history, src/scoreboard.py), drawn as History draws, and
 // one line per gene (its members' average) under Live's gene headings.
 const SPECIES_PANELS = [
   { key: "alive", title: "Alive" },

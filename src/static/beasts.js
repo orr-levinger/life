@@ -371,7 +371,7 @@ export function bodyPicture(genes, size = 120, close = false) {  // close: the b
   return c;
 }
 
-// A species' typical member (its `now` or `start` in species.json: each gene its members' mean), drawn as the planet
+// A species' typical member (its `now` or `start` in the tree of species: each gene its members' mean), drawn as the planet
 // draws a creature with those genes; the species' names for the feelings are the creature's own.
 export function speciesPicture(t, size = 120) {
   return genesPicture({ ...t, fear_of_death: t.fear, love_of_babies: t.love, learns_from_others: t.learns }, size, true);

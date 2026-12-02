@@ -119,7 +119,7 @@ class Scoreboard:
         self._ledger: deque = deque()  # at each row: (step, births, deaths, {species: (births, deaths)}), for the last
         # 1,000 steps' spread
         self._species_seen: Dict[int, tuple] = {}  # each species' births and deaths by cause at the last row
-        self.species_now: Dict[int, Dict] = {}  # each living species' numbers at the last row (species_history.jsonl)
+        self.species_now: Dict[int, Dict] = {}  # each living species' numbers at the last row (its own history)
         self._bites_seen: Dict[tuple, int] = {}
 
     def start_at(self, world: World) -> None:

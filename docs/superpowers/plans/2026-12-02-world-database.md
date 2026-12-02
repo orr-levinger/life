@@ -248,11 +248,18 @@ The command prints one line per world.
 
 ### Task 7: All tests, pushed
 
-- [ ] Step 1: no old record file is read. Run
+- [x] Step 1: no old record file is read. Run
   `grep -rn "scoreboard.csv\|species_history.jsonl\|genes.jsonl\|species.json\|time.txt\|run.json\|events.jsonl\|state.jsonl\|errors.jsonl\|next_world.json" src scripts`,
   which may show only `src/convert_to_db.py`.
-- [ ] Step 2: all tests. Run `python scripts/run_tests.py`; the files over its 300 s limit run alone, 4 at a time, and
+  - Done 2026-12-02: it showed, besides the command, only comments and two rule descriptions naming the old files
+    (`src/rules.py` `report_every`: the Rules page's words; `src/scoreboard.py`, `src/static/beasts.js`,
+    `src/viewer.html`, `src/worlddb.py` comments); reworded; run again: only `src/convert_to_db.py`.
+- [x] Step 2: all tests. Run `python scripts/run_tests.py`; the files over its 300 s limit run alone, 4 at a time, and
   are said plainly. Every file must be `ok`.
+  - Done 2026-12-02: `run_tests.py` stopped at its 300 s limit with 41 files `ok`; the other 26 run alone, 4 at a time:
+    25 `exit 0`, `test_viewer` failed: this box's Python edits had left Windows line endings in the working copies
+    (the commits were clean), and the page's function lookups split on plain ones. Every touched file set back to
+    plain line endings; `test_viewer` again: `Ran 146 tests`, `OK`. All 67 files pass.
 - [ ] Step 3: ask the owner. On their yes, push `HEAD:evolve-from-scratch` and `HEAD:master`, each after
   `git merge-base --is-ancestor origin/<branch> HEAD`. Tell the owner to run the conversion on the Mac.
 

@@ -81,17 +81,19 @@ class WorldDb:
         self._write([("UPDATE run SET seconds = ? WHERE id = 1", (seconds,))])
 
     def chart_point(self, step: int, row: Dict[str, Any], genes: Dict[str, Any], species_now: Dict[str, Any],
-                    book: Dict[str, Any]) -> None:
-        """One chart point, whole: the scoreboard's row, the genes' histograms, each species' numbers, and the tree."""
+                    book: Optional[Dict[str, Any]]) -> None:
+        """One chart point, whole: the scoreboard's row, the genes' histograms, each species' numbers, and the tree
+        (None: the tree as it is)."""
         statements = [("INSERT OR REPLACE INTO scoreboard (step, row) VALUES (?, ?)", (step, json.dumps(row))),
                       ("INSERT OR REPLACE INTO genes (step, data) VALUES (?, ?)", (step, json.dumps(genes)))]
         statements += [("INSERT OR REPLACE INTO species_history (species, step, data) VALUES (?, ?, ?)",
                         (int(number), step, json.dumps(numbers))) for number, numbers in species_now.items()]
-        statements += [("DELETE FROM species", ()),
-                       ("INSERT OR REPLACE INTO book (id, data) VALUES (1, ?)",
-                        (json.dumps({k: v for k, v in book.items() if k != "species"}),))]
-        statements += [("INSERT INTO species (id, parent, ended, data) VALUES (?, ?, ?, ?)",
-                        (s["id"], s["parent"], s["ended"], json.dumps(s))) for s in book["species"]]
+        if book is not None:
+            statements += [("DELETE FROM species", ()),
+                           ("INSERT OR REPLACE INTO book (id, data) VALUES (1, ?)",
+                            (json.dumps({k: v for k, v in book.items() if k != "species"}),))]
+            statements += [("INSERT INTO species (id, parent, ended, data) VALUES (?, ?, ?, ?)",
+                            (s["id"], s["parent"], s["ended"], json.dumps(s))) for s in book["species"]]
         self._write(statements)
 
     def event(self, record: Dict[str, Any]) -> None:

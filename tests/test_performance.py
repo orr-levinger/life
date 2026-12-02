@@ -5,6 +5,7 @@ import json
 import tempfile
 import unittest
 from src import worlddb
+from src.worlddb import WorldDb
 from dataclasses import replace
 from pathlib import Path
 
@@ -121,7 +122,9 @@ class TestEachSpecies(unittest.TestCase):
 
 class TestTheSpeciesLines(unittest.TestCase):
     def lines(self, folder):
-        return [json.loads(line) for line in (Path(folder) / "species_history.jsonl").read_text().splitlines()]
+        """Each species' numbers at every chart point (the world's database)."""
+        book = worlddb.species_book(Path(folder))
+        return {s["id"]: worlddb.species_history(Path(folder), s["id"], 10 ** 9) for s in book["species"]}
 
     def test_one_line_per_chart_point_kept_on_a_resume(self):
         with tempfile.TemporaryDirectory() as old, tempfile.TemporaryDirectory() as new:
@@ -130,9 +133,10 @@ class TestTheSpeciesLines(unittest.TestCase):
             rows = worlddb.rows(Path(old))
             quiet_run(["--resume", str(Path(old) / "saves" / "step-0000400.npz"), "--steps", "800", "--out", new])
             resumed = self.lines(new)
-        self.assertEqual([line["step"] for line in whole], [int(r["step"]) for r in rows])
-        self.assertTrue(whole[-1]["species"])
-        self.assertEqual(resumed, whole)
+        steps = {int(r["step"]) for r in rows}
+        self.assertTrue(all(point["step"] in steps for points in whole.values() for point in points))
+        self.assertTrue(any(points and points[-1]["step"] == max(steps) for points in whole.values()))
+        self.assertEqual({k: v for k, v in resumed.items() if v}, {k: v for k, v in whole.items() if v})
 
     def test_the_page_server_sends_one_species(self):
         from tests.test_viewer import Server, TestControlRoom
@@ -141,9 +145,10 @@ class TestTheSpeciesLines(unittest.TestCase):
             room.root, room.server = Path(tmp), Server(Path(tmp))
             try:
                 name = room.running_world()
-                (Path(tmp) / name / "species_history.jsonl").write_text("".join(
-                    json.dumps({"step": 250 * k, "species": {"1": {"alive": k}, **({"7": {"alive": 1}} if k > 30 else {})}}) + "\n"
-                    for k in range(1, 41)))
+                with WorldDb(Path(tmp) / name) as db:
+                    for k in range(1, 41):
+                        db.chart_point(250 * k, {"step": 250 * k}, {},
+                                       {"1": {"alive": k}, **({"7": {"alive": 1}} if k > 30 else {})}, None)
                 ones = room.server.get(f"/species_history?run={name}&id=1&points=5")
                 sevens = room.server.get(f"/species_history?run={name}&id=7&points=50")
                 self.assertLessEqual(len(ones), 5)
@@ -153,9 +158,12 @@ class TestTheSpeciesLines(unittest.TestCase):
             finally:
                 room.server.close()
 
-    def test_the_uploader_sends_them(self):
-        from src.upload import WHOLE_FILES
-        self.assertIn("species_history.jsonl", WHOLE_FILES)
+    def test_they_travel_in_the_world_database(self):  # sent to S3 as a copy of it (tests/test_upload.py)
+        with tempfile.TemporaryDirectory() as tmp:
+            with WorldDb(Path(tmp) / "w") as db:
+                db.chart_point(250, {"step": 250}, {}, {"1": {"alive": 3}}, None)
+            worlddb.snapshot(Path(tmp) / "w", Path(tmp) / worlddb.DB_NAME)
+            self.assertEqual(worlddb.species_history(Path(tmp), 1, 5), [{"step": 250, "alive": 3}])
 
 
 if __name__ == "__main__":

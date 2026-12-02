@@ -5,6 +5,7 @@ import json
 import tempfile
 import unittest
 from src import worlddb
+from src.worlddb import WorldDb
 from pathlib import Path
 
 from src.evolve import GENE_TILES, gene_counts
@@ -95,7 +96,7 @@ class TestGeneCounts(unittest.TestCase):
 
 class TestTheGeneLines(unittest.TestCase):
     def lines(self, folder):
-        return [json.loads(line) for line in (Path(folder) / "genes.jsonl").read_text().splitlines()]
+        return worlddb.genes(Path(folder), since=0, points=10 ** 9)  # every chart point's histograms
 
     def test_one_line_per_chart_point(self):
         with tempfile.TemporaryDirectory() as out:
@@ -122,8 +123,9 @@ class TestThePageServerSendsThem(unittest.TestCase):
             room.root, room.server = Path(tmp), Server(Path(tmp))
             try:
                 name = room.running_world()
-                (Path(tmp) / name / "genes.jsonl").write_text(
-                    "".join(json.dumps({"step": 250 * k, "genes": {}}) + "\n" for k in range(1, 41)))
+                with WorldDb(Path(tmp) / name) as db:
+                    for k in range(1, 41):
+                        db.chart_point(250 * k, {"step": 250 * k}, {}, {}, None)
                 lines = room.server.get(f"/genes?run={name}&from=2500&points=5")
                 self.assertLessEqual(len(lines), 5)
                 self.assertTrue(all(line["step"] >= 2500 for line in lines))
@@ -134,9 +136,12 @@ class TestThePageServerSendsThem(unittest.TestCase):
 
 
 class TestTheReportCarriesThem(unittest.TestCase):
-    def test_the_uploader_sends_the_gene_lines(self):
-        from src.upload import WHOLE_FILES
-        self.assertIn("genes.jsonl", WHOLE_FILES)
+    def test_the_gene_lines_travel_in_the_world_database(self):  # sent to S3 as a copy of it (tests/test_upload.py)
+        with tempfile.TemporaryDirectory() as tmp:
+            with WorldDb(Path(tmp) / "w") as db:
+                db.chart_point(250, {"step": 250}, {"size": {"counts": [1] * 20}}, {}, None)
+            worlddb.snapshot(Path(tmp) / "w", Path(tmp) / worlddb.DB_NAME)
+            self.assertEqual(worlddb.genes(Path(tmp), 0, 5), [{"step": 250, "genes": {"size": {"counts": [1] * 20}}}])
 
 
 PAGE = (Path(__file__).resolve().parent.parent / "src" / "viewer.html").read_text(encoding="utf-8")

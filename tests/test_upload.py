@@ -14,7 +14,6 @@ def a_run(runs: Path, name="20261127-094329-1-learning") -> Path:
     folder = runs / name
     (folder / "report").mkdir(parents=True)
     (folder / "report" / "state.jsonl").write_text('{"step": 500}\n')
-    (folder / "species.json").write_text("{}")
     with WorldDb(folder) as db:  # the world's record and its whole history, a row every 250 steps
         db.set_run({"seed": 1, "kind": "learning", "steps": None, "started": "2026-11-27T09:43:29"})
         db.chart_point(250, {"step": 250}, {}, {}, {"species": []})
@@ -34,15 +33,13 @@ class TestUpload(unittest.TestCase):
         name = "20261127-094329-1-learning"
         self.assertIn(["aws", "s3", "sync", str(runs / name / "report"), f"s3://my-bucket/mac/{name}/report", "--exclude", "*.tmp",
                        "--profile", "orr-personal", "--only-show-errors"], aws.commands)
-        self.assertIn(["aws", "s3", "cp", str(runs / name / "species.json"), f"s3://my-bucket/mac/{name}/species.json",
-                       "--profile", "orr-personal", "--only-show-errors"], aws.commands)
         self.assertIn(["aws", "s3", "cp", str(runs / "server.log"), "s3://my-bucket/mac/server.log",
                        "--profile", "orr-personal", "--only-show-errors"], aws.commands)
         sent = [c for c in aws.commands if c[2] == "cp" and c[4] == f"s3://my-bucket/mac/{name}/world.db"]
         self.assertEqual(len(sent), 1)  # the world's database, once (the owner: "just make the code why do i need to
         self.assertNotEqual(sent[0][3], str(runs / name / "world.db"))  # copy anything?"): a consistent copy of it,
         self.assertFalse(Path(sent[0][3]).exists())  # gone once sent
-        self.assertEqual(len(aws.commands), 4)
+        self.assertEqual(len(aws.commands), 3)
         self.assertEqual(Uploader.EVERY, 120.0)  # every 2 minutes
 
     def test_a_failed_upload_is_logged_not_raised(self):

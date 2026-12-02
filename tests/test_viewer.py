@@ -1102,7 +1102,8 @@ class TestControlRoom(unittest.TestCase):
         name = self.running_world()
         book = {"next_id": 3, "species": [{"id": 1, "parent": None, "began": 0, "ended": None, "counts": [[250, 30]]},
                                           {"id": 2, "parent": 1, "began": 250, "ended": None, "counts": [[250, 6]]}]}
-        (self.root / name / "species.json").write_text(json.dumps(book))
+        with WorldDb(self.root / name) as db:
+            db.chart_point(2250, {"step": 2250}, {}, {}, book)
         self.assertEqual(self.server.get(f"/species?run={name}"), book)
         self.assertEqual(self.server.status(f"/species?run={self.running_world('20261123-130000-6-learning')}"), 404)
         self.assertEqual(self.server.status("/species?run=..%2F..%2Felsewhere"), 404)

@@ -34,7 +34,7 @@ from .scoreboard import ROW_KEYS
 from . import worlddb
 from .worlddb import DB_NAME
 from .settings import START, Settings
-from .upload import S3, WHOLE_FILES, ServerLog, Uploader
+from .upload import S3, ServerLog, Uploader
 
 PAGE = Path(__file__).with_name("viewer.html")
 STATIC = Path(__file__).with_name("static")  # three.js and the page's own scripts, served as they are
@@ -89,14 +89,6 @@ def runs(folder: Path, in_s3: Callable[[str], Set[int]] = lambda name: set()) ->
             "seconds": seconds,
         })
     return sorted(found, key=lambda run: run["started"], reverse=True)
-
-
-def _thinned(lines: List[Dict], points: int) -> List[Dict]:
-    """At most `points` of `lines`, evenly picked, the newest always."""
-    if len(lines) <= points:
-        return lines
-    every = len(lines) / points
-    return [lines[len(lines) - 1 - round(k * every)] for k in reversed(range(points))]
 
 
 def knobs() -> Dict:
@@ -284,7 +276,7 @@ class Controls:
             raise Refused(409, f"{name} is on this computer already")
         files = set(s3.names(s3.key(name)) or ())
         steps = s3.steps(name) if f"{SAVES}/" in files else set()
-        went = all(s3.fetch(s3.key(name, file), folder / file) for file in (*WHOLE_FILES, DB_NAME) if file in files)
+        went = DB_NAME not in files or s3.fetch(s3.key(name, DB_NAME), folder / DB_NAME)
         if "report/" in files:
             went = went and s3.sync_down(s3.key(name, "report"), folder / "report")
         if steps:
@@ -313,26 +305,15 @@ class Controls:
         return price(genes, self._world_rules(self._run_folder(body.get("run"))))
 
     def genes(self, name: Optional[str], since: int, points: int) -> List[Dict]:
-        """A world's gene lines (genes.jsonl: the History heatmaps) from step `since` on, at most `points` of them,
-        evenly picked, the newest always; none for a world of before them."""
-        path = self._run_folder(name) / "genes.jsonl"
-        if not path.exists():
-            return []
-        lines = [json.loads(line) for line in path.read_text().splitlines()]
-        return _thinned([line for line in lines if line["step"] >= since], points)
+        """A world's genes at each chart point (the History heatmaps) from step `since` on, at most `points` of them,
+        evenly picked, the newest always."""
+        return worlddb.genes(self._run_folder(name), since, points)
 
     def species_history(self, name: Optional[str], number: str, points: int) -> List[Dict]:
-        """One species' numbers at each chart point it was alive (species_history.jsonl), at most `points` of them,
-        evenly picked, the newest always; none for a world of before them."""
-        path = self._run_folder(name) / "species_history.jsonl"
-        if not path.exists():
-            return []
-        mine = []
-        for line in path.read_text().splitlines():
-            point = json.loads(line)
-            if number in point["species"]:
-                mine.append({"step": point["step"], **point["species"][number]})
-        return _thinned(mine, points)
+        """One species' numbers at each chart point it was alive (only its own rows are read), at most `points` of
+        them, evenly picked, the newest always."""
+        folder = self._run_folder(name)
+        return worlddb.species_history(folder, int(number), points) if number.isdigit() else []
 
     def alive(self, name: Optional[str]) -> bytes:
         """Every living creature of a world (it writes them every few seconds); null before the first list."""
@@ -535,11 +516,11 @@ class Controls:
         self.started[folder.name] = self.launch(command, folder)
 
     def species(self, name: Optional[str]) -> bytes:
-        """A world's tree of species (`species.json`, written at each chart point)."""
-        book = self._run_folder(name) / "species.json"
-        if not book.exists():
+        """A world's tree of species (written at each chart point)."""
+        book = worlddb.species_book(self._run_folder(name))
+        if book is None:
             raise Refused(404, "that world has no tree of species yet")
-        return book.read_bytes()
+        return json.dumps(book).encode("utf-8")
 
     def water(self, name: Optional[str]) -> bytes:
         """The picture of a world's water (`water.png`, written when it starts): its seas, lakes and rivers."""

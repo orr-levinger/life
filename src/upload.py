@@ -6,7 +6,7 @@ local machine. Maybe just for caching").
 this code). A failure (no network, no tool, no profile) is written to the server's log and answered as False or None.
 
 `Uploader`: every `EVERY` seconds, each world's changed parts are sent: its `report/`, `saves/` and `best/` (synced) and
-its `WHOLE_FILES` and a consistent copy of its database `world.db` (copied), and the page server's own log. After its
+a consistent copy of its database `world.db` (every record a page shows; copied), and the page server's own log. After its
 saves are synced, S3's list of them is read, and
 every save but the newest is deleted from the disk if S3 lists it and it has been on the disk for an hour (the owner,
 2026-12-01: "very simple if the file is less then 1 hour old dont delte it": a save fetched for Go back is read by the
@@ -30,8 +30,6 @@ from typing import Callable, Dict, List, Optional, Set, Tuple
 from . import worlddb
 from .worlddb import DB_NAME
 
-WHOLE_FILES = ("species.json", "genes.jsonl", "species_history.jsonl")  # a run's files sent whole: its tree of species and
-# the genes' and species' histories (its record and its charts are in its database, `world.db`, sent as a copy)
 FOLDERS = ("report", "saves", "best")  # a world's folders, synced: its reports, its saves and its best brains
 SAVE_NAME = re.compile(r"^step-(\d{7})\.npz$")  # a save's file name (src/saves.py save_path)
 RECENT = 20000  # S3 keeps every save of a world's last 20,000 steps (the owner, 2026-12-01: fewer old saves, "Yes")
@@ -184,7 +182,7 @@ class Uploader:
         """One world's changed parts sent (every part when `force`), its saves then trimmed; whether all of them
         went."""
         went = True
-        for part in (*FOLDERS, *WHOLE_FILES):
+        for part in FOLDERS:
             path = folder / part
             if not path.exists() or (not force and self._sent.get(str(path)) == self._look(path)):
                 continue

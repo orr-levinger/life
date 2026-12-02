@@ -211,7 +211,7 @@ LOG_GENES = ("learning_speed",)  # spread over tenfold steps (1e-5 to 1e-2): cou
 
 
 def gene_counts(world: World) -> Dict[str, Dict[str, Any]]:
-    """Each gene's distribution among the living (the History heatmaps, one line of genes.jsonl): its lowest and highest
+    """Each gene's distribution among the living (the History heatmaps, a chart point's genes): its lowest and highest
     in the world's rules now, and how many creatures fall in each of GENE_BINS equal steps between them (a value at
     its highest in the last; the learning speed's steps equal on a log scale, "log"). A brain's neurons are its total:
     up to the most in a layer × the most layers."""
@@ -307,9 +307,7 @@ def _resumed_from(args: argparse.Namespace) -> Optional[Dict[str, Any]]:
     elif args.out is None:
         args.out = new_run_folder(Path("runs"), args.seed, args.kind).as_posix()
     return {"run": old_run, "step": header["step"],
-            "history": [row for row in worlddb.rows(old_run) if row["step"] <= header["step"]],
-            "gene_history": _lines_up_to(old_run / "genes.jsonl", header["step"]),
-            "species_history": _lines_up_to(old_run / "species_history.jsonl", header["step"])}
+            "history": [row for row in worlddb.rows(old_run) if row["step"] <= header["step"]]}
 
 
 def run(args: argparse.Namespace) -> Path:
@@ -390,85 +388,74 @@ def _run_in(args: argparse.Namespace, reporter: Reporter, started: float, source
     now_written = -world.rules["now_seconds"]  # when now.json was last written
     alive_written = -world.rules["alive_seconds"]  # when alive.json was last written
 
-    with open(out / "genes.jsonl", "w") as genes_file, open(out / "species_history.jsonl", "w") as species_file:
-        if source is not None:  # the story so far: the old run's lines up to the save (read before these were opened)
-            history = source["history"]
-            genes_file.writelines(line + "\n" for line in source["gene_history"])
-            genes_file.flush()
-            species_file.writelines(line + "\n" for line in source["species_history"])
-            species_file.flush()
-            recent.extend({key: row.get(key) for key in ("step", "population", "energy")} for row in history)
-        for step in itertools.count(world.step_count + 1):
-            if args.steps is not None and step > args.steps:
-                break
-            watched = knobs.control.watched(time.time())
-            r = world.rules  # the runner's numbers too: changed on the Rules page, they apply at once
-            if watched or step % round(r["control_every"]) == 0:  # watched: every step, so Jump out is instant
+    if source is not None:  # Auto's recent rows: the old run's, up to the save
+        recent.extend({key: row.get(key) for key in ("step", "population", "energy")} for row in source["history"])
+    for step in itertools.count(world.step_count + 1):
+        if args.steps is not None and step > args.steps:
+            break
+        watched = knobs.control.watched(time.time())
+        r = world.rules  # the runner's numbers too: changed on the Rules page, they apply at once
+        if watched or step % round(r["control_every"]) == 0:  # watched: every step, so Jump out is instant
+            found = read_control(out)
+            while found is not None and found.paused and not found.stop:  # paused: no step until Continue
+                db.heartbeat()  # still alive: the page keeps a paused world in Live
+                time.sleep(PAUSE_LOOK)
                 found = read_control(out)
-                while found is not None and found.paused and not found.stop:  # paused: no step until Continue
-                    db.heartbeat()  # still alive: the page keeps a paused world in Live
-                    time.sleep(PAUSE_LOOK)
-                    found = read_control(out)
-                if found is not None:
-                    if found.stop:
-                        break
-                    if knobs.take(found, dial, world):
-                        world.set_settings(dial.settings, round(dial.level, 2))
-
-            world.step(board.observe)
-            if knobs.control.watched(time.time()):  # the owner is watching: draw it, then wait (the world is unchanged)
-                write_json(out / "view.json", world_view(world, knobs.control.follow))
-                next_tick = max(next_tick, time.perf_counter()) + 1.0 / knobs.control.watch_speed
-                time.sleep(max(0.0, next_tick - time.perf_counter()))
-
-            if step % NOW_EVERY == 0 and time.perf_counter() - now_written >= r["now_seconds"]:  # it never changes the world
-                write_json(out / "now.json", world_now(world))
-                now_written = time.perf_counter()
-            if step % NOW_EVERY == 0 and time.perf_counter() - alive_written >= r["alive_seconds"]:  # never changes it
-                write_json(out / "alive.json", world_alive(world))
-                alive_written = time.perf_counter()
-
-            exam_every = round(r["exam_every"])
-            if args.species and step % exam_every == 0:  # a measurement only: it never changes the world
-                sample = exam_rng.sample(world.creatures, min(round(r["exam_brains"]), len(world.creatures)))
-                exam_seed = args.seed * 100_000 + step // exam_every
-                exam = run_exam(_exam_brains(world, sample), [c.size for c in sample], exam_seed, r)
-
-            if step % round(r["row_every"]) == 0:
-                for happened in world.species_book.look(world, step):  # the tree of species, at every chart point
-                    reporter.event(step=step, **happened)
-                write_json(out / "species.json", world.species_book.state())
-                row = board.row(world, exam, knobs.control.mode == "manual")
-                exam = None  # each exam appears in exactly one row
-                genes_now = gene_counts(world)  # the heatmaps' column
-                db.chart_point(step, row, genes_now, board.species_now, world.species_book.state())
-                genes_file.write(json.dumps({"step": step, "genes": genes_now}) + "\n")
-                genes_file.flush()
-                species_file.write(json.dumps({"step": step, "species": board.species_now}) + "\n")  # each species'
-                species_file.flush()  # own History
-                print(_format(row), flush=True)
-                since_review.append(row)
-                recent.append(row)
-
-            every = round(world.rules["auto_every"])  # steps between two of Auto's looks
-            if step % every == 0:
-                if args.species and knobs.control.mode == "auto":  # a yardstick world is held at its level
-                    soup = sum(r["newcomers"] for r in since_review) - (first_creatures if step == every else 0)
-                    measured = [row for row in recent if row["step"] > step - r["auto_measure"]]
-                    alive_rate, energy_rate = rates(measured)
-                    before = _knobs_now(dial, world)
-                    made = dial.review(len(world.creatures), alive_rate, energy_rate, soup)
+            if found is not None:
+                if found.stop:
+                    break
+                if knobs.take(found, dial, world):
                     world.set_settings(dial.settings, round(dial.level, 2))
-                    if made:
-                        reporter.event("auto", step=step, nudges=made, level=round(dial.level, 2),
-                                       changes=knob_changes(before, _knobs_now(dial, world)))
-                since_review = []
 
-            if step % round(r["save_every"]) == 0:
-                save()
+        world.step(board.observe)
+        if knobs.control.watched(time.time()):  # the owner is watching: draw it, then wait (the world is unchanged)
+            write_json(out / "view.json", world_view(world, knobs.control.follow))
+            next_tick = max(next_tick, time.perf_counter()) + 1.0 / knobs.control.watch_speed
+            time.sleep(max(0.0, next_tick - time.perf_counter()))
 
-            if step % round(r["report_every"]) == 0:
-                reporter.state(world, dial.level, _knobs_now(dial, world), step)
+        if step % NOW_EVERY == 0 and time.perf_counter() - now_written >= r["now_seconds"]:  # it never changes the world
+            write_json(out / "now.json", world_now(world))
+            now_written = time.perf_counter()
+        if step % NOW_EVERY == 0 and time.perf_counter() - alive_written >= r["alive_seconds"]:  # never changes it
+            write_json(out / "alive.json", world_alive(world))
+            alive_written = time.perf_counter()
+
+        exam_every = round(r["exam_every"])
+        if args.species and step % exam_every == 0:  # a measurement only: it never changes the world
+            sample = exam_rng.sample(world.creatures, min(round(r["exam_brains"]), len(world.creatures)))
+            exam_seed = args.seed * 100_000 + step // exam_every
+            exam = run_exam(_exam_brains(world, sample), [c.size for c in sample], exam_seed, r)
+
+        if step % round(r["row_every"]) == 0:
+            for happened in world.species_book.look(world, step):  # the tree of species, at every chart point
+                reporter.event(step=step, **happened)
+            row = board.row(world, exam, knobs.control.mode == "manual")
+            exam = None  # each exam appears in exactly one row
+            db.chart_point(step, row, gene_counts(world), board.species_now,  # the heatmaps' column, each species'
+                           world.species_book.state())  # own History, and the tree of species
+            print(_format(row), flush=True)
+            since_review.append(row)
+            recent.append(row)
+
+        every = round(world.rules["auto_every"])  # steps between two of Auto's looks
+        if step % every == 0:
+            if args.species and knobs.control.mode == "auto":  # a yardstick world is held at its level
+                soup = sum(r["newcomers"] for r in since_review) - (first_creatures if step == every else 0)
+                measured = [row for row in recent if row["step"] > step - r["auto_measure"]]
+                alive_rate, energy_rate = rates(measured)
+                before = _knobs_now(dial, world)
+                made = dial.review(len(world.creatures), alive_rate, energy_rate, soup)
+                world.set_settings(dial.settings, round(dial.level, 2))
+                if made:
+                    reporter.event("auto", step=step, nudges=made, level=round(dial.level, 2),
+                                   changes=knob_changes(before, _knobs_now(dial, world)))
+            since_review = []
+
+        if step % round(r["save_every"]) == 0:
+            save()
+
+        if step % round(r["report_every"]) == 0:
+            reporter.state(world, dial.level, _knobs_now(dial, world), step)
 
 
     write_json(out / "now.json", world_now(world))  # its last numbers
@@ -510,13 +497,6 @@ def _new_world(args: argparse.Namespace, rules: Dict[str, float]) -> Tuple[World
     for _ in range(round(world.rules["first_creatures"])):
         world.add_newcomer()
     return world, dial
-
-
-def _lines_up_to(path: Path, step: int) -> List[str]:
-    """An old run's lines of a .jsonl history (genes, species) up to `step` (none for a run of before it)."""
-    if not path.exists():
-        return []
-    return [line for line in path.read_text().splitlines() if json.loads(line)["step"] <= step]
 
 
 def main(argv: Optional[Sequence[str]] = None) -> None:

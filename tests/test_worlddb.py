@@ -59,6 +59,12 @@ class TestRoundTrips(unittest.TestCase):
                                                                         {"step": 500, "alive": 10, "energy": 0.4}])
         self.assertEqual(worlddb.species_book(self.folder), book(500))
 
+    def test_a_point_without_a_tree_leaves_the_tree(self):
+        point(self.db, 250)
+        self.db.chart_point(500, {"step": 500}, {}, {}, None)
+        self.assertEqual(worlddb.species_book(self.folder), book(250))
+        self.assertEqual([r["step"] for r in worlddb.rows(self.folder)], [250, 500])
+
     def test_the_report(self):
         self.db.event({"kind": "start", "step": 0, "time": "t0"})
         self.db.event({"kind": "stop", "step": 9, "time": "t1"})

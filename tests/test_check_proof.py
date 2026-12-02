@@ -40,7 +40,7 @@ def write(folder: Path, name: str, rows: List[Dict]) -> Path:
     world = folder / name
     with WorldDb(world) as db:
         for row in rows:
-            db.chart_point(row["step"], row, {}, {}, {"species": []})
+            db.chart_point(row["step"], row, {}, {}, None)  # no tree of species yet
     return world
 
 

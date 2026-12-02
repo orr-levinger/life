@@ -163,13 +163,21 @@ The tests build their hand-made worlds with `WorldDb` instead of writing those f
 
 `species.json`, `genes.jsonl` and `species_history.jsonl` leave `WHOLE_FILES`. `_lines_up_to` is deleted.
 
-- [ ] Step 1: tests first. The routes give the same answers from hand-made databases, and a resumed world carries its
+- [x] Step 1: tests first. The routes give the same answers from hand-made databases, and a resumed world carries its
   parent's species history up to the save. Run them → FAIL.
-- [ ] Step 2: the change. Run the files → `OK`.
-- [ ] Step 3: measure the speed-up, on a hand-made world with 400 chart points × 60 species. Time `/species_history`
+  - Done 2026-12-02: `FAILED (errors=4)`: a chart point with no tree (`None`), `/genes`, `/species_history` and
+    `/species` from hand-made databases.
+- [x] Step 2: the change. Run the files → `OK`.
+  - Done 2026-12-02: `test_viewer`, `test_evolve`, `test_evolve_runs`, `test_history_groups`, `test_performance`,
+    `test_saves`, `test_report`, `test_check_proof`, `test_compare`, `test_upload`, `test_worlddb`: all `exit 0`.
+    `chart_point` takes `book=None` (a point that leaves the tree as it is: the tests' worlds); `WHOLE_FILES` is gone
+    (only the database is sent whole); restore fetches `world.db`.
+- [x] Step 3: measure the speed-up, on a hand-made world with 400 chart points × 60 species. Time `/species_history`
   for one species against the same lines read from a `.jsonl` file the way the old route did. Record both times in
   this plan.
-- [ ] Step 4: commit "Species and gene history in the world's database". Check: `git show --stat HEAD`.
+  - Done 2026-12-02 (`scratchpad/db_t3_measure.py`, best of 5, the same answer): file 17.6 MB read whole 865 ms;
+    the database (20.1 MB) 13.3 ms.
+- [x] Step 4: commit "Species and gene history in the world's database". Check: `git show --stat HEAD`.
 
 ### Task 4: The world's report
 

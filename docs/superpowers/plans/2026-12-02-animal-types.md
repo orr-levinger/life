@@ -63,7 +63,7 @@ type looks like its animal.
 - `export function shapeOf(g) -> {shape numbers}`: the weighted mix, then the spec's nudges. Every gene in `genesOf`
   moves at least one number.
 
-- [ ] Step 1: tests first, in `tests/test_animal_types.py`. They run the module in Node, as `tests/test_tilt.py` does.
+- [x] Step 1: tests first, in `tests/test_animal_types.py`. They run the module in Node, as `tests/test_tilt.py` does.
   For each test creature they use `genesOf(PLAIN)` with a type's point and named genes on top, written as `share(type)`
   below.
   - `test_each_type_is_heaviest_on_its_own_genes`: for all 22 types, the top weight's name is the type's name.
@@ -71,10 +71,15 @@ type looks like its animal.
   - `test_every_gene_moves_the_shape`: for each gene of `genesOf`, the value 0 and the value 1 give different
     `shapeOf` numbers.
   - `test_the_blend_is_smooth`: moving one body gene by 0.01 changes no shape number by more than 0.1.
-- [ ] Step 2: run `python -m unittest tests.test_animal_types`. It must FAIL, with no module.
-- [ ] Step 3: write `src/static/animal_types.js` with the 22 types' first values, from their animals' known
+- [x] Step 2: run `python -m unittest tests.test_animal_types`. It must FAIL, with no module.
+  - Done 2026-12-02: first a test bug (its helper `share` clashed with beasts.js's `share`; renamed `typeGenes`), then
+    `FAILED (failures=4)`: `ERR_MODULE_NOT_FOUND ... animal_types.js`.
+- [x] Step 3: write `src/static/animal_types.js` with the 22 types' first values, from their animals' known
   proportions. Run `python -m unittest tests.test_animal_types`: it must give `OK`.
-- [ ] Step 4: commit "Animal types and their blend". Check: `git show --stat HEAD` shows only the new module, its test
+  - Done 2026-12-02: `Ran 4 tests`, `OK`. The shape numbers also carry `grey` (elephants, rhinos, sharks) and the
+    spec's small marks, which the list above left out though its every-gene rule needs them: `pouch`, `eyeSide`,
+    `eyeSize`, `eyeShine`, `band`, `glow`, `faceMarks`, `knobs`, `lopsided`, `veins`. `SPREAD` starts at 0.4.
+- [x] Step 4: commit "Animal types and their blend". Check: `git show --stat HEAD` shows only the new module, its test
   and this plan.
 
 ### Task 2: Bodies built from the blend

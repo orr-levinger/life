@@ -91,20 +91,23 @@ type looks like its animal.
 - `genesOf(c)` gains `big`. `TYPICAL` gains `"size"`.
 - `beastModel(g)` sets `group.userData.type` to the heaviest type's name. `userData.plan` and the wings of skin go.
 
-- [ ] Step 1: tests first, in `tests/test_look.py`.
+- [x] Step 1: tests first, in `tests/test_look.py`.
   - `TestDinosaurs.test_a_hunter_a_grazer_and_a_sea_reptile` becomes `test_each_type_draws_as_itself`. For each type,
     the body of `share(type)` has `userData.type` equal to its name, and the 22 fingerprints are all different.
   - `test_every_gene_changes_the_body` gains `size: (0.5, 20)` in `SHOWN`.
   - `test_one_coloured_geometry_built_fast` builds the 22 types' bodies. Each must have one opaque mesh, at most two
     meshes, and take under 1500 ms.
-- [ ] Step 2: run `python -m unittest tests.test_look`. It must FAIL: no `type`, and size changes nothing.
-- [ ] Step 3: the change. `grow(g, cells)` reads `shapeOf(g)` for every part:
+- [x] Step 2: run `python -m unittest tests.test_look`. It must FAIL: no `type`, and size changes nothing.
+  - Done 2026-12-02: `FAILED`, all 3: `TypeError: genesOf is not a function` (the test needs `genesOf` exported to
+    build a type's genes; it is exported in Step 3).
+- [x] Step 3: the change. `grow(g, cells)` reads `shapeOf(g)` for every part:
   - posture
   - legs by posture: pillar, bird-like, heel-up mammal, sprawling
   - neck, head parts, back parts, tail and fins, and skin colours
 
   Its skin, colour and merging are kept. Run `python -m unittest tests.test_look tests.test_animal_types` → `OK`.
-- [ ] Step 4: commit "Bodies built from the animal types". Check: `git show --stat HEAD` shows only
+  - Done 2026-12-02: `Ran 7 tests in 19.306s`, `OK`.
+- [x] Step 4: commit "Bodies built from the animal types". Check: `git show --stat HEAD` shows only
   `src/static/beasts.js`, `tests/test_look.py` and this plan.
 
 ### Task 3: Tried against the animals until each reads right

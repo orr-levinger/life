@@ -18,8 +18,11 @@ PLAIN = {"size": 2, "speed": 0.3, "stamina": 0.2, "reserve": 0.3, "armour": 0, "
          "lungs": 0.3, "meat_gut": 0.2, "grass_gut": 0.3, "vision_width": 50, "vision_reach": 8, "eye_pixels": 2, "hearing": 0.3,
          "neurons": 20, "layers": 1, "fear_of_death": 2, "love_of_babies": 2, "kin": 0.05, "learns_from_others": 0.05, "calls": 0,
          "learning_speed": 1e-4, "mutations": 1, "mutation_size": 0.02, "healing": 0}
-KINDS = {"predator": {"meat_gut": 1, "grass_gut": 0}, "herbivore": {"grass_gut": 1, "meat_gut": 0}, "sea": {"gills": 1, "lungs": 0}}
+TYPES = ["T. rex", "Raptor", "Spinosaurus", "Sauropod", "Ankylosaurus", "Stegosaurus", "Triceratops", "Parasaurolophus",
+         "Pachycephalosaurus", "Mosasaur", "Plesiosaur", "Shark", "Grazing fish", "Sea turtle", "Alligator", "Hippo", "Wolf",
+         "Big cat", "Elephant", "Rhino", "Deer", "Bear"]  # src/static/animal_types.js
 SHOWN = {  # each gene the body shows: a low and a high value (the world's own ranges)
+    "size": (0.5, 20),
     "speed": (0, 1), "stamina": (0, 1), "reserve": (0, 1), "armour": (0, 1), "strike": (0, 1), "stealth": (0, 1),
     "gills": (0, 1), "lungs": (0, 1), "meat_gut": (0, 1), "grass_gut": (0, 1), "vision_width": (30, 120),
     "vision_reach": (1, 30), "eye_pixels": (1, 16), "hearing": (0, 4), "neurons": (8, 64), "layers": (1, 3),
@@ -28,16 +31,20 @@ SHOWN = {  # each gene the body shows: a low and a high value (the world's own r
 }
 
 
-def bodies(creatures):
-    """Each creature's body (beasts.js `bodyOf`), summed up: its plan, meshes, triangles, whether colours ride on its
+def bodies(creatures, types=False):
+    """Each creature's body (beasts.js `bodyOf`), or with `types` each named animal type's body on its own genes
+    (src/static/animal_types.js: `genesOf(PLAIN)` with the type's point and named genes on top), summed up: its type, meshes, triangles, whether colours ride on its
     corners, and a fingerprint of its shape and colours."""
     script = f"""
       import {{ register }} from "node:module";
       register("data:text/javascript," + encodeURIComponent({json.dumps(HOOKS)}));
-      const {{ bodyOf }} = await import("/static/beasts.js");
+      const {{ bodyOf, beastModel, genesOf }} = await import("/static/beasts.js");
+      const {{ TYPES }} = await import("/static/animal_types.js");
       const THREE = await import("three");
+      const plain = genesOf({json.dumps(PLAIN)}), types = {json.dumps(types)};
+      const make = (c) => (types ? beastModel({{ ...plain, big: 0, ...TYPES.find((t) => t.name === c).point, ...TYPES.find((t) => t.name === c).named }}) : bodyOf(c));
       const out = {json.dumps(creatures)}.map((c) => {{
-        const started = performance.now(), body = bodyOf(c), ms = performance.now() - started, meshes = [];
+        const started = performance.now(), body = make(c), ms = performance.now() - started, meshes = [];
         body.traverse((o) => {{ if (o.isMesh) meshes.push(o); }});
         let triangles = 0, print = 0, colours = true;
         for (const m of meshes) {{
@@ -48,7 +55,7 @@ def bodies(creatures):
             + (col ? col.getX(i) + 2 * col.getY(i) + 3 * col.getZ(i) : 0);
         }}
         const size = new THREE.Box3().setFromObject(body).getSize(new THREE.Vector3());
-        return {{ plan: body.userData.plan, meshes: meshes.length, tall: size.y / size.x, wide: size.z / size.x, opaque: meshes.filter((m) => !m.material.transparent).length,
+        return {{ type: body.userData.type, meshes: meshes.length, tall: size.y / size.x, wide: size.z / size.x, opaque: meshes.filter((m) => !m.material.transparent).length,
                   triangles, colours, ms, print: Math.round(print * 1000) }};
       }});
       console.log(JSON.stringify(out));"""
@@ -59,13 +66,10 @@ def bodies(creatures):
 
 
 class TestDinosaurs(unittest.TestCase):
-    def test_a_hunter_a_grazer_and_a_sea_reptile(self):
-        got = bodies([{**PLAIN, **genes} for genes in KINDS.values()])
-        self.assertEqual([b["plan"] for b in got], list(KINDS))
-        hunter, grazer, sea = got
-        self.assertGreater(abs(hunter["tall"] - grazer["tall"]) / grazer["tall"], 0.2)  # outlines apart, not one nudged
-        self.assertEqual(len({b["print"] for b in got}), 3)
-        self.assertLess(sea["tall"], grazer["tall"])  # a sea reptile: long and low
+    def test_each_type_draws_as_itself(self):
+        got = bodies(TYPES, types=True)
+        self.assertEqual([b["type"] for b in got], TYPES)
+        self.assertEqual(len({b["print"] for b in got}), len(TYPES))
 
     def test_every_gene_changes_the_body(self):
         cases = [(gene, {**PLAIN, gene: low}, {**PLAIN, gene: high}) for gene, (low, high) in SHOWN.items()]
@@ -76,7 +80,7 @@ class TestDinosaurs(unittest.TestCase):
 
 class TestOneBodyIsCheap(unittest.TestCase):
     def test_one_coloured_geometry_built_fast(self):
-        got = bodies([PLAIN, {**PLAIN, "learns_from_others": 1}, *({**PLAIN, **genes} for genes in KINDS.values())])
+        got = bodies(TYPES, types=True)
         for body in got:
             self.assertTrue(body["colours"], body)  # its colours on its corners: one material for all
             self.assertEqual(body["opaque"], 1, body)

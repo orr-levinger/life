@@ -17,11 +17,9 @@ from __future__ import annotations
 
 import math
 import argparse
-import csv
 import itertools
 import json
 from collections import deque
-import os
 import random
 import time
 import traceback
@@ -40,7 +38,9 @@ from .hall_of_fame import HallOfFame
 from .saves import (SaveError, load_world, random_state, save_header, save_path, save_world,
                     set_random_state)
 from .terrain import make_terrain
-from .scoreboard import ROW_KEYS, Scoreboard, Value, migrate_scoreboard, read_rows
+from .scoreboard import ROW_KEYS, Scoreboard, Value
+from . import worlddb
+from .worlddb import WorldDb
 from .report import Reporter, knob_changes
 from .rules import COST_NAMES, LEARNER_GENES, ROOM_SLOTS, starting_rules
 from .species import CAUSES
@@ -306,8 +306,8 @@ def _resumed_from(args: argparse.Namespace) -> Optional[Dict[str, Any]]:
         args.out = str(old_run)
     elif args.out is None:
         args.out = new_run_folder(Path("runs"), args.seed, args.kind).as_posix()
-    migrate_scoreboard(old_run / "scoreboard.csv")  # a run from before the chase, attacks, senses, values or brain columns
-    return {"run": old_run, "step": header["step"], "history": _history(old_run, header["step"]),
+    return {"run": old_run, "step": header["step"],
+            "history": [row for row in worlddb.rows(old_run) if row["step"] <= header["step"]],
             "gene_history": _lines_up_to(old_run / "genes.jsonl", header["step"]),
             "species_history": _lines_up_to(old_run / "species_history.jsonl", header["step"])}
 
@@ -327,15 +327,29 @@ def _run(args: argparse.Namespace, reporter: Reporter) -> Path:
     source = _resumed_from(args)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    if args.continue_run:  # the same run: its record gains the update
-        record = json.loads((out / "run.json").read_text())
+    db = WorldDb(out)  # the world's records (src/worlddb.py): only the world writes them
+    try:
+        return _run_in(args, reporter, started, source, out, db)
+    finally:
+        db.close()
+
+
+def _run_in(args: argparse.Namespace, reporter: Reporter, started: float, source: Optional[Dict[str, Any]], out: Path,
+            db: WorldDb) -> Path:
+    if args.continue_run:  # the same run: its record gains the update, and it goes on again from the save
+        record = worlddb.run_record(out)
         record["steps"] = args.steps
-        record.setdefault("updates", []).append({"step": source["step"], "at": time.strftime("%Y-%m-%dT%H:%M:%S")})
+        db.set_run(record)
+        db.forget_after(source["step"])
+        db.add_update(source["step"], time.strftime("%Y-%m-%dT%H:%M:%S"))
+        db.set_seconds(None)  # not finished: going on
     else:
         record = {"seed": args.seed, "kind": args.kind, "steps": args.steps, "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
-    if source is not None and not args.continue_run:
-        record["from"] = {"run": source["run"].name, "step": source["step"]}
-    (out / "run.json").write_text(json.dumps(record))  # the run's record, for the viewer's Live and History
+        if source is not None:
+            record["from"] = {"run": source["run"].name, "step": source["step"]}
+        db.set_run(record)  # the run's record, for the viewer's Live and History
+        if source is not None:
+            db.copy_from(source["run"], source["step"])  # the story so far: the old run's rows up to the save
     control = read_control(out)  # the live page may have written it before starting the run
     if control is None:
         control = Control(args.mode, None, False)
@@ -376,20 +390,14 @@ def _run(args: argparse.Namespace, reporter: Reporter) -> Path:
     now_written = -world.rules["now_seconds"]  # when now.json was last written
     alive_written = -world.rules["alive_seconds"]  # when alive.json was last written
 
-    csv_path = out / "scoreboard.csv"
-    with open(csv_path, "w", newline="") as f, open(out / "genes.jsonl", "w") as genes_file, \
-            open(out / "species_history.jsonl", "w") as species_file:
-        writer = csv.DictWriter(f, fieldnames=ROW_KEYS)
-        writer.writeheader()
-        if source is not None:  # the story so far: the old run's rows up to the save (read before this file was opened)
+    with open(out / "genes.jsonl", "w") as genes_file, open(out / "species_history.jsonl", "w") as species_file:
+        if source is not None:  # the story so far: the old run's lines up to the save (read before these were opened)
             history = source["history"]
-            writer.writerows(history)
-            f.flush()
             genes_file.writelines(line + "\n" for line in source["gene_history"])
             genes_file.flush()
             species_file.writelines(line + "\n" for line in source["species_history"])
             species_file.flush()
-            recent.extend({key: _cell(row[key]) for key in ("step", "population", "energy")} for row in history)
+            recent.extend({key: row.get(key) for key in ("step", "population", "energy")} for row in history)
         for step in itertools.count(world.step_count + 1):
             if args.steps is not None and step > args.steps:
                 break
@@ -398,7 +406,7 @@ def _run(args: argparse.Namespace, reporter: Reporter) -> Path:
             if watched or step % round(r["control_every"]) == 0:  # watched: every step, so Jump out is instant
                 found = read_control(out)
                 while found is not None and found.paused and not found.stop:  # paused: no step until Continue
-                    os.utime(csv_path)  # still alive: the page keeps a paused world in Live
+                    db.heartbeat()  # still alive: the page keeps a paused world in Live
                     time.sleep(PAUSE_LOOK)
                     found = read_control(out)
                 if found is not None:
@@ -432,9 +440,9 @@ def _run(args: argparse.Namespace, reporter: Reporter) -> Path:
                 write_json(out / "species.json", world.species_book.state())
                 row = board.row(world, exam, knobs.control.mode == "manual")
                 exam = None  # each exam appears in exactly one row
-                writer.writerow(row)
-                f.flush()
-                genes_file.write(json.dumps({"step": step, "genes": gene_counts(world)}) + "\n")  # the heatmaps' column
+                genes_now = gene_counts(world)  # the heatmaps' column
+                db.chart_point(step, row, genes_now, board.species_now, world.species_book.state())
+                genes_file.write(json.dumps({"step": step, "genes": genes_now}) + "\n")
                 genes_file.flush()
                 species_file.write(json.dumps({"step": step, "species": board.species_now}) + "\n")  # each species'
                 species_file.flush()  # own History
@@ -474,9 +482,9 @@ def _run(args: argparse.Namespace, reporter: Reporter) -> Path:
     best.save(out / "best")  # the brains of the living creatures that have eaten the most
     if world.learner is not None:
         world.learner.close()  # its training's worker, if it has one, ends with the world
-    (out / "time.txt").write_text(f"{time.perf_counter() - started:.1f}\n")  # seconds the run took
+    db.set_seconds(round(time.perf_counter() - started, 1))  # seconds the run took: it has ended
     reporter.event("stop", step=world.step_count, alive=len(world.creatures))
-    return csv_path
+    return out
 
 
 def _knobs_now(dial: Dial, world: World) -> Dict[str, float]:
@@ -504,23 +512,11 @@ def _new_world(args: argparse.Namespace, rules: Dict[str, float]) -> Tuple[World
     return world, dial
 
 
-def _cell(text: str) -> Optional[float]:
-    return None if text == "" else float(text)
-
-
 def _lines_up_to(path: Path, step: int) -> List[str]:
     """An old run's lines of a .jsonl history (genes, species) up to `step` (none for a run of before it)."""
     if not path.exists():
         return []
     return [line for line in path.read_text().splitlines() if json.loads(line)["step"] <= step]
-
-
-def _history(old_run: Path, step: int) -> List[Dict[str, str]]:
-    """The old run's scoreboard rows up to `step`."""
-    rows = read_rows(old_run / "scoreboard.csv")
-    if rows and tuple(rows[0]) != ROW_KEYS:
-        raise SaveError(f"the scoreboard of {old_run} has other columns than this code writes")
-    return [row for row in rows if int(row["step"]) <= step]
 
 
 def main(argv: Optional[Sequence[str]] = None) -> None:

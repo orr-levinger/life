@@ -1,11 +1,10 @@
-import csv
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Dict, List
 
 from src.check_proof import check
-from src.scoreboard import ROW_KEYS
+from src.worlddb import WorldDb
 
 ROWS = 400  # a row every 250 steps: 100,000 steps
 
@@ -25,8 +24,8 @@ def brain_rows(intelligence: float = 2.5, first_intelligence: float = 0.5, wande
             "generation": round(generation_end * (i + 1) / ROWS),
             "bites_per_creature_step": 0.3, "toward_food": toward, "flee": flee, "direction_concentration": 0.1,
             "efficiency": 1.2,
-            "intelligence": (first_intelligence if step <= 10000 else intelligence) if exam else "",
-            "wanderers": wanderers if exam else "",
+            "intelligence": (first_intelligence if step <= 10000 else intelligence) if exam else None,
+            "wanderers": wanderers if exam else None,
             "deaths_hunger": 3, "deaths_attack": 0, "deaths_age": 1,
             "max_food": 200, "food_energy": 30, "food_per_step": 3, "move_cost": 0.5, "step_cost": 0.05,
             "lifespan": 5000, "hunters": int(i >= hunters_at), "manual": 0,
@@ -37,12 +36,12 @@ def brain_rows(intelligence: float = 2.5, first_intelligence: float = 0.5, wande
 
 
 def write(folder: Path, name: str, rows: List[Dict]) -> Path:
-    path = folder / f"{name}.csv"
-    with open(path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=ROW_KEYS)
-        writer.writeheader()
-        writer.writerows(rows)
-    return path
+    """A world called `name` in `folder` whose database holds `rows` (src/worlddb.py); its folder."""
+    world = folder / name
+    with WorldDb(world) as db:
+        for row in rows:
+            db.chart_point(row["step"], row, {}, {}, {"species": []})
+    return world
 
 
 def verdicts(seed_rows: List[List[Dict]]) -> Dict[str, object]:

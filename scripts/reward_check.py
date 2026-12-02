@@ -19,7 +19,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import src.evolve as evolve  # noqa: E402
 import src.world as world_module  # noqa: E402
 from src.saves import save_path  # noqa: E402
-from src.scoreboard import numbers, read_rows  # noqa: E402
+from src import worlddb  # noqa: E402
+from src.scoreboard import numbers  # noqa: E402
 
 LAST = 4000
 
@@ -34,8 +35,7 @@ def copy_of(run: Path, step: int, out: Path) -> Path:
     """The save and what a resume reads beside it, copied into a folder of the check's own; returns the copied save."""
     source = out.with_name(out.name + "-source")
     (source / "saves").mkdir(parents=True)
-    for name in ("run.json", "scoreboard.csv"):
-        shutil.copy2(run / name, source / name)
+    worlddb.snapshot(run, source / worlddb.DB_NAME)
     return Path(shutil.copy2(save_path(run, step), save_path(source, step)))
 
 
@@ -52,7 +52,7 @@ def seeded(seed: int):
 
 
 def report(out: Path, after: int) -> None:
-    rows = [row for row in read_rows(out / "scoreboard.csv") if int(float(row["step"])) > after]
+    rows = [row for row in worlddb.rows(out) if int(float(row["step"])) > after]
     alive = [f"{int(float(r['step'])) // 1000}k:{r['population']}" for r in rows if int(float(r["step"])) % 1000 == 0]
     print("== alive " + " ".join(alive))
     last = [r for r in rows if int(float(r["step"])) > int(float(rows[-1]["step"])) - LAST]

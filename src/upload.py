@@ -6,7 +6,8 @@ local machine. Maybe just for caching").
 this code). A failure (no network, no tool, no profile) is written to the server's log and answered as False or None.
 
 `Uploader`: every `EVERY` seconds, each world's changed parts are sent: its `report/`, `saves/` and `best/` (synced) and
-its `WHOLE_FILES` (copied), and the page server's own log. After its saves are synced, S3's list of them is read, and
+its `WHOLE_FILES` and a consistent copy of its database `world.db` (copied), and the page server's own log. After its
+saves are synced, S3's list of them is read, and
 every save but the newest is deleted from the disk if S3 lists it and it has been on the disk for an hour (the owner,
 2026-12-01: "very simple if the file is less then 1 hour old dont delte it": a save fetched for Go back is read by the
 new world first): the disk keeps only a cache. S3 keeps a world's last `RECENT` steps of saves and the first save of
@@ -18,15 +19,19 @@ trimmed to its last `keep` lines.
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
-WHOLE_FILES = ("species.json", "scoreboard.csv", "run.json", "genes.jsonl", "species_history.jsonl", "time.txt")  # a run's files sent whole: its tree of species, its
-# history (a row every 250 steps, what the page's charts draw), its record and, once it ended, its time (so a restored
-# world is ended, not running)
+from . import worlddb
+from .worlddb import DB_NAME
+
+WHOLE_FILES = ("species.json", "genes.jsonl", "species_history.jsonl")  # a run's files sent whole: its tree of species and
+# the genes' and species' histories (its record and its charts are in its database, `world.db`, sent as a copy)
 FOLDERS = ("report", "saves", "best")  # a world's folders, synced: its reports, its saves and its best brains
 SAVE_NAME = re.compile(r"^step-(\d{7})\.npz$")  # a save's file name (src/saves.py save_path)
 RECENT = 20000  # S3 keeps every save of a world's last 20,000 steps (the owner, 2026-12-01: fewer old saves, "Yes")
@@ -194,7 +199,24 @@ class Uploader:
                     continue
                 look = self._look(path)
             self._sent[str(path)] = look
+        database = folder / DB_NAME
+        look = (worlddb.written(folder),)
+        if database.exists() and (force or self._sent.get(str(database)) != look):
+            sent = self._send_database(folder)
+            went = went and sent
+            if sent:
+                self._sent[str(database)] = look
         return went
+
+    def _send_database(self, folder: Path) -> bool:
+        """The world's database sent as a consistent copy (SQLite's backup, whole even while the world writes)."""
+        place = Path(tempfile.mkdtemp(prefix="world-db-"))
+        try:
+            copy = place / DB_NAME
+            worlddb.snapshot(folder, copy)
+            return self.s3.copy(copy, self.s3.key(folder.name, DB_NAME))
+        finally:
+            shutil.rmtree(place, ignore_errors=True)
 
     def send_all(self, folder: Path) -> bool:
         """Every part of one world sent now (Archive's first step; the caller holds `lock`); True only if every one

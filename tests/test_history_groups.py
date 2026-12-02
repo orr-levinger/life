@@ -4,6 +4,7 @@ import csv
 import json
 import tempfile
 import unittest
+from src import worlddb
 from pathlib import Path
 
 from src.evolve import GENE_TILES, gene_counts
@@ -100,7 +101,7 @@ class TestTheGeneLines(unittest.TestCase):
         with tempfile.TemporaryDirectory() as out:
             quiet_run(["--seed", "4", "--steps", "500", "--species", "instinct", "--out", out])
             lines = self.lines(out)
-            rows = list(csv.DictReader(open(Path(out) / "scoreboard.csv", newline="")))
+            rows = worlddb.rows(Path(out))
         self.assertEqual([line["step"] for line in lines], [int(r["step"]) for r in rows])
         self.assertEqual(set(lines[-1]["genes"]), set(GENE_TILES))
 

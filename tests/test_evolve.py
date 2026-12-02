@@ -5,6 +5,7 @@ import json
 import tempfile
 import time
 import unittest
+from src import worlddb
 from pathlib import Path
 from unittest import mock
 
@@ -32,9 +33,10 @@ def quiet_run(argv):
         return run(parse_args(argv))
 
 
-def read_rows(path: Path):
-    with open(path, newline="") as f:
-        return list(csv.DictReader(f))
+def read_rows(folder: Path):
+    """A world's scoreboard rows from its database (src/worlddb.py), each cell as text the way the old CSV had it
+    (an empty number: "")."""
+    return [{key: "" if value is None else str(value) for key, value in row.items()} for row in worlddb.rows(folder)]
 
 
 def levels(rows):
@@ -91,10 +93,9 @@ class TestEvolve(unittest.TestCase):
     def test_instinct_run_writes_rows(self):
         with tempfile.TemporaryDirectory() as folder:
             path = quiet_run(["--seed", "1", "--steps", "400", "--species", "instinct", "--out", folder])
-            with open(path, newline="") as f:
-                self.assertEqual(tuple(next(csv.reader(f))), ROW_KEYS)
+            self.assertEqual(tuple(worlddb.rows(path)[0]), ROW_KEYS)
             rows = read_rows(path)
-            seconds = float((Path(folder) / "time.txt").read_text())
+            seconds = worlddb.seconds(path)
         self.assertEqual(levels(rows[:1]), [0])
         self.assertGreater(int(rows[0]["newcomers"]), 0)  # the first creatures are newcomers
         for column in EXAM_COLUMNS:
@@ -116,7 +117,7 @@ class TestEvolve(unittest.TestCase):
     def test_run_writes_its_record(self):
         with tempfile.TemporaryDirectory() as folder:
             quiet_run(["--seed", "4", "--steps", "200", "--species", "instinct", "--out", folder])
-            record = json.loads((Path(folder) / "run.json").read_text())
+            record = worlddb.run_record(Path(folder))
             control = read_control(Path(folder))
         self.assertEqual((record["seed"], record["kind"], record["steps"]), (4, "instinct", 200))
         self.assertRegex(record["started"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$")
@@ -136,8 +137,8 @@ class TestEvolve(unittest.TestCase):
 
     def test_same_seed_same_csv(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
-            first = quiet_run(["--seed", "3", "--steps", "200", "--species", "instinct", "--out", a]).read_text()
-            second = quiet_run(["--seed", "3", "--steps", "200", "--species", "instinct", "--out", b]).read_text()
+            first = worlddb.rows(quiet_run(["--seed", "3", "--steps", "200", "--species", "instinct", "--out", a]))
+            second = worlddb.rows(quiet_run(["--seed", "3", "--steps", "200", "--species", "instinct", "--out", b]))
         self.assertEqual(first, second)
 
     def test_auto_looks_every_500_steps(self):
@@ -238,8 +239,8 @@ class TestEvolve(unittest.TestCase):
     def test_stop_ends_a_run_without_a_limit(self):
         with tempfile.TemporaryDirectory() as folder, owner_writes_at(150, Control("auto", None, True)):
             rows = read_rows(quiet_run(["--seed", "1", "--forever", "--species", "instinct", "--out", folder]))
-            record = json.loads((Path(folder) / "run.json").read_text())
-            ended = (Path(folder) / "time.txt").exists(), (Path(folder) / "best").exists()
+            record = worlddb.run_record(Path(folder))
+            ended = worlddb.seconds(Path(folder)) is not None, (Path(folder) / "best").exists()
         self.assertIsNone(record["steps"])
         self.assertEqual([int(row["step"]) for row in rows], [50, 100])
         self.assertEqual(ended, (True, True))

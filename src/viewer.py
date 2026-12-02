@@ -30,7 +30,9 @@ from .evolve import SPECIES
 from .price import price
 from .saves import FIRST_PLANET, FLAT_WORLD, SAVES, SaveError, save_format, save_header, save_path, saves_of
 from .rules import COST_NAMES, EDITABLE_GENES, GENE_MEANS, GROUPS, RULES, check, check_genes, means, starting_rules
-from .scoreboard import OLDER_LAYOUTS, ROW_KEYS, read_rows
+from .scoreboard import ROW_KEYS
+from . import worlddb
+from .worlddb import DB_NAME
 from .settings import START, Settings
 from .upload import S3, WHOLE_FILES, ServerLog, Uploader
 
@@ -63,17 +65,15 @@ def runs(folder: Path, in_s3: Callable[[str], Set[int]] = lambda name: set()) ->
     status: "running" while it keeps writing, "finished" once it has ended, "stopped" when it ended without finishing."""
     found = []
     for run in folder.iterdir():
-        scoreboard, record, timing = run / "scoreboard.csv", run / "run.json", run / "time.txt"
-        if not record.exists():
+        record = worlddb.run_record(run) if run.is_dir() else None  # a world: a folder whose database has its record
+        if record is None:
             continue
-        rows = read_rows(scoreboard) if scoreboard.exists() else []
-        if rows and tuple(rows[0]) not in (ROW_KEYS,) + OLDER_LAYOUTS:
-            continue  # a scoreboard of another design altogether
-        written = (scoreboard if scoreboard.exists() else record).stat().st_mtime
+        seconds = worlddb.seconds(run)
+        written = worlddb.written(run)
         picture = run / "view.json"  # a world watched slowly writes a row seldom but its picture every step
         if picture.exists():
             written = max(written, picture.stat().st_mtime)
-        if timing.exists():
+        if seconds is not None:
             status = "finished"
         elif time.time() - written <= RUNNING_WITHIN:
             status = "running"
@@ -81,13 +81,12 @@ def runs(folder: Path, in_s3: Callable[[str], Set[int]] = lambda name: set()) ->
             status = "stopped"
         control = read_control(run)
         found.append({
-            **json.loads(record.read_text()), "name": run.name, "status": status,
+            **record, "name": run.name, "status": status,
             "mode": control.mode if control is not None else "auto",
             "paused": control.paused if control is not None else False,
             "saves": len(saves_of(run, in_s3(run.name))),  # on the disk and in S3
-            "rows": [{key: _number(row[key]) if key in row else None for key in ROW_KEYS}  # a newer column: empty
-                     for row in rows],
-            "seconds": float(timing.read_text()) if timing.exists() else None,
+            "rows": [{key: row.get(key) for key in ROW_KEYS} for row in worlddb.rows(run)],  # a newer number: None
+            "seconds": seconds,
         })
     return sorted(found, key=lambda run: run["started"], reverse=True)
 
@@ -98,13 +97,6 @@ def _thinned(lines: List[Dict], points: int) -> List[Dict]:
         return lines
     every = len(lines) / points
     return [lines[len(lines) - 1 - round(k * every)] for k in reversed(range(points))]
-
-
-def _number(cell: str) -> Optional[float]:
-    if cell == "":
-        return None
-    value = float(cell)
-    return int(value) if value.is_integer() else value
 
 
 def knobs() -> Dict:
@@ -292,13 +284,13 @@ class Controls:
             raise Refused(409, f"{name} is on this computer already")
         files = set(s3.names(s3.key(name)) or ())
         steps = s3.steps(name) if f"{SAVES}/" in files else set()
-        went = all(s3.fetch(s3.key(name, file), folder / file) for file in WHOLE_FILES if file in files)
+        went = all(s3.fetch(s3.key(name, file), folder / file) for file in (*WHOLE_FILES, DB_NAME) if file in files)
         if "report/" in files:
             went = went and s3.sync_down(s3.key(name, "report"), folder / "report")
         if steps:
             newest = save_path(folder, max(steps))
             went = went and s3.fetch(s3.key(name, SAVES, newest.name), newest)
-        if not went or not (folder / "run.json").exists():
+        if not went or worlddb.run_record(folder) is None:
             shutil.rmtree(folder, ignore_errors=True)
             raise Refused(502, f"{name} not restored: S3 did not give it all (see the server's log)")
         return {"restored": name}
@@ -480,9 +472,10 @@ class Controls:
                 "placing": place["seq"] if "place" in body else None}
 
     def _ended(self, folder: Path, what: str) -> bool:
-        """Waits for the world to save and end (its time.txt); False, said in the log, when it does not in time."""
+        """Waits for the world to save and end (its seconds in its database); False, said in the log, when it does not in
+        time."""
         deadline = time.monotonic() + HANDOVER_WAIT
-        while not (folder / "time.txt").exists():
+        while worlddb.seconds(folder) is None:
             if time.monotonic() > deadline:
                 print(f"{what}: {folder.name} did not end within {HANDOVER_WAIT:.0f} s; nothing was started", flush=True)
                 return False
@@ -531,12 +524,11 @@ class Controls:
         """Update code: waits for the world to save and end, then starts it again from its last save, same run."""
         if not self._ended(folder, "Update code"):
             return
-        save = save_path(folder, saves_of(folder)[-1])
-        (folder / "time.txt").unlink()
+        save = save_path(folder, saves_of(folder)[-1])  # the world, going on, clears its own seconds
         current = read_control(folder)
         write_control(folder, Control(current.mode, current.settings, False, current.watch_until, current.watch_speed,
                                       False, current.hunters, current.rules))  # the owner's rule changes wait on
-        steps = json.loads((folder / "run.json").read_text())["steps"]
+        steps = worlddb.run_record(folder)["steps"]
         length = ["--forever"] if steps is None else ["--steps", str(steps)]
         command = [sys.executable, "-m", "src.evolve", "--resume", str(save.resolve()), "--continue", *length,
                    "--out", str(folder.resolve())]

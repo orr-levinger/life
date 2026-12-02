@@ -120,6 +120,12 @@ class WorldDb:
         finally:
             self._db.execute("DETACH DATABASE old")
 
+    def forget_after(self, step: int) -> None:
+        """A world going on from its own save (Update code): its rows after that step forgotten in every table, as a
+        resumed world keeps its parent's only up to the save."""
+        statements = [(f"DELETE FROM {table} WHERE step > ?", (step,)) for table in STEPPED + ("events", "errors")]
+        self._write(statements)
+
     def heartbeat(self) -> None:
         """Still alive (a paused world writes nothing): the page keeps it in Live."""
         os.utime(self.path)
@@ -208,9 +214,12 @@ def errors(folder: Path) -> List[Dict[str, Any]]:
 
 
 def written(folder: Path) -> float:
-    """When the world last wrote its database (its write-ahead log counts): 0 when it has none."""
-    path = _path(folder)
-    times = [p.stat().st_mtime for p in (path, path.with_name(DB_NAME + "-wal")) if p.exists()]
+    """When the world last wrote its database (its write-ahead log counts while it holds writes; a reader opening the
+    database makes an empty one, which does not): 0 when it has none."""
+    path, log = _path(folder), _path(folder).with_name(DB_NAME + "-wal")
+    times = [path.stat().st_mtime] if path.exists() else []
+    if log.exists() and log.stat().st_size > 0:
+        times.append(log.stat().st_mtime)
     return max(times, default=0.0)
 
 

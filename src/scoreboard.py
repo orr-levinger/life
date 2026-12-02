@@ -82,8 +82,8 @@ def migrate_scoreboard(path: Path) -> bool:
     return True
 
 
-def numbers(rows: List[Dict[str, str]], key: str) -> List[float]:
-    return [float(row[key]) for row in rows if row[key] != ""]
+def numbers(rows: List[Dict], key: str) -> List[float]:
+    return [float(row[key]) for row in rows if row.get(key) not in ("", None)]  # an empty cell: nothing measured
 
 
 def last_steps(rows: List[Dict[str, str]], steps: int) -> List[Dict[str, str]]:

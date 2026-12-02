@@ -1,6 +1,8 @@
 """A world's records in its own database (the owner, 2026-12-02: "we need to store there everything"; SQLite, a file:
 docs/superpowers/specs/2026-12-02-world-database-design.md): src/worlddb.py, written and read back."""
+import os
 import sqlite3
+import time
 import tempfile
 import unittest
 from pathlib import Path
@@ -109,6 +111,17 @@ class TestRoundTrips(unittest.TestCase):
         worlddb.snapshot(self.folder, copy)
         self.assertEqual(worlddb.rows(copy.parent), worlddb.rows(self.folder))
         self.assertEqual(worlddb.run_record(copy.parent), RECORD)
+
+    def test_reading_never_looks_like_writing(self):  # a world silent for an hour is "stopped", even while it is read
+        point(self.db, 250)
+        self.db.close()
+        long_ago = time.time() - 3600
+        for part in self.folder.glob(worlddb.DB_NAME + "*"):
+            os.utime(part, (long_ago, long_ago))
+        worlddb.rows(self.folder)
+        worlddb.snapshot(self.folder, Path(tempfile.mkdtemp()) / worlddb.DB_NAME)
+        self.assertLess(worlddb.written(self.folder), time.time() - 3000)
+        self.db = WorldDb(self.folder)
 
     def test_written_follows_the_writes(self):
         before = worlddb.written(self.folder)

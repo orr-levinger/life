@@ -1,6 +1,6 @@
 """Check the design's proof criteria against the scoreboards of a species' runs (and report the rules' yardstick).
 
-    python -m src.check_proof --brain runs/1-learning/scoreboard.csv ... --rules runs/1-rules-L0/scoreboard.csv ...
+    python -m src.check_proof --brain runs/1-learning ... --rules runs/1-rules-L0 ...
 """
 from __future__ import annotations
 
@@ -9,7 +9,8 @@ from pathlib import Path
 from statistics import mean
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from .scoreboard import last_steps, numbers, read_rows
+from . import worlddb
+from .scoreboard import last_steps, numbers
 
 LEVEL_MIN = 10  # the difficulty Auto must have reached by the end
 SUSTAIN_STEPS = 20000
@@ -93,17 +94,17 @@ def _flees(runs: Runs) -> Verdict:
 def _rules(paths: Sequence[Path]) -> Verdict:
     details = []
     for path in paths:
-        rows = read_rows(path)
+        rows = worlddb.rows(path)
         bites = numbers(rows, "bites_per_creature_step")
         details.append(f"level {rows[-1]['level']}: {mean(bites):.3f} bites per creature-step" if bites
                        else f"{path}: no rows")
     return ("7 rules yardstick", None, "; ".join(details))
 
 
-def check(brain_csvs: Sequence[Path], rules_csvs: Sequence[Path]) -> List[Verdict]:
-    runs = {str(path): read_rows(path) for path in brain_csvs}
+def check(brain_runs: Sequence[Path], rules_runs: Sequence[Path]) -> List[Verdict]:
+    runs = {str(path): worlddb.rows(path) for path in brain_runs}
     return [_harder(runs), _sustains(runs), _generations(runs), _exam_score(runs), _steers(runs), _flees(runs),
-            _rules(rules_csvs)]
+            _rules(rules_runs)]
 
 
 def main(argv: Optional[Sequence[str]] = None) -> None:

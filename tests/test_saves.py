@@ -7,6 +7,7 @@ import random
 import tempfile
 import unittest
 import zipfile
+from src import worlddb
 from dataclasses import replace
 from pathlib import Path
 
@@ -32,9 +33,9 @@ def quiet_run(argv):
         return run(parse_args(argv))
 
 
-def rows_of(path: Path):
-    with open(path, newline="") as f:
-        return list(csv.DictReader(f))
+def rows_of(folder: Path):
+    """A world's scoreboard rows (its database: src/worlddb.py)."""
+    return worlddb.rows(folder)
 
 
 def picture(world):

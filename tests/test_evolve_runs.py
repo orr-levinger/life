@@ -7,6 +7,7 @@ import json
 import tempfile
 import time
 import unittest
+from src import worlddb
 from pathlib import Path
 from unittest import mock
 from src import control as control_module
@@ -28,8 +29,8 @@ class TestEvolveRuns(unittest.TestCase):
 
     def test_same_seed_same_csv_learning(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
-            first = quiet_run(["--seed", "3", "--steps", "200", "--species", "learning", "--out", a]).read_text()
-            second = quiet_run(["--seed", "3", "--steps", "200", "--species", "learning", "--out", b]).read_text()
+            first = worlddb.rows(quiet_run(["--seed", "3", "--steps", "200", "--species", "learning", "--out", a]))
+            second = worlddb.rows(quiet_run(["--seed", "3", "--steps", "200", "--species", "learning", "--out", b]))
         self.assertEqual(first, second)
 
     def test_species_or_policy_is_required(self):
@@ -97,8 +98,8 @@ class TestEvolveRuns(unittest.TestCase):
         argv = ["--seed", "2", "--steps", "100", "--species", "instinct", "--out"]
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b, no_waiting():
             watched(a, speed=30)
-            seen = quiet_run(argv + [a]).read_text()
-            unseen = quiet_run(argv + [b]).read_text()
+            seen = worlddb.rows(quiet_run(argv + [a]))
+            unseen = worlddb.rows(quiet_run(argv + [b]))
         self.assertEqual(seen, unseen)
 
     def test_watch_runs_out_by_itself(self):
@@ -132,13 +133,13 @@ class TestEvolveRuns(unittest.TestCase):
     def test_resume_starts_a_new_world_from_the_save(self):
         with tempfile.TemporaryDirectory() as old, tempfile.TemporaryDirectory() as new:
             quiet_run(["--seed", "3", "--steps", "400", "--species", "instinct", "--out", old])
-            before = (Path(old) / "scoreboard.csv").read_text()
+            before = worlddb.rows(Path(old))
             save = Path(old) / "saves" / "step-0000400.npz"
             rows = read_rows(quiet_run(["--resume", str(save), "--steps", "500", "--mode", "manual", "--out", new]))
-            record = json.loads((Path(new) / "run.json").read_text())
+            record = worlddb.run_record(Path(new))
             control = read_control(Path(new))
-            after = (Path(old) / "scoreboard.csv").read_text()
-            old_rows = read_rows(Path(old) / "scoreboard.csv")
+            after = worlddb.rows(Path(old))
+            old_rows = read_rows(Path(old))
         self.assertEqual((record["seed"], record["kind"], record["steps"]), (3, "instinct", 500))
         self.assertEqual(record["from"], {"run": Path(old).name, "step": 400})
         self.assertEqual([int(r["step"]) for r in rows], [50 * i for i in range(1, 11)])
@@ -192,19 +193,18 @@ class TestEvolveRuns(unittest.TestCase):
         argv = ["--seed", "2", "--steps", "100", "--species", "instinct", "--out"]
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
             with mock.patch.dict(SMALL_WORLD, {"now_seconds": 0.0}):  # every 25 steps
-                with_now = quiet_run(argv + [a]).read_text()
+                with_now = worlddb.rows(quiet_run(argv + [a]))
             with mock.patch("src.evolve.world_now", return_value={}) as asked, mock.patch("src.evolve.write_json"):
-                without = quiet_run(argv + [b]).read_text()  # never looked at, never written
+                without = worlddb.rows(quiet_run(argv + [b]))  # never looked at, never written
         self.assertGreater(asked.call_count, 0)
         self.assertEqual(with_now, without)
 
     def test_update_goes_on_in_the_same_run(self):
         with tempfile.TemporaryDirectory() as folder:
             quiet_run(["--seed", "1", "--steps", "400", "--species", "instinct", "--out", folder])
-            (Path(folder) / "time.txt").unlink()  # the page server does this before handing over
             save = Path(folder) / "saves" / "step-0000400.npz"
             rows = read_rows(quiet_run(["--resume", str(save), "--continue", "--steps", "600", "--out", folder]))
-            record = json.loads((Path(folder) / "run.json").read_text())
+            record = worlddb.run_record(Path(folder))
             folders = [p.name for p in Path(folder).iterdir() if p.is_dir()]
         self.assertEqual([int(r["step"]) for r in rows], [50 * i for i in range(1, 13)])
         self.assertEqual([u["step"] for u in record["updates"]], [400])
@@ -222,10 +222,10 @@ class TestEvolveRuns(unittest.TestCase):
 
     def test_updated_world_is_the_same_world(self):
         with tempfile.TemporaryDirectory() as whole, tempfile.TemporaryDirectory() as updated:
-            straight = (Path(quiet_run(["--seed", "4", "--steps", "600", "--species", "instinct", "--out", whole]))).read_text()
+            straight = worlddb.rows(quiet_run(["--seed", "4", "--steps", "600", "--species", "instinct", "--out", whole]))
             quiet_run(["--seed", "4", "--steps", "400", "--species", "instinct", "--out", updated])
             save = Path(updated) / "saves" / "step-0000400.npz"
-            again = quiet_run(["--resume", str(save), "--continue", "--steps", "600", "--out", updated]).read_text()
+            again = worlddb.rows(quiet_run(["--resume", str(save), "--continue", "--steps", "600", "--out", updated]))
         self.assertEqual(again, straight)
 
     def test_continue_needs_resume(self):

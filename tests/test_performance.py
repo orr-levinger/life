@@ -4,6 +4,7 @@ import csv
 import json
 import tempfile
 import unittest
+from src import worlddb
 from dataclasses import replace
 from pathlib import Path
 
@@ -126,7 +127,7 @@ class TestTheSpeciesLines(unittest.TestCase):
         with tempfile.TemporaryDirectory() as old, tempfile.TemporaryDirectory() as new:
             quiet_run(["--seed", "4", "--steps", "800", "--species", "instinct", "--out", old])
             whole = self.lines(old)
-            rows = list(csv.DictReader(open(Path(old) / "scoreboard.csv", newline="")))
+            rows = worlddb.rows(Path(old))
             quiet_run(["--resume", str(Path(old) / "saves" / "step-0000400.npz"), "--steps", "800", "--out", new])
             resumed = self.lines(new)
         self.assertEqual([line["step"] for line in whole], [int(r["step"]) for r in rows])

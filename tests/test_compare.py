@@ -3,16 +3,17 @@ import unittest
 from pathlib import Path
 
 from src.compare import compare, format_table
+from src.worlddb import WorldDb
 from tests.test_check_proof import ROWS, brain_rows, write
 
 
 def run_folder(root: Path, name: str, rows, seconds=None) -> Path:
-    folder = root / name
-    folder.mkdir()
-    path = write(folder, "scoreboard", rows)
-    if seconds is not None:
-        (folder / "time.txt").write_text(f"{seconds}\n")
-    return path
+    """A world with `rows` and, once ended, the `seconds` it took (its database: src/worlddb.py)."""
+    folder = write(root, name, rows)
+    with WorldDb(folder) as db:
+        db.set_run({"seed": 1, "kind": "learning", "steps": None, "started": "2026-12-02T10:00:00"})
+        db.set_seconds(seconds)
+    return folder
 
 
 class TestCompare(unittest.TestCase):
@@ -47,7 +48,7 @@ class TestCompare(unittest.TestCase):
     def test_missing_values_show_dash(self):
         rows = brain_rows(hunters_at=ROWS)
         for r in rows:
-            r["intelligence"] = r["wanderers"] = ""
+            r["intelligence"] = r["wanderers"] = None
         with tempfile.TemporaryDirectory() as tmp:
             table = compare({"learning": [run_folder(Path(tmp), "1-learning", rows)]})
         row = table[0]

@@ -1,6 +1,6 @@
-"""Compare kinds of runs: one row per name, averaged over its seeds, from the runs' scoreboards.
+"""Compare kinds of runs: one row per name, averaged over its seeds, from the runs' scoreboards (each world's database).
 
-    python -m src.compare --runs learning runs/1-learning/scoreboard.csv ... --runs instinct runs/1-instinct/scoreboard.csv ...
+    python -m src.compare --runs learning runs/1-learning ... --runs instinct runs/1-instinct ...
 """
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ from statistics import mean
 from typing import Dict, List, Optional, Sequence, Union
 
 from .check_proof import EXAMS_COMPARED, TOWARD_FOOD_STEPS
-from .scoreboard import last_steps, numbers, read_rows
+from . import worlddb
+from .scoreboard import last_steps, numbers
 
 Cell = Union[str, int, float, None]
 COLUMNS = ("name", "seeds", "intelligence", "wanderers", "toward_food", "flee", "level", "generation", "minutes")
@@ -21,9 +22,9 @@ def _mean(values: Sequence[Optional[float]]) -> Optional[float]:
     return mean(known) if known else None
 
 
-def _run_minutes(csv_path: Path) -> Optional[float]:
-    timing = csv_path.parent / "time.txt"
-    return float(timing.read_text()) / 60.0 if timing.exists() else None
+def _run_minutes(run: Path) -> Optional[float]:
+    seconds = worlddb.seconds(run)
+    return seconds / 60.0 if seconds is not None else None
 
 
 def compare(runs: Dict[str, Sequence[Path]]) -> List[Dict[str, Cell]]:
@@ -35,7 +36,7 @@ def compare(runs: Dict[str, Sequence[Path]]) -> List[Dict[str, Cell]]:
     for name, paths in runs.items():
         exam, wanderers, toward, flee, levels, generation, minutes = [], [], [], [], [], [], []
         for path in paths:
-            rows = read_rows(path)
+            rows = worlddb.rows(path)
             exam.append(_mean(numbers(rows, "intelligence")[-EXAMS_COMPARED:]))
             wanderers.append(_mean(numbers(rows, "wanderers")[-EXAMS_COMPARED:]))
             toward.append(_mean(numbers(last_steps(rows, TOWARD_FOOD_STEPS), "toward_food")))
@@ -61,8 +62,8 @@ def format_table(table: List[Dict[str, Cell]]) -> str:
 
 def main(argv: Optional[Sequence[str]] = None) -> None:
     parser = argparse.ArgumentParser(description="Compare kinds of runs from their scoreboards.")
-    parser.add_argument("--runs", nargs="+", action="append", required=True, metavar=("NAME", "CSV"),
-                        help="a name followed by its runs' scoreboard.csv files; repeat per name")
+    parser.add_argument("--runs", nargs="+", action="append", required=True, metavar=("NAME", "RUN"),
+                        help="a name followed by its runs' folders; repeat per name")
     args = parser.parse_args(argv)
     print(format_table(compare({name: [Path(p) for p in paths] for name, *paths in args.runs})))
 

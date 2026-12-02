@@ -18,21 +18,29 @@ from src.viewer import make_server, runs
 from src.saves import saves_of
 from src.upload import S3, Uploader
 from tests.fake_aws import FakeAws
+from src.worlddb import DB_NAME, WorldDb
+from src import worlddb
 from tests.test_check_proof import brain_rows, write
 
 
 def run_folder(root: Path, name: str, rows, record=None, seconds=None, last_written_ago: float = 0.0) -> Path:
-    folder = root / name
-    folder.mkdir()
-    scoreboard = write(folder, "scoreboard", rows)
-    if record is not None:
-        (folder / "run.json").write_text(json.dumps(record))
-    if seconds is not None:
-        (folder / "time.txt").write_text(f"{seconds}\n")
+    """A world's folder with its database (src/worlddb.py): its record, its `rows` and, once ended, its `seconds`."""
+    folder = write(root, name, rows)
+    with WorldDb(folder) as db:
+        if record is not None:
+            db.set_run(record)
+        db.set_seconds(seconds)
     if last_written_ago:
         then = time.time() - last_written_ago
-        os.utime(scoreboard, (then, then))
+        for part in folder.glob(DB_NAME + "*"):
+            os.utime(part, (then, then))
     return folder
+
+
+def ended(folder: Path) -> None:
+    """The world has ended: its seconds in its database (the world writes them as it ends)."""
+    with WorldDb(folder) as db:
+        db.set_seconds(1.0)
 
 
 def three_runs(root: Path) -> None:
@@ -42,10 +50,8 @@ def three_runs(root: Path) -> None:
                record={"seed": 2, "kind": "learning", "steps": 30000, "started": "2026-11-23T11:00:00"})
     run_folder(root, "20261123-090000-3-instinct", brain_rows()[:5], last_written_ago=3600,
                record={"seed": 3, "kind": "instinct", "steps": 30000, "started": "2026-11-23T09:00:00"})
-    (root / "charts").mkdir()  # no scoreboard: not a run
-    old = root / "1-evolution"  # a scoreboard of an older design, with other columns: not shown
-    old.mkdir()
-    (old / "scoreboard.csv").write_text("step,level,round\n1000,1,1\n")
+    (root / "charts").mkdir()  # no database: not a run
+    run_folder(root, "1-evolution", brain_rows()[:2])  # a database with no record: not a run
 
 
 class TestViewer(unittest.TestCase):
@@ -62,18 +68,11 @@ class TestViewer(unittest.TestCase):
         self.assertEqual((found[1]["rows"][7]["intelligence"], found[1]["rows"][7]["wanderers"]), (0.5, 1))
         self.assertEqual(first["energy"], 0.6)
 
-    def test_history_shows_older_scoreboards(self):
-        import csv
-        from src.scoreboard import BEFORE_HUNTING
+    def test_history_shows_older_rows(self):
+        """A row written by older code lacks the newer numbers: they come as None."""
         with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp) / "20261123-080000-4-learning"
-            folder.mkdir()
-            (folder / "run.json").write_text(json.dumps({"seed": 4, "kind": "learning", "steps": 1000,
-                                                         "started": "2026-11-23T08:00:00"}))
-            with open(folder / "scoreboard.csv", "w", newline="") as f:
-                writer = csv.DictWriter(f, fieldnames=list(BEFORE_HUNTING))
-                writer.writeheader()
-                writer.writerow({k: "250" if k == "step" else "1" for k in BEFORE_HUNTING})
+            run_folder(Path(tmp), "20261123-080000-4-learning", [{"step": 250, "population": 1}],
+                       record={"seed": 4, "kind": "learning", "steps": 1000, "started": "2026-11-23T08:00:00"})
             found = runs(Path(tmp))
         self.assertEqual([r["seed"] for r in found], [4])  # shown, not dropped
         row = found[0]["rows"][0]
@@ -362,10 +361,8 @@ class TestControlRoom(unittest.TestCase):
         self.assertEqual([(run["name"], run["mode"]) for run in runs(self.root)], [(name, "manual")])
 
     def test_a_world_just_started_is_running_before_its_first_row(self):
-        folder = self.root / "20261123-130000-9-instinct"
-        folder.mkdir()
-        (folder / "run.json").write_text(json.dumps({"seed": 9, "kind": "instinct", "steps": None,
-                                                     "started": "2026-11-23T13:00:00"}))
+        run_folder(self.root, "20261123-130000-9-instinct", [],
+                   record={"seed": 9, "kind": "instinct", "steps": None, "started": "2026-11-23T13:00:00"})
         found = runs(self.root)
         self.assertEqual([(run["status"], run["rows"]) for run in found], [("running", [])])
 
@@ -442,7 +439,7 @@ class TestControlRoom(unittest.TestCase):
             self.assertTrue(read_control(folder).stop)  # it saves as it ends
             time.sleep(0.3)
             self.assertEqual(self.recorder.launched, [])  # never two at once: nothing starts before it has ended
-            (folder / "time.txt").write_text("1.0\n")  # it ended
+            ended(folder)
             for _ in range(100):
                 if self.recorder.launched:
                     break
@@ -453,7 +450,7 @@ class TestControlRoom(unittest.TestCase):
         self.assertIn("--forever", command)
         self.assertNotIn("--continue", command)
         self.assertEqual(read_control(launched_in).mode, "manual")  # the old world's mode
-        self.assertTrue((folder / "time.txt").exists())  # the old world stays ended
+        self.assertEqual(worlddb.seconds(folder), 1.0)  # the old world stays ended
 
     def test_back_to_a_missing_save_is_refused(self):
         name = self.saved_world()
@@ -580,7 +577,7 @@ class TestControlRoom(unittest.TestCase):
     def test_delete_removes_a_world_everywhere(self):
         name = self.stopped_world()
         self.uploader.once()
-        self.assertIn(f"s3://b/mac/{name}/run.json", self.aws.bucket)
+        self.assertIn(f"s3://b/mac/{name}/world.db", self.aws.bucket)
         self.assertEqual(self.server.post("/delete", {"run": name}), (200, {"deleted": name}))
         self.assertFalse((self.root / name).exists())
         self.assertFalse([key for key in self.aws.bucket if f"/{name}/" in key])
@@ -598,8 +595,9 @@ class TestControlRoom(unittest.TestCase):
 
     def test_delete_without_s3_removes_the_disk_only(self):
         name = self.running_world("20261123-100000-5-learning")
-        (self.root / name / "time.txt").write_text("1.0\n")  # it ended
-        os.utime(self.root / name / "scoreboard.csv", (1, 1))
+        ended(self.root / name)
+        for part in (self.root / name).glob(DB_NAME + "*"):
+            os.utime(part, (1, 1))
         self.assertEqual(self.server.post("/delete", {"run": name})[0], 200)
         self.assertFalse((self.root / name).exists())
         self.assertEqual(self.server.post("/archive", {"run": "x"})[0], 400)  # no S3: no Archive
@@ -608,8 +606,7 @@ class TestControlRoom(unittest.TestCase):
         name = self.stopped_world()
         self.assertEqual(self.server.post("/archive", {"run": name}), (200, {"archived": name}))
         self.assertFalse((self.root / name).exists())
-        for part in ("run.json", "scoreboard.csv", "report/state.jsonl", "saves/step-0002000.npz",
-                     "saves/step-0004000.npz"):
+        for part in ("world.db", "report/state.jsonl", "saves/step-0002000.npz", "saves/step-0004000.npz"):
             self.assertIn(f"s3://b/mac/{name}/{part}", self.aws.bucket)
 
     def test_a_failed_send_archives_nothing(self):
@@ -618,7 +615,7 @@ class TestControlRoom(unittest.TestCase):
         status, answer = self.server.post("/archive", {"run": name})
         self.assertEqual(status, 502)
         self.assertIn("not archived", answer["error"])
-        self.assertTrue((self.root / name / "run.json").exists())
+        self.assertTrue((self.root / name / "world.db").exists())
 
     def test_archived_lists_the_worlds_only_in_s3(self):
         name = self.stopped_world()
@@ -634,11 +631,11 @@ class TestControlRoom(unittest.TestCase):
         self.server.post("/archive", {"run": name})
         self.assertEqual(self.server.post("/restore", {"run": name}), (200, {"restored": name}))
         folder = self.root / name
-        for part in ("run.json", "scoreboard.csv", "report/state.jsonl", "saves/step-0004000.npz"):
+        for part in ("world.db", "report/state.jsonl", "saves/step-0004000.npz"):
             self.assertTrue((folder / part).exists(), part)
         self.assertFalse((folder / "saves" / "step-0002000.npz").exists())  # older saves stay in S3 until needed
         self.assertEqual([run["status"] for run in self.server.get("/data") if run["name"] == name], ["finished"])  # as
-        # it was archived (its time.txt went too), not "running" because its files are new
+        # it was archived (its seconds came back in its database), not "running" because its files are new
         self.assertEqual(self.server.post("/restore", {"run": name})[0], 409)  # already on the disk
 
     def test_the_page_deletes_archives_and_restores(self):
@@ -934,7 +931,7 @@ class TestControlRoom(unittest.TestCase):
         self.assertTrue(read_control(folder).stop)  # the world is asked to save and end
         (folder / "saves").mkdir()
         (folder / "saves" / "step-0004321.npz").write_bytes(b"")
-        (folder / "time.txt").write_text("1.0\n")  # it ended
+        ended(folder)
         for _ in range(100):
             if self.recorder.launched:
                 break
@@ -944,7 +941,8 @@ class TestControlRoom(unittest.TestCase):
         self.assertEqual(Path(command[command.index("--resume") + 1]), (folder / "saves" / "step-0004321.npz").resolve())
         self.assertIn("--continue", command)
         self.assertEqual(Path(command[command.index("--out") + 1]), folder.resolve())
-        self.assertFalse((folder / "time.txt").exists())
+        self.assertEqual(worlddb.seconds(folder), 1.0)  # the page server never writes the world's database: the world,
+        # going on, clears its seconds itself
         self.assertFalse(read_control(folder).stop)
 
     def flat_save(self, folder, step):
@@ -992,7 +990,7 @@ class TestControlRoom(unittest.TestCase):
         self.assertEqual(self.server.post("/control", {"run": name, "update": True})[0], 200)
         (folder / "saves").mkdir()
         (folder / "saves" / "step-0004321.npz").write_bytes(b"")
-        (folder / "time.txt").write_text("1.0\n")  # it ended
+        ended(folder)
         for _ in range(100):
             if self.recorder.launched:
                 break
@@ -1395,7 +1393,8 @@ class TestControlRoom(unittest.TestCase):
         name = self.running_world()
         folder = self.root / name
         long_ago = time.time() - 600
-        os.utime(folder / "scoreboard.csv", (long_ago, long_ago))  # its last row: 10 minutes ago
+        for part in folder.glob(DB_NAME + "*"):
+            os.utime(part, (long_ago, long_ago))  # its last row: 10 minutes ago
         (folder / "view.json").write_text("{}")  # but it draws its picture now: it is being watched
         self.assertEqual(self.server.post("/control", {"run": name, "follow": 5})[0], 200)
         self.assertEqual(read_control(folder).follow, 5)

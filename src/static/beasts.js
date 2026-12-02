@@ -119,7 +119,7 @@ function grow(g, cells) {  // the body from its shape numbers (src/static/animal
   const glowC = new THREE.Color().setHSL(0.52 + 0.3 * s.glow, 1, 0.6);
   const mat = (color, extra = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.55, clearcoat: 0.25, ...extra });
   const hornM = mat(0xd8cba8, { roughness: 0.4, clearcoat: 0.5 }), plateM = mat(skinC.clone().lerp(new THREE.Color(0xb0602a), 0.4).multiplyScalar(0.8), { clearcoat: 0.5 });
-  const shellM = mat(skinC.clone().multiplyScalar(0.55), { roughness: 0.35, clearcoat: 0.8 }), toothM = mat(0xf3eedc, { roughness: 0.3 });
+  const shellM = mat(skinC.clone().lerp(new THREE.Color(0x6b5530), 0.6).multiplyScalar(0.8), { roughness: 0.35, clearcoat: 0.8 }), toothM = mat(0xf3eedc, { roughness: 0.3 });
   const finM = mat(skinC.clone().multiplyScalar(0.8), { side: THREE.DoubleSide }), earM = mat(skinC.clone().multiplyScalar(0.9), { side: THREE.DoubleSide });
   const glowM = new THREE.MeshStandardMaterial({ color: glowC, emissive: glowC, emissiveIntensity: 0.4 + 1.2 * s.eyeShine });
   const skinM = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.6, clearcoat: 0.2 });
@@ -142,7 +142,7 @@ function grow(g, cells) {  // the body from its shape numbers (src/static/animal
   // ---- the body: girth, length; standing on its legs, or low in the water
   const R = 0.3 + 0.5 * s.girth, L = 1.1 + 2.4 * s.bodyLen;
   const legL = (0.35 + 2.3 * s.legLen) * (1 - 0.55 * s.sprawl) * (1 - sea) * (0.7 + 0.6 * R);
-  const frontL = legL * (0.8 + 0.35 * s.neckLift);
+  const frontL = legL * (0.65 + 0.6 * s.neckLift);  // a stegosaur's front legs short, a brachiosaur's tall
   const finSize = R * (0.5 + 2.2 * s.finUpright) * s.finUpright, flipperMost = (0.4 + 1.6 * s.flippers) * 1.25 * (0.6 + 0.6 * R) * (s.flippers > 0.05);
   const afloat = Math.max(R * 1.25, 1.15 * finSize + 0.05, R * 0.35 + 0.2 * flipperMost + 0.05);  // a swimmer's fins clear the ground
   const hipY = Math.max(mix(legL * 0.95 + R * 0.55, afloat, sea), R * 1.15) + 0.04;  // its belly never on the ground
@@ -181,9 +181,9 @@ function grow(g, cells) {  // the body from its shape numbers (src/static/animal
     new THREE.Quaternion().setFromUnitVectors(UP, hdir.clone().add(v3(0, -0.4, 0)).normalize()), v3(1, 1, 1).multiplyScalar(0.3 + 0.7 * s.beak));
   for (const side of [-1, 1]) {
     if (s.ears > 0.05) {  // ears: a wolf's upright, an elephant's great flaps
-      const E = hd * (0.25 + 0.5 * s.ears + 1.8 * s.ears ** 3), hang = s.ears * s.ears;
-      add(new THREE.SphereGeometry(1, 14, 10), earM, cranium.clone().add(v3(-hd * 0.35, mix(hd * 0.75 + E * 0.6, hd * 0.05, hang), side * hd * mix(0.5, 1.0, hang))),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(side * 0.25, 0, 0)), v3(E * 0.45, E, E * 0.1));
+      const E = hd * (0.25 + 0.5 * s.ears + 2.6 * s.ears ** 3), hang = s.ears * s.ears;
+      add(new THREE.SphereGeometry(1, 14, 10), earM, cranium.clone().add(v3(-hd * 0.35 - E * 0.35 * hang, mix(hd * 0.75 + E * 0.6, hd * 0.6 - E * 0.6, hang), side * hd * mix(0.5, 1.05, hang))),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(side * mix(0.25, 0.1, hang), 0, 0)), v3(E * mix(0.45, 0.8, hang), E, E * 0.1));
     }
     if (s.browHorns > 0.05) spike(cranium.clone().add(v3(hd * 0.2, hd * 0.75, side * hd * 0.45)), v3(0.9 - 0.8 * s.ears, 1, side * 0.3), skull * 1.1 * s.browHorns, hd * 0.2, hornM, 0.3);
     if (s.tusks > 0.05) spike(tip.clone().add(v3(-snoutLen * 0.35, -snoutR * 0.6, side * snoutR * 0.7)), v3(1, -0.6, side * 0.15), skull * 1.1 * s.tusks, snoutR * 0.3, toothM, -0.6);
@@ -194,8 +194,8 @@ function grow(g, cells) {  // the body from its shape numbers (src/static/animal
     add(new THREE.CircleGeometry(Rf, 24, -Math.PI * 0.55, Math.PI * 1.1), mat(skinC.clone().lerp(new THREE.Color(0xc8603a), 0.4), { side: THREE.DoubleSide }), at,
       new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0.8)));
   }
-  if (s.crest > 0.05) { const C = skull * 1.8 * s.crest; chain([cranium.clone().add(v3(hd * 0.2, hd * 0.6, 0)), cranium.clone().add(v3(-C * 0.5, hd * 0.6 + C * 0.3, 0)), cranium.clone().add(v3(-C, hd * 0.6 + C * 0.4, 0))], [hd * 0.3, hd * 0.27, hd * 0.2], 0.12); }
-  if (s.dome > 0.05) cap(cranium.clone().add(v3(0, hd * 0.55, 0)), cranium.clone().add(v3(0, hd * 0.55, 0)), hd * (0.2 + 0.7 * s.dome), 0, 0.25);
+  if (s.crest > 0.05) { const C = skull * 2.2 * s.crest; chain([browAt.clone().add(v3(0, hd * 0.7, 0)), cranium.clone().add(v3(-C * 0.5, hd * 0.8 + C * 0.2, 0)), cranium.clone().add(v3(-C, hd * 0.9 + C * 0.3, 0))], [hd * 0.45, hd * 0.42, hd * 0.32], 0.12); }  // a tube from the snout back over the head
+  if (s.dome > 0.05) cap(cranium.clone().add(v3(0, hd * 0.55, 0)), cranium.clone().add(v3(0, hd * 0.55, 0)), hd * (0.25 + 0.95 * s.dome), 0, 0.25);
   const trunkLen = Math.min((legL + R) * 0.95 * s.trunk, tip.y - snoutR * 0.35 - 0.05);  // to near the ground, never into it
   if (s.trunk > 0.05 && trunkLen > 0.05) { const T = trunkLen; chain([tip, tip.clone().add(v3(T * 0.15, -T * 0.45, 0)), tip.clone().add(v3(T * 0.2, -T * 0.9, 0)), tip.clone().add(v3(T * 0.35, -T, 0))], [snoutR * 0.9, snoutR * 0.65, snoutR * 0.45, snoutR * 0.35], 0.15); }
   if (s.pouch > 0.05) add(new THREE.SphereGeometry(1, 12, 8), mat(new THREE.Color(0xc8402a).lerp(skinC, 0.3)), hinge.clone().lerp(chin, 0.35).add(v3(0, -hd * 0.45 * s.pouch, 0)), null, v3(1, 0.8, 0.8).multiplyScalar(hd * 0.55 * s.pouch));
@@ -257,8 +257,8 @@ function grow(g, cells) {  // the body from its shape numbers (src/static/animal
     const t = 0.25 + 0.7 * k / 15, h = (0.5 + 3.2 * s.sail) * R * Math.sin(Math.PI * (t - 0.25) / 0.7);
     plate(back(t).add(v3(0, R * 0.8, 0)), h, 0.12 * L, plateM);
   }
-  if (s.shell > 0.05) add(new THREE.SphereGeometry(1, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), shellM, mid.clone().add(v3(0, -R * 0.25, 0)), null,
-    v3(L * 0.6 + R * 0.5, R * 1.55, R * 1.6).multiplyScalar(0.75 + 0.25 * s.shell));  // over the body: never smaller than it
+  if (s.shell > 0.25) add(new THREE.SphereGeometry(1, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), shellM, mid.clone().add(v3(0, -R * 0.25, 0)), null,
+    v3(L * 0.6 + R * 0.5, R * 1.55, R * 1.6).multiplyScalar(0.75 + 0.25 * s.shell));  // over the body: never smaller than it; only a real shell (a little armour is studs)
   if (s.studs > 0.05) for (let row = 0; row < 3; row++) for (let k = 0; k < 10; k++) for (const side of row ? [-1, 1] : [0]) {
     const at = hip.clone().lerp(shoulder, (k + 0.5) / 10), a = row * 0.5;
     spike(at.clone().add(v3(0, R * Math.cos(a) * 0.95, side * R * Math.sin(a) * 0.95)), v3(0, Math.cos(a), side * Math.sin(a)), 0.4 * s.studs * R, 0.05 + 0.1 * s.studs * R, hornM, 0);
@@ -291,9 +291,9 @@ function grow(g, cells) {  // the body from its shape numbers (src/static/animal
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), up = nor.getY(i);
     const c = backC.clone().lerp(bellyC, Math.max(0, -up) * 0.9 + 0.05);
     if (s.pattern > 0.05 && up > -0.3 && Math.sin(x * 4.5 + Math.abs(z) * 1.5) * (s.hue > 0.7 ? Math.sin(y * 5) : 1) > 0.4) c.multiplyScalar(1 - 0.55 * s.pattern);
-    if (s.band > 0.05 && Math.abs(x - shoulder.x) < R * 0.35) c.lerp(paleC, 0.6 * s.band);
+    if (s.band > 0.05 && Math.abs(x - shoulder.x) < R * 0.35) c.lerp(paleC, 0.3 * s.band);
     if (s.faceMarks > 0.05 && x > browAt.x - hd && Math.sin(y * 18) > 0.6) c.lerp(paleC, 0.7 * s.faceMarks);
-    if (s.glow > 0.05 && up > -0.2 && Math.sin(x * 9) * Math.sin(Math.abs(z) * 9 + y * 4) > 0.75) c.lerp(glowC, s.glow);
+    if (s.glow > 0.05 && up > -0.2 && Math.sin(x * 9) * Math.sin(Math.abs(z) * 9 + y * 4) > 0.85) c.lerp(glowC, 0.45 * s.glow);
     if (s.veins > 0.05 && Math.abs(Math.sin(x * 3 + Math.sin(y * 5) + Math.abs(z) * 2)) < 0.06) c.lerp(glowC, s.veins);
     col.set([c.r, c.g, c.b], i * 3);
   }
@@ -315,7 +315,7 @@ export function beastModel(g, cells = CELLS) {
     for (const name of Object.keys(geo.attributes)) if (name !== "position" && name !== "normal" && name !== "color") geo.deleteAttribute(name);
     if (!geo.attributes.normal) geo.computeVertexNormals();
     if (!geo.attributes.color) {
-      const c = o.material.emissive && o.material.emissiveIntensity > 0.5 ? o.material.color.clone().multiplyScalar(1.3) : o.material.color;
+      const c = o.material.emissive && o.material.emissive.getHex() !== 0 && o.material.emissiveIntensity > 0.5 ? o.material.color.clone().multiplyScalar(1.3) : o.material.color;  // brighter only for a glowing part (not every material's black emissive)
       const rgb = new Float32Array(geo.attributes.position.count * 3);
       for (let i = 0; i < rgb.length; i += 3) rgb.set([c.r, c.g, c.b], i);
       geo.setAttribute("color", new THREE.BufferAttribute(rgb, 3));

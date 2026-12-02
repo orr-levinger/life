@@ -146,6 +146,8 @@ is biologically sound."
     eyes 0.29–0.32 sunk, lowest −0.020 to 0.154, feet 0, head ≥ 0.03.
 - [x] Step 4: the gallery also shows 24 random genomes. They are looked at for anything a check misses: limbs off the
   body, parts crossing, a face that does not read. The fix goes into Step 3's code, and the test is rerun.
+  - Done 2026-12-02 (seed 7): every mix stands, its eyes show, its limbs are on its body; sea-and-land mixes look like
+    seals. The love glow and the kin band are too strong: softened in Task 3.
 - [x] Step 5: commit "Sound bodies for any genes". Check: `git show --stat HEAD` shows only `src/static/beasts.js`,
   `tests/test_look.py` and this plan.
 
@@ -156,14 +158,33 @@ the gallery shows in the builder); a gallery page in the scratchpad (not in the 
 
 - [x] Step 1: the gallery page. It is served from the scratchpad, with `/static/` pointing at this worktree's
   `src/static`. It shows the 22 types' bodies from `share(type)`, each with its name, plus a tiny and a huge creature.
-- [ ] Step 2: for each type, look at its animal's encyclopedia page in the browser and at its body in the gallery.
+- [x] Step 2: for each type, look at its animal's encyclopedia page in the browser and at its body in the gallery.
   Correct its numbers until the body shows the animal's marks: outline, posture, neck, head, horns or fins, tail.
   Write one line per type in this plan: what was changed. Rerun
   `python -m unittest tests.test_animal_types tests.test_look` → `OK` after each round.
-- [ ] Step 3: the Make page and a species card in a half-size world on this worktree's server. Each body draws.
+  - Done 2026-12-02: 5 rounds; each round's tests `OK`. Pages: Tyrannosaurus, Velociraptor, Spinosaurus,
+    Brachiosaurus, Ankylosaurus, Stegosaurus, Triceratops, Parasaurolophus, Pachycephalosaurus, Mosasaurus,
+    Plesiosauria, Great white shark, Parrotfish, Sea turtle, American alligator, Hippopotamus, Wolf, Leopard, African
+    elephant, White rhinoceros, Red deer, Brown bear.
+    - The builder, for all: front legs by `neckLift` (0.65–1.25 of the hind: a stegosaur's short, a brachiosaur's tall);
+      a shell its own horn-brown and drawn only above 0.25 (a little armour is studs); parts were all brightened as if
+      glowing (fixed); the love glow and kin band softened.
+    - T. rex: as first set. Raptor: as first set. Spinosaurus: as first set. Sauropod: as first set.
+    - Ankylosaurus: legs 0.3, head 0.45 on a short neck (its head showed). Stegosaurus: legs 0.55, neck lift 0 (front low,
+      hips high).
+    - Triceratops: neck lift 0.25. Parasaurolophus: two legs 0.75, tail 0.85, head 0.55, crest a thick tube from snout
+      back over the head (it read as an antelope's horn). Pachycephalosaurus: dome bigger in the builder.
+    - Mosasaur, Plesiosaur, Shark, Grazing fish, Alligator: as first set. Sea turtle: its shell now shows (colour fix).
+    - Hippo: neck lift 0.45, tusks 0.15. Wolf: teeth 0.25, snout 0.55, ears 0.45 (few teeth, not a crocodile's row).
+      Big cat: teeth 0.3, head deeper 0.7, snout 0.15.
+    - Elephant: neck lift 0.55, girth 0.95, legs 0.75; ears great hanging flaps (the builder). Rhino: neck lift 0.45.
+      Deer: legs 0.8. Bear: neck lift 0.45, head 0.6, deeper 0.65, girth 0.75, legs 0.5, ears 0.35, teeth 0.05.
+- [x] Step 3: the Make page and a species card in a half-size world on this worktree's server. Each body draws.
   Screenshot.
-- [ ] Step 4: send the owner the gallery screenshots (SendUserFile). Close the browser pane and stop the server.
-- [ ] Step 5: commit "Animal types tried against their animals". Check: `git show --stat HEAD` shows only
+  - Done 2026-12-02 (port 8771, `planet_radius` 18.5, `first_creatures` 100): Make draws its body; the Species page's
+    tree, list and card draw the species' body; no console error from the bodies.
+- [x] Step 4: send the owner the gallery screenshots (SendUserFile). Close the browser pane and stop the server.
+- [x] Step 5: commit "Animal types tried against their animals". Check: `git show --stat HEAD` shows only
   `src/static/animal_types.js`, `src/static/beasts.js` and this plan.
 
 ### Task 4: All tests, pushed

@@ -110,12 +110,46 @@ type looks like its animal.
 - [x] Step 4: commit "Bodies built from the animal types". Check: `git show --stat HEAD` shows only
   `src/static/beasts.js`, `tests/test_look.py` and this plan.
 
+### Task 2b: Sound bodies for any genes (amended 2026-12-02, awaiting the owner's yes)
+
+The owner, 2026-12-02, after the first gallery: "play with the genes, change and validate that the look doesn't become
+too weird, or like the eyes are disappearing because I saw this happens. We should always like make sure that the shape
+is biologically sound."
+
+**Files:** `src/static/beasts.js`; test `tests/test_look.py`.
+
+**Interfaces:** `beastModel(g)` sets `group.userData.checks`, measured on the skeleton before the skin is meshed:
+- `eyes`: how far each eye's centre lies inside the skin, as a share of the eye's radius (the most buried eye);
+- `lowest`: the lowest point of the body, in the body's own units;
+- `feet`: the highest foot's height when the creature has legs (0 when it has none);
+- `head`: the lowest point of the head.
+
+- [ ] Step 1: tests first, in `tests/test_look.py`: `test_any_genes_make_a_sound_body`. 200 random genomes (fixed seed,
+  every gene drawn across its world range), plus each type's genes, built at a coarse skin. For every body:
+  - the eyes show: `checks.eyes ≤ 0.5` (no eye more than half sunk in the skin);
+  - nothing below the ground: `checks.lowest ≥ −0.02`;
+  - the feet stand on it: `checks.feet ≤ 0.1`;
+  - the head off the ground: `checks.head ≥ 0`.
+- [ ] Step 2: run `python -m unittest tests.test_look` → FAIL, naming genomes that break a check.
+- [ ] Step 3: the fixes in `beasts.js`:
+  - eyes set on the skin's surface;
+  - the shell outside the body;
+  - ears set by kind (upright, or hanging flaps);
+  - few teeth for a little `teeth`;
+  - and whatever Step 2 names.
+
+  Run `python -m unittest tests.test_look tests.test_animal_types` → `OK`.
+- [ ] Step 4: the gallery also shows 24 random genomes. They are looked at for anything a check misses: limbs off the
+  body, parts crossing, a face that does not read. The fix goes into Step 3's code, and the test is rerun.
+- [ ] Step 5: commit "Sound bodies for any genes". Check: `git show --stat HEAD` shows only `src/static/beasts.js`,
+  `tests/test_look.py` and this plan.
+
 ### Task 3: Tried against the animals until each reads right
 
-**Files:** `src/static/animal_types.js` (only its numbers and `SPREAD`); a gallery page in the scratchpad (not in the
-repository).
+**Files:** `src/static/animal_types.js` (its numbers and `SPREAD`), `src/static/beasts.js` (amended 2026-12-02: faults
+the gallery shows in the builder); a gallery page in the scratchpad (not in the repository).
 
-- [ ] Step 1: the gallery page. It is served from the scratchpad, with `/static/` pointing at this worktree's
+- [x] Step 1: the gallery page. It is served from the scratchpad, with `/static/` pointing at this worktree's
   `src/static`. It shows the 22 types' bodies from `share(type)`, each with its name, plus a tiny and a huge creature.
 - [ ] Step 2: for each type, look at its animal's encyclopedia page in the browser and at its body in the gallery.
   Correct its numbers until the body shows the animal's marks: outline, posture, neck, head, horns or fins, tail.
@@ -125,7 +159,7 @@ repository).
   Screenshot.
 - [ ] Step 4: send the owner the gallery screenshots (SendUserFile). Close the browser pane and stop the server.
 - [ ] Step 5: commit "Animal types tried against their animals". Check: `git show --stat HEAD` shows only
-  `src/static/animal_types.js` and this plan.
+  `src/static/animal_types.js`, `src/static/beasts.js` and this plan.
 
 ### Task 4: All tests, pushed
 
@@ -142,6 +176,7 @@ repository).
 | 1 | Each type heaviest on its genes; smooth; every gene moves the shape | `python -m unittest tests.test_animal_types` | `OK`, after a FAIL in Task 1 Step 2 |
 | 2 | Bodies drawn by type; every gene, size included, changes the body; cheap | `python -m unittest tests.test_look` | `OK`, after a FAIL in Task 2 Step 2 |
 | 3 | Each type looks like its animal | Task 3's gallery, one line per type in this plan | 22 lines; screenshots sent to the owner |
+| 3b | Any genes make a sound body | `python -m unittest tests.test_look` (Task 2b) | `OK`, after a FAIL naming the broken genomes |
 | 4 | Screens still draw | Task 3 Step 3 screenshots | Make and a species card show bodies |
 | 5 | Nothing else broken | `python scripts/run_tests.py`, slow files alone | every file `ok` |
 | 6 | Pushed | `git log origin/master -1` | Task 3's commit |

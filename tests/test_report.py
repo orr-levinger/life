@@ -1,20 +1,16 @@
-"""A world reports its state, events and errors to a small report/ folder (the owner, 2026-11-27: "every 500 steps,
-report the state of the game ... any errors, any important events, just report back")."""
+"""A world reports its state, events and errors in its database (the owner, 2026-11-27: "every 500 steps, report the
+state of the game ... any errors, any important events, just report back"; 2026-12-02: everything in the database)."""
 import contextlib
 import io
-import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from src.evolve import parse_args, run
+from src import worlddb
 from src.report import Reporter, knob_changes
 from tests.helpers import NO_FOOD, SMALL_WORLD, add, make_world, small_world
-
-
-def lines(path: Path):
-    return [json.loads(line) for line in path.read_text().splitlines()]
 
 
 def quiet_run(argv):
@@ -26,8 +22,8 @@ class TestReport(unittest.TestCase):
     def test_a_run_writes_its_state_every_500_steps(self):  # every report_every steps (the test world: 100)
         with tempfile.TemporaryDirectory() as folder:
             quiet_run(["--seed", "2", "--steps", "200", "--species", "instinct", "--out", folder])
-            state = lines(Path(folder) / "report" / "state.jsonl")
-            events = lines(Path(folder) / "report" / "events.jsonl")
+            state = worlddb.states(Path(folder))
+            events = worlddb.events(Path(folder))
         self.assertEqual([s["step"] for s in state], [100, 200])
         self.assertEqual(SMALL_WORLD["report_every"], 100.0)
         for name in ("alive", "species_alive", "species_ever", "generation", "smart", "to_food", "deaths", "level",
@@ -52,17 +48,18 @@ class TestReport(unittest.TestCase):
             with mock.patch("src.world.World.step", side_effect=RuntimeError("a bug in the world")):
                 with self.assertRaises(RuntimeError):
                     quiet_run(["--seed", "2", "--steps", "50", "--species", "instinct", "--out", folder])
-            errors = lines(Path(folder) / "report" / "errors.jsonl")
+            errors = worlddb.errors(Path(folder))
         self.assertIn("RuntimeError: a bug in the world", errors[-1]["traceback"])
         self.assertIn("Traceback", errors[-1]["traceback"])
 
-    def test_the_files_are_trimmed(self):
+    def test_every_event_is_kept(self):  # a database row costs little: nothing is dropped (the old files kept 1,000)
         with tempfile.TemporaryDirectory() as folder:
             reporter = Reporter(Path(folder))
             for k in range(1005):
                 reporter.event("auto", step=k)
-            events = lines(Path(folder) / "report" / "events.jsonl")
-        self.assertEqual((len(events), events[0]["step"], events[-1]["step"]), (1000, 5, 1004))
+            events = worlddb.events(Path(folder))
+        self.assertEqual((len(events), events[0]["step"], events[-1]["step"]), (1005, 0, 1004))
+        self.assertFalse((Path(folder) / "report").exists())
 
 
 if __name__ == "__main__":

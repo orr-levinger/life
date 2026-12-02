@@ -262,8 +262,8 @@ class Controls:
         return {"s3": True, "worlds": worlds}
 
     def restore(self, body: Dict) -> Dict:
-        """An archived world back on the disk: its record, its statistics, its reports and its newest save (older
-        saves are fetched when needed)."""
+        """An archived world back on the disk: its database (its record, charts, species and report) and its newest
+        save (older saves are fetched when needed)."""
         s3 = self._with_s3("Restore").s3
         name = body.get("run")
         listed = s3.worlds()
@@ -277,8 +277,6 @@ class Controls:
         files = set(s3.names(s3.key(name)) or ())
         steps = s3.steps(name) if f"{SAVES}/" in files else set()
         went = DB_NAME not in files or s3.fetch(s3.key(name, DB_NAME), folder / DB_NAME)
-        if "report/" in files:
-            went = went and s3.sync_down(s3.key(name, "report"), folder / "report")
         if steps:
             newest = save_path(folder, max(steps))
             went = went and s3.fetch(s3.key(name, SAVES, newest.name), newest)

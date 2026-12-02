@@ -1,7 +1,6 @@
 """The owner makes a creature and places it (the owner, 2026-11-27: "play with genes and see how the creature will look
 like and spawn it if I wish in map where ever I click"): where it was placed, with exactly the genes given, and one of
 three brains: a new one, the smartest's or a chosen creature's ("All 3 options")."""
-import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +10,7 @@ import numpy as np
 from src.control import Control
 from src.evolve import _Knobs, world_now
 from src.learner import Learner
+from src import worlddb
 from src.report import Reporter
 from src.rules import ROOM_SLOTS
 from src.species import FIRST, MIN_SPENT
@@ -101,7 +101,7 @@ class TestPlace(unittest.TestCase):
             knobs = _Knobs(control, reporter)
             knobs.take(control, None, w)
             knobs.take(control, None, w)  # read again: placed once
-            events = [json.loads(line) for line in (Path(tmp) / "report" / "events.jsonl").read_text().splitlines()]
+            events = worlddb.events(Path(tmp))
         self.assertEqual(len(w.creatures), 2)
         placed = world_now(w)["placed"]
         self.assertEqual((placed["seq"], placed["id"]), (5, w.creatures[-1].id))

@@ -5,7 +5,7 @@ local machine. Maybe just for caching").
 `S3`: the one place the AWS command-line tool runs (`aws s3 ...` with the owner's profile, which holds the keys, never
 this code). A failure (no network, no tool, no profile) is written to the server's log and answered as False or None.
 
-`Uploader`: every `EVERY` seconds, each world's changed parts are sent: its `report/`, `saves/` and `best/` (synced) and
+`Uploader`: every `EVERY` seconds, each world's changed parts are sent: its `saves/` and `best/` (synced) and
 a consistent copy of its database `world.db` (every record a page shows; copied), and the page server's own log. After its
 saves are synced, S3's list of them is read, and
 every save but the newest is deleted from the disk if S3 lists it and it has been on the disk for an hour (the owner,
@@ -30,7 +30,7 @@ from typing import Callable, Dict, List, Optional, Set, Tuple
 from . import worlddb
 from .worlddb import DB_NAME
 
-FOLDERS = ("report", "saves", "best")  # a world's folders, synced: its reports, its saves and its best brains
+FOLDERS = ("saves", "best")  # a world's folders, synced: its saves and its best brains
 SAVE_NAME = re.compile(r"^step-(\d{7})\.npz$")  # a save's file name (src/saves.py save_path)
 RECENT = 20000  # S3 keeps every save of a world's last 20,000 steps (the owner, 2026-12-01: fewer old saves, "Yes")
 OLD_EVERY = 10000  # and, before those, the first save of each 10,000 steps
@@ -100,9 +100,6 @@ class S3:
 
     def sync(self, local: Path, key: str) -> bool:
         return self._aws("sync", str(local), key, "--exclude", "*.tmp") is not None  # a save being written is not sent
-
-    def sync_down(self, key: str, local: Path) -> bool:
-        return self._aws("sync", key, str(local)) is not None
 
     def copy(self, local: Path, key: str) -> bool:
         return self._aws("cp", str(local), key) is not None

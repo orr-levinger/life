@@ -187,10 +187,15 @@ The tests build their hand-made worlds with `WorldDb` instead of writing those f
 `Reporter` writes `event`, `state` and `error` through the world's `WorldDb` and keeps everything; `_append` and the
 keep limits go. `report` leaves `FOLDERS`. `docs/mac-reports.md` says how a report is read from `world.db` in S3.
 
-- [ ] Step 1: tests first. Events, states and errors are read back with `events`, `states` and `errors`, and a placed
+- [x] Step 1: tests first. Events, states and errors are read back with `events`, `states` and `errors`, and a placed
   creature's event is there. Run → FAIL.
-- [ ] Step 2: the change. Run → `OK`.
-- [ ] Step 3: commit "The world's report in its database". Check: `git show --stat HEAD`.
+  - Done 2026-12-02: `test_report`, `test_place`: `FAILED (failures=2, errors=2)`.
+- [x] Step 2: the change. Run → `OK`.
+  - Done 2026-12-02: `test_report`, `test_place`, `test_upload`, `test_viewer`, `test_evolve`, `test_worlddb`,
+    `test_history_groups`, `test_performance` `exit 0`; `test_evolve_runs` once its Update-code test no longer expects a
+    `report/` folder, `OK`. Also: restore fetches only `world.db` and the newest save; `S3.sync_down` and the fake
+    `aws`'s download sync went with their last user.
+- [x] Step 3: commit "The world's report in its database". Check: `git show --stat HEAD`.
 
 ### Task 5: The next world's rules
 

@@ -35,13 +35,6 @@ class FakeAws:
         verb, *rest = words
         if verb in self.fail:
             return Done(1, stderr=f"{verb} failed")
-        if verb == "sync" and rest[0].startswith("s3://"):  # down: the bucket's files under the key, to the disk
-            prefix, local = rest[0].rstrip("/") + "/", Path(rest[1])
-            for key, data in self.bucket.items():
-                if key.startswith(prefix):
-                    (local / key[len(prefix):]).parent.mkdir(parents=True, exist_ok=True)
-                    (local / key[len(prefix):]).write_bytes(data)
-            return Done()
         if verb == "sync":
             local, key = Path(rest[0]), rest[1].rstrip("/")
             for path in local.rglob("*"):

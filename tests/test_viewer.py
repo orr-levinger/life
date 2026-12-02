@@ -563,8 +563,8 @@ class TestControlRoom(unittest.TestCase):
                    record={"seed": 5, "kind": "learning", "steps": None, "started": "2026-11-23T11:00:00"},
                    seconds=12.0)
         folder = self.root / name
-        (folder / "report").mkdir()
-        (folder / "report" / "state.jsonl").write_text('{"step": 4000}\n')
+        with WorldDb(folder) as db:
+            db.state({"step": 4000, "time": "2026-11-23T11:30:00"})
         (folder / "saves").mkdir()
         for step in (2000, 4000):
             (folder / "saves" / f"step-{step:07d}.npz").write_bytes(b"save %d" % step)
@@ -606,7 +606,7 @@ class TestControlRoom(unittest.TestCase):
         name = self.stopped_world()
         self.assertEqual(self.server.post("/archive", {"run": name}), (200, {"archived": name}))
         self.assertFalse((self.root / name).exists())
-        for part in ("world.db", "report/state.jsonl", "saves/step-0002000.npz", "saves/step-0004000.npz"):
+        for part in ("world.db", "saves/step-0002000.npz", "saves/step-0004000.npz"):
             self.assertIn(f"s3://b/mac/{name}/{part}", self.aws.bucket)
 
     def test_a_failed_send_archives_nothing(self):
@@ -631,7 +631,7 @@ class TestControlRoom(unittest.TestCase):
         self.server.post("/archive", {"run": name})
         self.assertEqual(self.server.post("/restore", {"run": name}), (200, {"restored": name}))
         folder = self.root / name
-        for part in ("world.db", "report/state.jsonl", "saves/step-0004000.npz"):
+        for part in ("world.db", "saves/step-0004000.npz"):
             self.assertTrue((folder / part).exists(), part)
         self.assertFalse((folder / "saves" / "step-0002000.npz").exists())  # older saves stay in S3 until needed
         self.assertEqual([run["status"] for run in self.server.get("/data") if run["name"] == name], ["finished"])  # as

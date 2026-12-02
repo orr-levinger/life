@@ -1,17 +1,14 @@
 """A world's report (the owner, 2026-11-27: "every 500 steps, report the state of the game ... any errors, any important
-events, just report back"): a small `report/` folder in its run's folder, rewritten in place and trimmed so it never
-grows, for the owner's Mac to copy to their S3 bucket (src/upload.py) and Claude to read.
+events, just report back"), kept whole in the world's database (src/worlddb.py; 2026-12-02: everything in the database),
+which the owner's Mac copies to their S3 bucket (src/upload.py) for Claude to read:
 
-- `state.jsonl`: a line every `report_every` steps: how many alive, the species, the deepest generation, how smart,
-  the deaths since the last line, Auto's level, every knob and cost, the brain sizes (the last `STATE_KEEP`).
-- `events.jsonl`: starts, resumes, updates and stops; species splitting off and ending; Auto's nudges (the last
-  `EVENTS_KEEP`).
-- `errors.jsonl`: every error in the world with its traceback (the last `ERRORS_KEEP`).
+- `state`: a row every `report_every` steps: how many alive, the species, the deepest generation, how smart, the deaths
+  since the last row, Auto's level, every knob and cost, the brain sizes.
+- `events`: starts, resumes, updates and stops; species splitting off and ending; Auto's nudges; placed creatures.
+- `errors`: every error in the world with its traceback.
 """
 from __future__ import annotations
 
-import json
-import os
 import time
 from pathlib import Path
 from typing import Any, Dict, Mapping
@@ -19,8 +16,8 @@ from typing import Any, Dict, Mapping
 import numpy as np
 
 from .rules import COST_NAMES
+from .worlddb import WorldDb
 
-STATE_KEEP, EVENTS_KEEP, ERRORS_KEEP = 500, 1000, 100
 MIN_SPENT = 5.0  # a creature's earned ÷ spent counts once it has spent this much (as the page shows it)
 
 
@@ -35,24 +32,20 @@ def knob_changes(before: Mapping[str, float], after: Mapping[str, float]) -> Dic
 
 class Reporter:
     def __init__(self, run_folder: Path) -> None:
-        self.folder = Path(run_folder) / "report"
+        self.folder = Path(run_folder)
         self._deaths_seen: Dict[str, int] = {}
 
-    def _append(self, name: str, record: Dict[str, Any], keep: int) -> None:
-        """One line more in `name`, the oldest dropped past `keep` (written whole to a temporary file, then renamed)."""
-        self.folder.mkdir(parents=True, exist_ok=True)
-        path = self.folder / name
-        old = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
-        kept = (old + [json.dumps(record)])[-keep:]
-        temporary = path.with_suffix(".tmp")
-        temporary.write_text("\n".join(kept) + "\n", encoding="utf-8")
-        os.replace(temporary, path)
+    def _write(self, table: str, record: Dict[str, Any]) -> None:
+        """One row more in the world's database (opened for it: an error is written even after the world closed its
+        own connection)."""
+        with WorldDb(self.folder) as db:
+            getattr(db, table)(record)
 
     def event(self, kind: str, **what: Any) -> None:
-        self._append("events.jsonl", {"kind": kind, **what, "time": _now()}, EVENTS_KEEP)
+        self._write("event", {"kind": kind, **what, "time": _now()})
 
     def error(self, step: int, traceback: str) -> None:
-        self._append("errors.jsonl", {"step": step, "traceback": traceback, "time": _now()}, ERRORS_KEEP)
+        self._write("error", {"step": step, "traceback": traceback, "time": _now()})
 
     def state(self, world: Any, level: float, knobs: Mapping[str, float], step: int) -> None:
         """The world now, as one line."""
@@ -63,7 +56,7 @@ class Reporter:
         self._deaths_seen = dict(world.deaths)
         book = world.species_book
         thinking = [c for c in alive if c.layers]
-        self._append("state.jsonl", {
+        self._write("state", {
             "step": step, "time": _now(), "alive": len(alive),
             "species_alive": len({c.species for c in alive}), "species_ever": len(book.species),
             "generation": max((c.generation for c in alive), default=0),
@@ -74,4 +67,4 @@ class Reporter:
             "costs": {name: round(float(world.rules[name]), 6) for name in COST_NAMES},
             "neurons": round(float(np.mean([c.neurons for c in thinking])), 1) if thinking else None,
             "layers": round(float(np.mean([c.layers for c in thinking])), 2) if thinking else None,
-        }, STATE_KEEP)
+        })

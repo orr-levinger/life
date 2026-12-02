@@ -222,11 +222,14 @@ keep limits go. `report` leaves `FOLDERS`. `docs/mac-reports.md` says how a repo
 
 The command prints one line per world.
 
-- [ ] Step 1: tests first, with a hand-made folder of today's files (an old scoreboard layout included) and the fake
+- [x] Step 1: tests first, with a hand-made folder of today's files (an old scoreboard layout included) and the fake
   `aws`. Each converted world has every record, and the routes answer the same as the files did. The disk's old files
   go, and S3's old files stay. Run → FAIL.
-- [ ] Step 2: write the command. Run → `OK`.
-- [ ] Step 3: run it on the owner's memory world copied to this box
+  - Done 2026-12-02: `FAILED (errors=1)`: `No module named 'src.convert_to_db'`.
+- [x] Step 2: write the command. Run → `OK`.
+  - Done 2026-12-02: `Ran 7 tests`, `OK` (also: a running world stays running, a converted world and a folder that is
+    no world are left alone, the next world's rules move to `control.db`, an archived world converts once).
+- [x] Step 3: run it on the owner's memory world copied to this box
   (`runs/species_check/20261130-120425-1-memory`). Then open its pages on this worktree's server (port 8772) and take a
   screenshot of each:
   - Live and History charts;
@@ -234,7 +237,14 @@ The command prints one line per world.
   - the Species page with a species card.
 
   Record the species card's history time, before (the old route, on the files) and after.
-- [ ] Step 4: commit "Existing worlds convert to their database". Check: `git show --stat HEAD`.
+  - Done 2026-12-02: `20261130-120425-1-memory: converted`; its database 33.5 MB, 637 chart rows, 432 species.
+    Species 88's history: the old route on the 24.5 MB file 345 ms, the database 19.8 ms, the same 200 points. On port
+    8772: Live's charts (difficulty, alive, species, births, deaths, food) and the gene charts draw from it (`/genes`
+    41 points × 31 genes); `/species` 432 species in 55 ms, `/species_history` 20 ms; the Species page lists 432 and
+    species 88's card draws its body and its history (steps 23,250 to 159,250). History lists ended worlds only, and
+    this copy has no end time (the Mac's world was running when copied): shown in Live, as before. The Species page
+    still freezes while it builds 432 bodies (the living-tree plan's fix, not this one). Pane closed, server stopped.
+- [x] Step 4: commit "Existing worlds convert to their database". Check: `git show --stat HEAD`.
 
 ### Task 7: All tests, pushed
 

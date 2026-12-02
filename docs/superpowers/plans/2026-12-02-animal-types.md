@@ -110,7 +110,7 @@ type looks like its animal.
 - [x] Step 4: commit "Bodies built from the animal types". Check: `git show --stat HEAD` shows only
   `src/static/beasts.js`, `tests/test_look.py` and this plan.
 
-### Task 2b: Sound bodies for any genes (amended 2026-12-02, awaiting the owner's yes)
+### Task 2b: Sound bodies for any genes (amended 2026-12-02; approved by the owner: "Yes")
 
 The owner, 2026-12-02, after the first gallery: "play with the genes, change and validate that the look doesn't become
 too weird, or like the eyes are disappearing because I saw this happens. We should always like make sure that the shape
@@ -124,14 +124,16 @@ is biologically sound."
 - `feet`: the highest foot's height when the creature has legs (0 when it has none);
 - `head`: the lowest point of the head.
 
-- [ ] Step 1: tests first, in `tests/test_look.py`: `test_any_genes_make_a_sound_body`. 200 random genomes (fixed seed,
+- [x] Step 1: tests first, in `tests/test_look.py`: `test_any_genes_make_a_sound_body`. 200 random genomes (fixed seed,
   every gene drawn across its world range), plus each type's genes, built at a coarse skin. For every body:
   - the eyes show: `checks.eyes ≤ 0.5` (no eye more than half sunk in the skin);
   - nothing below the ground: `checks.lowest ≥ −0.02`;
   - the feet stand on it: `checks.feet ≤ 0.1`;
   - the head off the ground: `checks.head ≥ 0`.
-- [ ] Step 2: run `python -m unittest tests.test_look` → FAIL, naming genomes that break a check.
-- [ ] Step 3: the fixes in `beasts.js`:
+- [x] Step 2: run `python -m unittest tests.test_look` → FAIL, naming genomes that break a check.
+  - Done 2026-12-02: `FAILED (failures=1)`: `222 of 222 bodies are not sound` (no body had its checks yet, so no
+    single genome was named before the fix).
+- [x] Step 3: the fixes in `beasts.js`:
   - eyes set on the skin's surface;
   - the shell outside the body;
   - ears set by kind (upright, or hanging flaps);
@@ -139,9 +141,12 @@ is biologically sound."
   - and whatever Step 2 names.
 
   Run `python -m unittest tests.test_look tests.test_animal_types` → `OK`.
-- [ ] Step 4: the gallery also shows 24 random genomes. They are looked at for anything a check misses: limbs off the
+  - Done 2026-12-02: also the body kept off the ground (belly, tail, fins, flippers, head, trunk), feet standing on it,
+    and the lowest point read before the body is placed (it read 0 for every body before). `OK`. Over the 222 bodies:
+    eyes 0.29–0.32 sunk, lowest −0.020 to 0.154, feet 0, head ≥ 0.03.
+- [x] Step 4: the gallery also shows 24 random genomes. They are looked at for anything a check misses: limbs off the
   body, parts crossing, a face that does not read. The fix goes into Step 3's code, and the test is rerun.
-- [ ] Step 5: commit "Sound bodies for any genes". Check: `git show --stat HEAD` shows only `src/static/beasts.js`,
+- [x] Step 5: commit "Sound bodies for any genes". Check: `git show --stat HEAD` shows only `src/static/beasts.js`,
   `tests/test_look.py` and this plan.
 
 ### Task 3: Tried against the animals until each reads right

@@ -49,6 +49,14 @@ const UP = v3(0, 1, 0);
 
 // ---------- smooth flesh: tapered capsules joined smoothly, meshed and softened
 function smin(a, b, k) { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; }
+function fieldAt(caps, p) {  // how far p is outside the skin (below 0: inside it), as `flesh` meshes it
+  let d = 1e9;
+  for (const c of caps) {
+    const b = c.b.clone().sub(c.a), u = clamp01(p.clone().sub(c.a).dot(b) / (b.lengthSq() || 1e-6));
+    d = smin(d, p.distanceTo(c.a.clone().addScaledVector(b, u)) - mix(c.r1, c.r2, u), c.k);
+  }
+  return d;
+}
 function flesh(caps, cells) {
   const lo = v3(Infinity, Infinity, Infinity), hi = v3(-Infinity, -Infinity, -Infinity);
   for (const c of caps) { const r = Math.max(c.r1, c.r2) + 0.3; lo.min(c.a.clone().subScalar(r)).min(c.b.clone().subScalar(r)); hi.max(c.a.clone().addScalar(r)).max(c.b.clone().addScalar(r)); }
@@ -135,8 +143,10 @@ function grow(g, cells) {  // the body from its shape numbers (src/static/animal
   const R = 0.3 + 0.5 * s.girth, L = 1.1 + 2.4 * s.bodyLen;
   const legL = (0.35 + 2.3 * s.legLen) * (1 - 0.55 * s.sprawl) * (1 - sea) * (0.7 + 0.6 * R);
   const frontL = legL * (0.8 + 0.35 * s.neckLift);
-  const hipY = mix(legL * 0.95 + R * 0.55, R * 1.25, sea) + 0.04;
-  const shoulderY = mix(mix(frontL * 0.95 + R * 0.6, hipY + 0.1 * L, biped), hipY, sea);
+  const finSize = R * (0.5 + 2.2 * s.finUpright) * s.finUpright, flipperMost = (0.4 + 1.6 * s.flippers) * 1.25 * (0.6 + 0.6 * R) * (s.flippers > 0.05);
+  const afloat = Math.max(R * 1.25, 1.15 * finSize + 0.05, R * 0.35 + 0.2 * flipperMost + 0.05);  // a swimmer's fins clear the ground
+  const hipY = Math.max(mix(legL * 0.95 + R * 0.55, afloat, sea), R * 1.15) + 0.04;  // its belly never on the ground
+  const shoulderY = Math.max(mix(mix(frontL * 0.95 + R * 0.6, hipY + 0.1 * L, biped), hipY, sea), R * 0.95 + 0.04);
   const hip = v3(0, hipY, 0), shoulder = v3(L, shoulderY, 0), mid = hip.clone().lerp(shoulder, 0.5).add(v3(0, 0.1 * R, 0));
   chain([hip.clone().add(v3(-0.25 * R, 0, 0)), hip, mid, shoulder], [R * 0.8, R, R * 1.05, R * mix(0.9, 0.7, biped)], 0.5);
 
@@ -152,13 +162,15 @@ function grow(g, cells) {  // the body from its shape numbers (src/static/animal
   const down = 0.2 + 0.35 * s.beak * (1 - s.neckLen) - 0.15 * s.noLegs, hdir = v3(Math.cos(-down), Math.sin(-down), 0);
   const cranium = n2.clone().addScaledVector(hdir, hd * 0.4), snoutLen = skull * (0.35 + 1.1 * s.snout), snoutR = hd * mix(0.75, 0.3, s.snout);
   const browAt = cranium.clone().addScaledVector(hdir, skull * 0.25), tip = browAt.clone().addScaledVector(hdir, snoutLen);
+  cranium.y = Math.max(cranium.y, hd + 0.03); browAt.y = Math.max(browAt.y, hd * 0.85 + 0.03); tip.y = Math.max(tip.y, snoutR + 0.03);  // the head off the ground
   cap(cranium, browAt, hd, hd * 0.9, 0.15);
   cap(browAt, tip, hd * 0.85, snoutR, 0.12);
-  const open = 0.06 + 0.3 * s.teeth, jawLen = skull * 0.25 + snoutLen * 0.95;
+  const open = 0.04 + 0.32 * s.teeth * s.teeth, jawLen = skull * 0.25 + snoutLen * 0.95;
   const hinge = cranium.clone().add(v3(0, -hd * 0.55, 0)), chin = hinge.clone().add(v3(Math.cos(-down - open) * jawLen, Math.sin(-down - open) * jawLen, 0));
+  chin.y = Math.max(chin.y, snoutR * 0.6 + 0.03);
   cap(hinge, chin, hd * 0.5, snoutR * 0.6, 0.06);
   if (s.teeth > 0.05) {
-    const nT = Math.round(4 + 10 * s.teeth), tl = (0.05 + 0.25 * s.teeth) * hd * 1.4;
+    const nT = Math.round(2 + 12 * s.teeth * s.teeth), tl = (0.05 + 0.25 * s.teeth) * hd * 1.4;
     for (let k = 0; k < nT; k++) for (const side of [-1, 1]) {
       const t = 0.1 + (0.85 * (k + 0.5)) / nT, z = side * mix(hd * 0.7, snoutR * 0.8, t);
       spike(browAt.clone().lerp(tip, t).add(v3(0, -mix(hd, snoutR, t) * 0.7, z)), v3(-0.15, -1, 0), tl * (k % 3 === 1 ? 1.3 : 1), tl * 0.22, toothM, -0.3);
@@ -167,15 +179,11 @@ function grow(g, cells) {  // the body from its shape numbers (src/static/animal
   }
   if (s.beak > 0.05) add(new THREE.ConeGeometry(snoutR * 1.05, snoutR * 1.6, 12), hornM, tip.clone().addScaledVector(hdir, snoutR * 0.4),
     new THREE.Quaternion().setFromUnitVectors(UP, hdir.clone().add(v3(0, -0.4, 0)).normalize()), v3(1, 1, 1).multiplyScalar(0.3 + 0.7 * s.beak));
-  const eyeR = hd * (0.12 + 0.22 * s.eyeSize);
   for (const side of [-1, 1]) {
-    const e = cranium.clone().addScaledVector(hdir, skull * 0.2).add(v3(0, hd * 0.45, side * hd * mix(0.6, 0.9, s.eyeSide)));
-    add(new THREE.SphereGeometry(eyeR, 14, 10), mat(0x111111, { roughness: 0.05, clearcoat: 1 }), e);
-    add(new THREE.SphereGeometry(eyeR * 0.45, 10, 8), glowM, e.clone().add(v3(eyeR * 0.6 * (1.3 - s.eyeSide), eyeR * 0.15, side * eyeR * 0.6 * s.eyeSide)));
     if (s.ears > 0.05) {  // ears: a wolf's upright, an elephant's great flaps
-      const E = hd * (0.25 + 2.4 * s.ears * s.ears);
-      add(new THREE.SphereGeometry(1, 14, 10), earM, cranium.clone().add(v3(-hd * 0.3, hd * (0.55 - 0.5 * s.ears), side * hd * (0.7 + 0.2 * s.ears))),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(side * mix(0.2, 1.35, s.ears), 0, 0)), v3(E * 0.45, E, E * 0.1));
+      const E = hd * (0.25 + 0.5 * s.ears + 1.8 * s.ears ** 3), hang = s.ears * s.ears;
+      add(new THREE.SphereGeometry(1, 14, 10), earM, cranium.clone().add(v3(-hd * 0.35, mix(hd * 0.75 + E * 0.6, hd * 0.05, hang), side * hd * mix(0.5, 1.0, hang))),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(side * 0.25, 0, 0)), v3(E * 0.45, E, E * 0.1));
     }
     if (s.browHorns > 0.05) spike(cranium.clone().add(v3(hd * 0.2, hd * 0.75, side * hd * 0.45)), v3(0.9 - 0.8 * s.ears, 1, side * 0.3), skull * 1.1 * s.browHorns, hd * 0.2, hornM, 0.3);
     if (s.tusks > 0.05) spike(tip.clone().add(v3(-snoutLen * 0.35, -snoutR * 0.6, side * snoutR * 0.7)), v3(1, -0.6, side * 0.15), skull * 1.1 * s.tusks, snoutR * 0.3, toothM, -0.6);
@@ -188,29 +196,34 @@ function grow(g, cells) {  // the body from its shape numbers (src/static/animal
   }
   if (s.crest > 0.05) { const C = skull * 1.8 * s.crest; chain([cranium.clone().add(v3(hd * 0.2, hd * 0.6, 0)), cranium.clone().add(v3(-C * 0.5, hd * 0.6 + C * 0.3, 0)), cranium.clone().add(v3(-C, hd * 0.6 + C * 0.4, 0))], [hd * 0.3, hd * 0.27, hd * 0.2], 0.12); }
   if (s.dome > 0.05) cap(cranium.clone().add(v3(0, hd * 0.55, 0)), cranium.clone().add(v3(0, hd * 0.55, 0)), hd * (0.2 + 0.7 * s.dome), 0, 0.25);
-  if (s.trunk > 0.05) { const T = (legL + R) * 0.95 * s.trunk; chain([tip, tip.clone().add(v3(T * 0.15, -T * 0.45, 0)), tip.clone().add(v3(T * 0.2, -T * 0.9, 0)), tip.clone().add(v3(T * 0.35, -T, 0))], [snoutR * 0.9, snoutR * 0.65, snoutR * 0.45, snoutR * 0.35], 0.15); }
+  const trunkLen = Math.min((legL + R) * 0.95 * s.trunk, tip.y - snoutR * 0.35 - 0.05);  // to near the ground, never into it
+  if (s.trunk > 0.05 && trunkLen > 0.05) { const T = trunkLen; chain([tip, tip.clone().add(v3(T * 0.15, -T * 0.45, 0)), tip.clone().add(v3(T * 0.2, -T * 0.9, 0)), tip.clone().add(v3(T * 0.35, -T, 0))], [snoutR * 0.9, snoutR * 0.65, snoutR * 0.45, snoutR * 0.35], 0.15); }
   if (s.pouch > 0.05) add(new THREE.SphereGeometry(1, 12, 8), mat(new THREE.Color(0xc8402a).lerp(skinC, 0.3)), hinge.clone().lerp(chin, 0.35).add(v3(0, -hd * 0.45 * s.pouch, 0)), null, v3(1, 0.8, 0.8).multiplyScalar(hd * 0.55 * s.pouch));
 
   // ---- the tail: its length, carried up (a biped's), hanging (a mammal's) or straight (a fish's); club, spikes, fins
   const tailLen = (0.15 + 3.6 * s.tailLen) * (0.7 + 0.5 * R);
   const sag = 0.12 * biped - 0.35 * (1 - biped) * (1 - sea) * s.heelUp;
   const t1 = hip.clone().add(v3(-tailLen * 0.35, sag * tailLen * 0.3, 0)), t2 = hip.clone().add(v3(-tailLen * 0.7, sag * tailLen * 0.6, 0)), t3 = hip.clone().add(v3(-tailLen, sag * tailLen * 0.8, 0));
-  for (const t of [t1, t2, t3]) t.y = Math.max(t.y, 0.06);  // a tail lies on the ground, never under it
+  const clubR = s.tailClub > 0.05 ? R * (0.15 + 0.55 * s.tailClub) : 0;
+  [[t1, R * 0.45], [t2, R * 0.22], [t3, Math.max(0.03 + 0.05 * R, clubR, 1.15 * finSize)]].forEach(([t, r]) => { t.y = Math.max(t.y, r + 0.03); });  // a tail on the ground, never under it
   chain([hip.clone().add(v3(-0.25 * R, 0, 0)), t1, t2, t3], [R * 0.75, R * 0.45, R * 0.22, 0.03 + 0.05 * R], 0.3);
-  if (s.tailClub > 0.05) { const r = R * (0.15 + 0.55 * s.tailClub); for (const z of [-0.6, 0, 0.6]) cap(t3.clone().add(v3(-r * 0.3, 0, z * r)), t3.clone().add(v3(-r * 0.3, 0, z * r)), r * (z ? 0.7 : 1), 0, 0.12); }
+  if (s.tailClub > 0.05) { const r = clubR; for (const z of [-0.6, 0, 0.6]) cap(t3.clone().add(v3(-r * 0.3, 0, z * r)), t3.clone().add(v3(-r * 0.3, 0, z * r)), r * (z ? 0.7 : 1), 0, 0.12); }
   if (s.tailSpikes > 0.05) for (let k = 0; k < 2; k++) for (const side of [-1, 1]) spike(t2.clone().lerp(t3, 0.55 + 0.3 * k).add(v3(0, R * 0.1, 0)), v3(-0.4, 0.9, side * 0.9), (0.3 + 1.3 * s.tailSpikes) * R, 0.04 + 0.08 * R, hornM, 0.15);
   fin(t3, R * (0.5 + 2.2 * s.finUpright) * s.finUpright, true);
   fin(t3, R * (0.5 + 2.2 * s.flukeFlat) * s.flukeFlat, false);
 
   // ---- legs by posture: pillars (heel down), a mammal's or a bird's (heel up), sprawling (an alligator's); a biped's
   // front legs become short arms; claws by teeth
+  const feet = [];  // each standing foot's lowest point
   const leg = (rootAt, Lg, side, front) => {
     if (Lg < 0.05) return;
     const heel = s.heelUp, out = s.sprawl, thick = Math.max(0.06, R * (0.22 + 0.33 * s.legThick) * (front ? mix(1, 0.5, biped) : 1));
     const top = rootAt.clone().add(v3(0, -R * 0.3, side * R * 0.6));
     const knee = top.clone().add(v3((front ? -0.1 : 0.2) * heel * Lg, -0.45 * Lg * (1 - 0.8 * out), side * Lg * 0.55 * out));
-    const ankle = v3(knee.x + (front ? 0.05 : -0.3 * heel) * Lg, Lg * (0.06 + 0.26 * heel) * (1 - 0.5 * out), knee.z + side * Lg * 0.1 * out);
-    const foot = v3(ankle.x + Lg * (0.1 + 0.08 * heel), 0.04, ankle.z);
+    const rKnee = thick * mix(0.9, 0.65, heel), rAnkle = thick * mix(0.85, 0.45, heel), rFoot = thick * mix(0.9, 0.4, heel);
+    knee.y = Math.max(knee.y, rKnee + 0.03);
+    const ankle = v3(knee.x + (front ? 0.05 : -0.3 * heel) * Lg, Math.max(Lg * (0.06 + 0.26 * heel) * (1 - 0.5 * out), rAnkle + 0.02), knee.z + side * Lg * 0.1 * out);
+    const foot = v3(ankle.x + Lg * (0.1 + 0.08 * heel), rFoot, ankle.z);  // standing on the ground
     if (front && biped > 0.02) {  // a biped's arm: the leg's pose drawn up toward its chest, as much as it stands on two
       const arm = (p, k) => p.clone().lerp(top.clone().add(v3(Lg * 0.2 * k, -Lg * 0.18 * k, 0)), biped);
       const [k2, a2, f2] = [arm(knee, 1), arm(ankle, 1.6), arm(foot, 2)];
@@ -218,16 +231,19 @@ function grow(g, cells) {  // the body from its shape numbers (src/static/animal
       for (const c of [-1, 1]) spike(f2, v3(0.6, -0.6, c * 0.3), (0.06 + 0.12 * s.teeth) * Lg, 0.025 + 0.02 * thick, hornM, 0.5);
       return;
     }
-    chain([top, knee, ankle, foot], [thick, thick * mix(0.9, 0.65, heel), thick * mix(0.85, 0.45, heel), thick * mix(0.9, 0.4, heel)], 0.18);
+    chain([top, knee, ankle, foot], [thick, rKnee, rAnkle, rFoot], 0.18);
+    feet.push(foot.y - rFoot);
     const claw = (0.04 + 0.22 * s.teeth) * Lg * 0.4;
-    for (const c of [-1, 0, 1]) spike(foot.clone().add(v3(thick * 0.3, 0.02, c * thick * 0.35)), v3(1, -0.4, c * 0.4), claw, 0.03 + 0.03 * thick, hornM, 0.45);
+    for (const c of [-1, 0, 1]) spike(foot.clone().add(v3(rFoot * 0.7, 0.02, c * rFoot * 0.7)), v3(1, -0.12, c * 0.4), claw, 0.03 + 0.03 * thick, hornM, 0.45);
   };
   for (const side of [-1, 1]) {
     leg(hip, legL * lop(side), side, false);
     leg(shoulder, frontL * lop(side), side, true);
     if (s.flippers > 0.05) for (const at of [hip, shoulder]) {  // paddles, swept back
       const F = (0.4 + 1.6 * s.flippers) * (at === shoulder ? 1.25 : 0.9) * (0.6 + 0.6 * R), base = at.clone().add(v3(0, -R * 0.35, side * R * 0.75));
-      chain([base, base.clone().add(v3(-F * 0.15, -F * 0.12, side * F * 0.55)), base.clone().add(v3(-F * 0.45, -F * 0.18, side * F * 0.95))], [R * 0.28 * s.flippers, R * 0.2 * s.flippers, 0.03], 0.15);
+      const fl = [base, base.clone().add(v3(-F * 0.15, -F * 0.12, side * F * 0.55)), base.clone().add(v3(-F * 0.45, -F * 0.18, side * F * 0.95))], fr = [R * 0.28 * s.flippers, R * 0.2 * s.flippers, 0.03];
+      fl.forEach((q, i) => { q.y = Math.max(q.y, fr[i] + 0.03); });
+      chain(fl, fr, 0.15);
     }
   }
 
@@ -241,8 +257,8 @@ function grow(g, cells) {  // the body from its shape numbers (src/static/animal
     const t = 0.25 + 0.7 * k / 15, h = (0.5 + 3.2 * s.sail) * R * Math.sin(Math.PI * (t - 0.25) / 0.7);
     plate(back(t).add(v3(0, R * 0.8, 0)), h, 0.12 * L, plateM);
   }
-  if (s.shell > 0.05) add(new THREE.SphereGeometry(1, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), shellM, mid.clone().add(v3(0, -R * 0.3, 0)), null,
-    v3(L * 0.6 + R * 0.4, R * 1.2, R * 1.35).multiplyScalar(s.shell));
+  if (s.shell > 0.05) add(new THREE.SphereGeometry(1, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), shellM, mid.clone().add(v3(0, -R * 0.25, 0)), null,
+    v3(L * 0.6 + R * 0.5, R * 1.55, R * 1.6).multiplyScalar(0.75 + 0.25 * s.shell));  // over the body: never smaller than it
   if (s.studs > 0.05) for (let row = 0; row < 3; row++) for (let k = 0; k < 10; k++) for (const side of row ? [-1, 1] : [0]) {
     const at = hip.clone().lerp(shoulder, (k + 0.5) / 10), a = row * 0.5;
     spike(at.clone().add(v3(0, R * Math.cos(a) * 0.95, side * R * Math.sin(a) * 0.95)), v3(0, Math.cos(a), side * Math.sin(a)), 0.4 * s.studs * R, 0.05 + 0.1 * s.studs * R, hornM, 0);
@@ -252,6 +268,20 @@ function grow(g, cells) {  // the body from its shape numbers (src/static/animal
     add(new THREE.ShapeGeometry(f), finM, mid.clone().add(v3(0, R * 0.9, 0)), null, v3(R * 1.2, R * (0.6 + 1.6 * s.backFin), 1));
   }
   for (let k = 0; k < 6; k++) for (const side of [-1, 1]) { const at = hip.clone().lerp(shoulder, (k + 0.5) / 6).add(v3(0, R * 0.65, side * R * 0.55)); cap(at, at, 0.3 * s.knobs * R, 0, 0.2); }
+
+  const eyeR = hd * (0.12 + 0.22 * s.eyeSize), sunk = [];
+  for (const side of [-1, 1]) {
+    const base = cranium.clone().addScaledVector(hdir, skull * 0.2).add(v3(0, hd * 0.45, 0)), dir = v3(0.8 * (1 - s.eyeSide), 0.15, side).normalize();
+    let lo = 0, hi = hd * 3;  // where the skin is along the way out: the eye sits a third in it
+    if (fieldAt(caps, base) < 0) for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (fieldAt(caps, base.clone().addScaledVector(dir, m)) < 0) lo = m; else hi = m; }
+    else hi = 0;
+    const e = base.clone().addScaledVector(dir, Math.max(0, hi - eyeR * 0.35));
+    add(new THREE.SphereGeometry(eyeR, 14, 10), mat(0x111111, { roughness: 0.05, clearcoat: 1 }), e);
+    add(new THREE.SphereGeometry(eyeR * 0.45, 10, 8), glowM, e.clone().addScaledVector(dir, eyeR * 0.65));
+    sunk.push(Math.max(0, -fieldAt(caps, e)) / eyeR);
+  }
+  root.userData.checks = { eyes: Math.max(...sunk), feet: feet.length ? Math.max(...feet) : 0,
+    head: Math.min(cranium.y - hd, browAt.y - hd * 0.85, tip.y - snoutR, chin.y - snoutR * 0.6) };
 
   // ---- the skin, coloured: counter-shaded; stripes or spots (pattern); a band at the shoulders (kin); face markings
   // (learning from others); glowing markings (love); veins (healing)
@@ -295,11 +325,13 @@ export function beastModel(g, cells = CELLS) {
   const all = mergeGeometries(opaque);
   all.computeBoundingBox();
   const box = all.boundingBox, size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
+  const lowest = box.min.y;  // before the body is set on y = 0 (placing it moves this box)
   const scale = 2 / Math.max(size.x, size.z), place = (geo) => geo.translate(-centre.x, -box.min.y, -centre.z).scale(scale, scale, scale);
   const group = new THREE.Group();
   group.add(new THREE.Mesh(place(all), bodyMaterial));
   if (clear.length) group.add(new THREE.Mesh(place(mergeGeometries(clear)), glassMaterial));
   group.userData.type = weights(g).reduce((a, b) => (b.w > a.w ? b : a)).name;  // the animal it looks most like
+  group.userData.checks = { ...grown.userData.checks, lowest };  // is it sound: eyes showing, nothing in the ground, feet on it
   return group;
 }
 

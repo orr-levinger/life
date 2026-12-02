@@ -78,6 +78,45 @@ class TestDinosaurs(unittest.TestCase):
             self.assertNotEqual(got[2 * k]["print"], got[2 * k + 1]["print"], gene)
 
 
+def checks(count, seed=1):
+    """`count` random genomes (every gene drawn across its world range, `SHOWN`) and then each type's genes, each built at
+    a coarse skin: the body's `checks` (src/static/beasts.js), with the genes that made it."""
+    script = f"""
+      import {{ register }} from "node:module";
+      register("data:text/javascript," + encodeURIComponent({json.dumps(HOOKS)}));
+      const {{ beastModel, genesOf }} = await import("/static/beasts.js");
+      const {{ TYPES }} = await import("/static/animal_types.js");
+      let s = {seed};
+      const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      const shown = {json.dumps(SHOWN)}, plain = {json.dumps(PLAIN)}, out = [];
+      for (let i = 0; i < {count}; i++) {{
+        const c = {{ ...plain }};
+        for (const [k, [lo, hi]] of Object.entries(shown)) c[k] = lo + (hi - lo) * rnd();
+        out.push({{ genes: c, checks: beastModel(genesOf(c), 8000).userData.checks }});
+      }}
+      for (const t of TYPES) {{
+        const g = {{ ...genesOf(plain), big: 0, ...t.point, ...t.named }};
+        out.push({{ genes: t.name, checks: beastModel(g, 8000).userData.checks }});
+      }}
+      console.log(JSON.stringify(out));"""
+    done = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True)
+    if done.returncode:
+        raise AssertionError(done.stderr[-2000:])
+    return json.loads(done.stdout)
+
+
+class TestSoundBodies(unittest.TestCase):  # the owner, 2026-12-02: "We should always like make sure that the shape is biologically sound"
+    def test_any_genes_make_a_sound_body(self):
+        broken = []
+        for body in checks(200):
+            c = body.get("checks") or {}
+            problems = [name for name, bad in (("an eye sunk", not c.get("eyes", 9) <= 0.5), ("below the ground", not c.get("lowest", -9) >= -0.02),
+                                               ("a foot in the air", not c.get("feet", 9) <= 0.1), ("the head on the ground", not c.get("head", -9) >= 0)) if bad]
+            if problems:
+                broken.append((problems, c, body["genes"]))
+        self.assertEqual(broken[:5], [], f"{len(broken)} of {200 + 22} bodies are not sound")
+
+
 class TestOneBodyIsCheap(unittest.TestCase):
     def test_one_coloured_geometry_built_fast(self):
         got = bodies(TYPES, types=True)

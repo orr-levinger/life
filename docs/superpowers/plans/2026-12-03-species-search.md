@@ -1,72 +1,82 @@
-# The species page: find species by their traits: plan
+# The species page: a biology dashboard and finding species by their groups: plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
-**Goal:** a "Find species" bar of clickable filters (what it eats, where it lives, alive or extinct, gene ranges). The
-list shows only the species that match, and the tree fades the circles that don't.
+**Goal:** the Species page shows the living world by the biology groups (Diet, Home, Size, Defence, Parenting) as pies,
+bars and a Diet × Home table, by animals alive or by species; clickable chips and gene ranges filter the list, and the
+tree fades what does not match.
 
 **Architecture:** everything lives in `src/viewer.html`.
-- **The bar.** `<div id="species-find">` sits above `.sp-top` in `#species-page`. It holds the chip groups, a gene
-  picker, the gene rows and a Clear button.
-- **The state.** `let speciesFilter = { eats: new Set(), lives: new Set(), status: new Set(), genes: [] }`. Each gene row
-  is `{ tile, from, to }`, where `from` and `to` are numbers or `null`.
-- **`geneValue(g, tile)`.** It reads a gene's value from a species' genes, the same way `speciesStats` does today.
-  `speciesStats` then calls it.
-- **`speciesMatches(s, filter)`.** It holds the matching rules exactly as the spec says.
-- **`drawSpeciesList(all, byId)`.**
-  - It lists only `all.filter((s) => speciesMatches(s, speciesFilter))`.
-  - Its panel heading shows "N of M species".
-- **`fadeSpecies()`.** It sets each `#species-tree .node`'s `opacity`:
-  - 0.15 when its species does not match;
-  - otherwise what it is today (0.5 extinct, 1 alive).
+- **`ABILITY_AT = 0.6`**, used by `abilities` and by Defence.
+- **`biology(g, ranges)`** returns `{ diet, home, size, defences: [...], parenting }`, by the spec's table.
+  - `eats` and `lives` are deleted. Their callers (the name's first part in `speciesName`'s word maker, `speciesWords`,
+    the tree's rims, the card's badges and facts, the creature drawer) read `biology(g, ranges).diet` / `.home`, with the
+    words "carnivore", "herbivore", "omnivore", "sea animal", "land animal", "amphibious".
+  - The name map keys follow the words: `{ herbivore: "Phyto", carnivore: "Sarco" }`, `-ichthys`/`-cetus` for sea,
+    `-batrachus` for amphibious.
+- **`geneValue(g, tile)`** reads a gene's value as `speciesStats` does today; `speciesStats` calls it.
+- **`speciesMatches(s, filter, ranges)`** holds the spec's matching rules. `filter` is
+  `{ diet, home, size, defence, parenting, status: Set, genes: [{ tile, from, to }] }`.
+- **`groupCounts(all, by, ranges)`** returns, for each group, each choice's count over the living species, `by`
+  `"alive"` (adds `facts.alive`) or `"species"` (adds 1), plus the nine Diet × Home counts.
+- **`drawSpeciesDash(all)`** draws `<div id="species-dash">`: the switch, four SVG rings (Diet, Home, Size, Parenting),
+  the Defence bars and the Diet × Home table. Slice colours: the dataviz palette's slots 1–3 (`#2a78d6`, `#eb6834`,
+  `#1baf7a`); hover shows a tooltip (name, count, share); a click toggles that chip.
+- **`<div id="species-find">`** between the dashboard and `.sp-top`: chip groups, a gene picker, gene rows, Clear.
+- **`drawSpeciesList(all, byId)`** lists only matches; its heading shows "N of M species · X animals alive".
+- **`fadeSpecies()`** sets each `#species-tree .node`'s opacity: 0.15 when it does not match, else as today.
+- **A filter change** calls `drawSpeciesList`, `fadeSpecies()` and `markDash()` (the picked outlines). It does not call
+  `drawSpecies`.
 
-  `drawSpecies` calls it after drawing.
-- **A filter change.** It calls `drawSpeciesList` and `fadeSpecies()`. It does not call `drawSpecies`.
+**Tech Stack:** the page's JavaScript and inline SVG; Python `unittest`, with node for the page's functions.
 
-**Tech Stack:** the page's JavaScript; Python `unittest`, with node for the matching test.
-
-**Spec:** `docs/superpowers/specs/2026-12-03-species-search-design.md`. The owner chose, 2026-12-03:
-- "Clickable filters";
-- "Yes, list and tree".
+**Spec:** `docs/superpowers/specs/2026-12-03-species-search-design.md`. The owner, 2026-12-03: "Clickable filters";
+"Yes, list and tree"; "Ok" (the five groups); "either by toggle species or number alive"; the 70/30 diet split; "Yes,
+yes, I think 70-30 is a good split" (Home); "Go" (Size, Defence, Parenting cut-offs).
 
 ## Global Constraints
 
 - No world rule changes.
 - A filter change never rebuilds the tree and never builds a picture.
+- One rule in one place: groups only in `biology`, matches only in `speciesMatches`, the 0.6 only in `ABILITY_AT`.
 - One commit per task.
 
 ## Review Focus
 
-- **The tree keeps its shape.** A filter only changes opacity.
-- **No double rule.** `speciesStats` and the filter both use `geneValue`, and nothing else decides a match.
+- **No old words left:** no `eats(`, `lives(`, "hunter", "grazer", "eats both", "water animal" in the page.
+- **The tree keeps its shape:** a filter only changes opacity.
+- **The charts count what the list counts:** a slice's count equals the list's total after clicking it.
 
-### Task 1: Find species
+### Task 1: The biology groups, the dashboard and the filter
 
-**Files:** `src/viewer.html`; test `tests/test_species_card.py`.
+**Files:** `src/viewer.html`; tests `tests/test_species_card.py`, `tests/test_viewer.py`.
 
-**Interfaces:**
-- `geneValue(g, tile) -> number`;
-- `speciesMatches(s, filter) -> boolean`;
-- `fadeSpecies()`;
-- `drawSpeciesList(all, byId)`, which keeps its signature.
+**Interfaces:** `ABILITY_AT`; `biology(g, ranges)`; `geneValue(g, tile)`; `speciesMatches(s, filter, ranges)`;
+`groupCounts(all, by, ranges)`; `drawSpeciesDash(all)`; `markDash()`; `fadeSpecies()`; `drawSpeciesList(all, byId)`
+(same signature).
 
-- [ ] **Step 1: tests first.** Add `test_species_matches_by_traits` and `test_the_search_reaches_list_and_tree` to
-  `tests/test_species_card.py`, as the spec's "Tests that change" says.
-- [ ] **Step 2: run them before the change.** Run `python -m unittest tests.test_species_card -k matches -k reaches`. It
-  must FAIL, because `speciesMatches` and `geneValue` do not exist.
-- [ ] **Step 3: the change**, as in Architecture. Run `python -m unittest tests.test_species_card tests.test_viewer`. It
-  must give `OK`.
-- [ ] **Step 4: checked on the owner's world.**
-  - Serve `runs/species_check` on this worktree's code (port 8772), and open Species in the browser pane.
-  - Pick Hunter and Water:
-    - every list row's "What it is" says "hunter" and "water animal";
-    - the heading shows "N of M species";
-    - each circle keeps its `transform`/position, and the non-matching circles have opacity 0.15.
-  - Clear: no circle has opacity 0.15.
-  - Send a screenshot to the owner.
-  - Close the browser pane and stop the server.
-- [ ] **Step 5: commit "Find species by their traits".** Check `git show --stat HEAD`: it must show only
-  `src/viewer.html`, `tests/test_species_card.py` and this plan.
+- [ ] **Step 1: tests first.** In `tests/test_species_card.py` add `test_biology_groups`, `test_species_matches_by_groups`,
+  `test_group_counts` and `test_the_search_reaches_list_tree_and_charts`, as the spec says. In `tests/test_viewer.py`
+  change the tests at lines 1137–1184 and 1377–1380 to read `biology(` and the new words.
+- [ ] **Step 2: run them before the change.** Run `python -m unittest tests.test_species_card tests.test_viewer`. The new
+  and changed tests must FAIL (no `biology`, `speciesMatches`, `groupCounts`, `species-dash`; the old words still
+  there); every other test passes.
+- [ ] **Step 3: the colours.** Run the dataviz validator on `#2a78d6,#eb6834,#1baf7a` with `--mode light`, and with the
+  dark slots `#3987e5,#d95926,#199e70` with `--mode dark`. No FAIL. A contrast WARN is met by the slice labels and the
+  table (counts as text).
+- [ ] **Step 4: the change**, as in Architecture. Run `python -m unittest tests.test_species_card tests.test_viewer`. It
+  must give `OK`. Run `rg -n "eats\(|lives\(|hunter|grazer|eats both|water animal" src/viewer.html`: no line.
+- [ ] **Step 5: checked on the owner's world.**
+  - Serve `runs/species_check` on this worktree's code (port 8772) and open Species (headless Chromium if the pane is
+    hidden).
+  - Click the Diet pie's Carnivore slice: the list's "animals alive" equals the slice's count.
+  - Pick Carnivore and Sea: every row says "carnivore" and "sea animal"; non-matching circles have opacity 0.15; each
+    circle's position is unchanged (compare its `cx`/`cy` before and after).
+  - The switch: the pies' total equals the "Alive" tile by animals, and "Species alive" by species.
+  - Clear: no circle at 0.15.
+  - Send a screenshot to the owner. Close the pane and stop the server.
+- [ ] **Step 6: commit "The species page: a biology dashboard and finding species by their groups".** Check
+  `git show --stat HEAD`: only `src/viewer.html`, the two test files and this plan.
 
 ### Task 2: All tests, pushed
 
@@ -79,7 +89,9 @@ list shows only the species that match, and the tree fades the circles that don'
 
 | # | Item | Command or check | What it must show |
 |---|------|------------------|-------------------|
-| 1 | Matching rules right | `python -m unittest tests.test_species_card` | `OK`, after a FAIL in Step 2 |
-| 2 | List and tree follow the filter | Task 1 Step 4 | only matching rows; non-matches at 0.15; no circle moved |
-| 3 | Nothing else broken | `python scripts/run_tests.py`, slow files alone | every file `ok` |
-| 4 | Pushed (after the owner's yes) | `git log origin/master -1` | Task 1's commit |
+| 1 | Groups, matches and counts right | `python -m unittest tests.test_species_card tests.test_viewer` | `OK`, after a FAIL in Step 2 |
+| 2 | No old words | `rg -n "eats\(\|lives\(\|hunter\|grazer\|eats both\|water animal" src/viewer.html` | no line |
+| 3 | Colours pass | the dataviz validator, light and dark | no FAIL |
+| 4 | Dashboard, list and tree agree on the owner's world | Task 1 Step 5 | slice count = list count; only matching rows; non-matches at 0.15; no circle moved |
+| 5 | Nothing else broken | `python scripts/run_tests.py`, slow files alone | every file `ok` |
+| 6 | Pushed (after the owner's yes) | `git log origin/master -1` | Task 1's commit |

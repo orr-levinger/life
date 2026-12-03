@@ -67,9 +67,9 @@ then "ok" to the list's bodies going too.
 
 ### Task 2: All tests, pushed
 
-- [ ] **Step 1: all tests.** Run `python scripts/run_tests.py`. Files over its 300 s limit are run alone, 4 at a time,
+- [x] **Step 1: all tests.** Run `python scripts/run_tests.py`. Files over its 300 s limit are run alone, 4 at a time,
   and that is said plainly. Every file must be `ok`.
-- [ ] **Step 2: push, after the owner's yes.** Push `HEAD:evolve-from-scratch` and `HEAD:master`, each after
+- [x] **Step 2: push, after the owner's yes.** Push `HEAD:evolve-from-scratch` and `HEAD:master`, each after
   `git merge-base --is-ancestor origin/<branch> HEAD`.
 
 ## Must be completed to mark this as done

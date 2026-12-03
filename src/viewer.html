@@ -118,6 +118,7 @@
   #species-table td, #species-table th, #sp-creatures td, #sp-creatures th { padding: 4px 6px; border-bottom: 1px solid var(--grid); text-align: left; vertical-align: middle; }
   #species-table th, #sp-creatures th { color: var(--muted); font-weight: 400; cursor: pointer; white-space: nowrap; position: sticky; top: 0; background: var(--surface); }
   #species-table tr[data-species], #sp-creatures tr[data-id] { cursor: pointer; }
+  #species-table td.species-body { width: 56px; padding: 0 4px; } #species-table td.species-body img { display: block; }
   #species-table tr[data-species]:hover, #sp-creatures tr[data-id]:hover { background: var(--page); }
   #species-table tr.picked, #sp-creatures tr.picked { background: var(--page); outline: 1px solid var(--learning); }
   .sp-creatures-box { max-height: 520px; overflow-y: auto; } #sp-find { width: 120px; margin-left: auto; }
@@ -2383,7 +2384,8 @@ async function drawSpecies() {
   bookNames = speciesNames(speciesBook);
   const all = speciesBook.species, byId = new Map(all.map((s) => [s.id, s]));
   const shown = treeSpecies(all, document.getElementById("hide-extinct").checked), inTree = new Set(shown.map((s) => s.id));
-  // The tree of life, as the owner's poster (2026-11-28): one root at the bottom, each species a circle, branches fanning up from its parent; each daughter of the first life gives its branch a colour its own
+  // The tree of life, as the owner's poster (2026-11-28): one root at the bottom, each species a circle holding its
+  // body, branches fanning up from its parent; each daughter of the first life gives its branch a colour its own
   // daughters keep; a circle as big as how many are alive; an ended species grey and faded, marked †.
   const children = new Map(shown.map((s) => [s.id, []]));
   for (const s of shown) if (s.parent !== null && children.has(s.parent)) children.get(s.parent).push(s.id);
@@ -2415,23 +2417,29 @@ async function drawSpecies() {
     svg += `<path d="M${x0},${y0} C${x0},${mid} ${x1},${mid} ${x1},${y1}" stroke="${s.ended !== null ? "var(--muted)" : hue.get(s.id)}"` +
       ` stroke-width="${s.ended !== null ? 2 : 5}" fill="none" opacity="${s.ended !== null ? 0.45 : 0.9}"/>`;
   }
-  // its circle: a rim by where its genes make it live, its name under it; its body shows on its card, on click (the
-  // owner, 2026-12-03: "in the tree view of spieaces should be simplifed and fast!")
+  // its circle: its body inside (filled in after, by the picture queue), a rim by where its genes make it live, its
+  // name under it
   for (const s of shown) {
     const cx = px(s.id), cy = py(s.id), r = radius(s), home = s.now ? lives(s.now) : "both", ended = s.ended !== null;
     const around = 2 * Math.PI * r, water = "#3a7bd5", land = "#a0703c";
     svg += `<g class="node" data-species="${s.id}" opacity="${ended ? 0.5 : 1}" style="cursor:pointer">` +
+      `<clipPath id="clip-${s.id}"><circle cx="${cx}" cy="${cy}" r="${r - 2}"/></clipPath>` +
       `<circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--surface)" stroke="${home === "land animal" ? land : water}" stroke-width="4"/>` +
       (home === "both" ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${land}" stroke-width="4" stroke-dasharray="${around / 2} ${around / 2}"/>` : "") +
+      `<image x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" clip-path="url(#clip-${s.id})"/>` +
       `<text x="${cx}" y="${cy + r + 13}" font-size="11" text-anchor="middle" fill="currentColor" font-style="italic">${speciesName(s.id)}${ended ? " †" : ""}</text>` +
       `<text x="${cx}" y="${cy + r + 25}" font-size="10" text-anchor="middle" fill="var(--muted)">${home === "both" ? "land and water" : home.split(" ")[0]}</text></g>`;
   }
   svg += "</svg>";
+  clearPictures();
   tree.innerHTML = svg;
   keepTreeView();
-  tree.querySelectorAll(".node").forEach((node) => node.addEventListener("click", () => { if (!treeDragged) speciesCard(Number(node.dataset.species)); }));
+  tree.querySelectorAll(".node").forEach((node) => {
+    node.addEventListener("click", () => { if (!treeDragged) speciesCard(Number(node.dataset.species)); });
+    queuePicture(run.name, byId.get(Number(node.dataset.species)), node.querySelector("image"));
+  });
   drawTotals(all);
-  drawSpeciesList(all);
+  drawSpeciesList(all, byId);
   if (speciesPicked !== null && byId.has(speciesPicked)) speciesCard(speciesPicked);
   drawCreatures();
 }
@@ -2464,23 +2472,89 @@ function sparkline(counts, colour) {  // how many were alive at its last 20 char
   return `<svg width="80" height="20" style="width:80px;height:20px;display:block" aria-hidden="true"><polyline fill="none" stroke="${colour}" stroke-width="1.5" points="${points}"/></svg>`;
 }
 
-function drawSpeciesList(all) {
+function drawSpeciesList(all, byId) {
   const [key, way] = speciesSort;
   const value = { alive: (s) => (s.ended === null && s.facts ? s.facts.alive : -1), name: (s) => speciesName(s.id), began: (s) => s.began };
   const rows = [...all].sort((a, b) => { const x = value[key](a), y = value[key](b); return (x > y ? 1 : x < y ? -1 : 0) * way; });
   const head = (k, label) => `<th data-sort="${k}">${label}${key === k ? (way > 0 ? " ▲" : " ▼") : ""}</th>`;
   const table = document.getElementById("species-table");
-  table.innerHTML = `<tr>${head("name", "Species")}${head("alive", "Alive")}<th>Last 20 points</th>${head("began", "Began")}<th>What it is</th></tr>` +
-    rows.map((s) => `<tr data-species="${s.id}"${s.id === speciesPicked ? ' class="picked"' : ""}>` +
+  table.innerHTML = `<tr><th></th>${head("name", "Species")}${head("alive", "Alive")}<th>Last 20 points</th>${head("began", "Began")}<th>What it is</th></tr>` +
+    rows.map((s) => `<tr data-species="${s.id}"${s.id === speciesPicked ? ' class="picked"' : ""}><td class="species-body"><img alt="" width="44" height="44"></td>` +
       `<td><span style="color:${speciesColour(s.id)}">■</span> <i>${speciesName(s.id)}</i>${s.ended !== null ? " †" : ""}</td>` +
       `<td>${s.ended === null && s.facts ? s.facts.alive : 0}</td><td>${sparkline(s.counts, s.ended !== null ? "var(--muted)" : speciesColour(s.id))}</td>` +
       `<td>${s.began.toLocaleString()}</td><td>${s.now ? speciesWords(s.now) : "-"}${s.facts && s.facts.in_water !== undefined ? `, ${inWater(s.facts)}` : ""}</td></tr>`).join("");
   table.querySelectorAll("th[data-sort]").forEach((th) => th.addEventListener("click", () => {
     speciesSort = [th.dataset.sort, speciesSort[0] === th.dataset.sort ? -speciesSort[1] : (th.dataset.sort === "name" ? 1 : -1)];
-    drawSpeciesList(all);
+    drawSpeciesList(all, byId);
   }));
-  table.querySelectorAll("tr[data-species]").forEach((tr) => tr.addEventListener("click", () => speciesCard(Number(tr.dataset.species))));
+  rowsInView?.disconnect();  // a row's picture is queued only once the row scrolls into view
+  rowsInView = new IntersectionObserver((seen) => seen.filter((e) => e.isIntersecting).forEach((e) => {
+    rowsInView.unobserve(e.target);
+    queuePicture(speciesRun.name, byId.get(Number(e.target.dataset.species)), e.target.querySelector(".species-body img"));
+  }), { rootMargin: "100px" });
+  table.querySelectorAll("tr[data-species]").forEach((tr) => {
+    tr.addEventListener("click", () => speciesCard(Number(tr.dataset.species)));
+    rowsInView.observe(tr);
+  });
 }
+
+// ---- Species pictures (the owner, 2026-12-03: "I SAID I STILL WANT A FUCKING SMALL ILUSTRAYTION OF THE REAL
+// CRITURE!!!", the tree still fast): each species' real body, built one at a time after the tree is drawn, the page
+// given a turn between two (a build takes about 0.3 s); the tree and the list share one picture each, kept in the
+// browser under its world and id with the genes it was drawn from, so the next visit shows it at once.
+const PICTURE_PX = 96;
+let pictureQueue = [], pictureWaiting = false, rowsInView = null;
+const picturesMade = new Map();  // "<world>|<id>" → {genes, url}: this visit's pictures
+
+function keptPicture(run, s) {  // its picture from this visit or the browser's storage, when drawn from these genes
+  const key = `${run}|${s.id}`, genes = JSON.stringify(s.now);
+  let kept = picturesMade.get(key);
+  if (!kept) {
+    kept = JSON.parse(localStorage.getItem(`life.picture.${run}.${s.id}`) || "null");
+    if (kept) picturesMade.set(key, kept);
+  }
+  return kept && kept.genes === genes ? kept.url : null;
+}
+
+function makePicture(run, s) {  // built now (about 0.3 s), kept for this visit and in the browser
+  const kept = { genes: JSON.stringify(s.now), url: Planet.speciesPicture(s.now, PICTURE_PX).toDataURL() };
+  picturesMade.set(`${run}|${s.id}`, kept);
+  try {
+    localStorage.setItem(`life.picture.${run}.${s.id}`, JSON.stringify(kept));
+  } catch (error) {
+    console.warn(`${speciesName(s.id)}: its picture not kept in the browser (its storage is full?)`, error);
+  }
+  return kept.url;
+}
+
+function showPicture(place, url) { place.setAttribute(place.tagName === "image" ? "href" : "src", url); }
+
+function queuePicture(run, s, place) {
+  if (!s || !s.now || !place) return;
+  const url = keptPicture(run, s);
+  if (url) { showPicture(place, url); return; }
+  pictureQueue.push({ run, s, place });
+  if (!pictureWaiting) { pictureWaiting = true; afterPaint(nextPicture); }
+}
+
+function afterPaint(then) { requestAnimationFrame(() => setTimeout(then, 0)); }  // the page drawn (and answering) first, then a build
+
+function clearPictures() { pictureQueue = []; }  // a redraw: what was waiting is dropped
+
+const PICTURE_TURN_MS = 100;  // pictures built for this long, then the page's turn (it answers within about 0.15 s)
+
+function nextPicture() {
+  pictureWaiting = false;
+  if (!window.Planet) { pictureWaiting = true; setTimeout(nextPicture, 200); return; }  // the 3D module still loading
+  const began = performance.now();
+  while (pictureQueue.length && performance.now() - began < PICTURE_TURN_MS) {
+    const job = pictureQueue.shift();
+    if (!job.place.isConnected) continue;  // its circle or row redrawn since
+    showPicture(job.place, keptPicture(job.run, job.s) || makePicture(job.run, job.s));
+  }
+  if (pictureQueue.length) { pictureWaiting = true; afterPaint(nextPicture); }
+}
+// ----
 
 // The tree's box: the wheel zooms where the pointer is, a drag moves it, −/+/Fit; the owner's view kept across redraws.
 function treeSvg() { return document.querySelector("#species-tree svg"); }

@@ -865,18 +865,33 @@ class TestControlRoom(unittest.TestCase):
         with urllib.request.urlopen(self.server.base + "/static/gallery.html") as response:
             self.assertIn("beastModel", response.read().decode("utf-8"))  # each gene low, middle and high
 
-    def test_a_species_body_shows_on_its_card(self):
-        """The owner, 2026-12-03: "in the tree view of spieaces should be simplifed and fast! only when clicking the
-        speicic noide should show all the vertexes" (and "ok": the list's bodies go too)."""
+    def test_each_species_picture_fills_in(self):
+        """The owner, 2026-11-27: "i should see the shape of that specias ! based on the average of genees!"; then
+        2026-12-03: "I SAID I STILL WANT A FUCKING SMALL ILUSTRAYTION OF THE REAL CRITURE!!!", the tree still fast."""
         with urllib.request.urlopen(self.server.base + "/static/beasts.js") as response:
             beasts = response.read().decode("utf-8")
+        with urllib.request.urlopen(self.server.base + "/static/planet.js") as response:
+            planet = response.read().decode("utf-8")
         with urllib.request.urlopen(self.server.base + "/") as response:
             page = response.read().decode("utf-8")
+        body = beasts.split("export function speciesPicture", 1)[1].split("\n}\n", 1)[0]
+        for words in ("genesPicture(", "fear_of_death: t.fear", "love_of_babies: t.love", "learns_from_others: t.learns"):
+            self.assertIn(words, body)  # the species' gene names given as a creature's
+        maker = beasts.split("export function genesPicture", 1)[1].split("\n}\n", 1)[0]
+        for words in ("genesOf(", "bodyPicture("):
+            self.assertIn(words, maker)  # the planet's own body maker
+        self.assertRegex(planet, r'export \{[^}]*speciesPicture[^}]*\} from "/static/beasts.js"')
+        for function in ("function drawSpeciesList(", "async function drawSpecies("):  # queued, never built while drawing
+            drawing = page.split(function, 1)[1].split("\n}\n", 1)[0]
+            self.assertIn("queuePicture(", drawing, function)
+            self.assertNotIn("Picture(", drawing.replace("queuePicture(", ""), function)
+        self.assertIn("IntersectionObserver", page.split("function drawSpeciesList(", 1)[1].split("\n}\n", 1)[0])
+        self.assertIn("// ---- Species pictures", page)
+        pictures = page.split("// ---- Species pictures", 1)[1].split("// ----", 1)[0]  # the queue and what it keeps
+        for words in ("function queuePicture(", "function clearPictures(", "Planet.speciesPicture(", "localStorage",
+                      "setTimeout", "console."):
+            self.assertIn(words, pictures)
         self.assertIn("Planet.makeBodyView(", page.split("function speciesCard(", 1)[1].split("\n}\n", 1)[0])
-        for function in ("function drawSpeciesList(", "async function drawSpecies("):  # no body built for the tree or list
-            self.assertNotIn("Picture(", page.split(function, 1)[1].split("\n}\n", 1)[0], function)
-        for gone in ("function speciesPicture(", "function genesPicture("):
-            self.assertNotIn(gone, beasts)
 
     def test_static_files_are_served(self):
         with urllib.request.urlopen(self.server.base + "/static/three.module.min.js") as response:
@@ -1115,14 +1130,12 @@ class TestControlRoom(unittest.TestCase):
     def function_of(text, head):
         return text.split(head, 1)[1].split("\n}\n", 1)[0]
 
-    def test_the_tree_of_life_is_simple_circles(self):
-        """The owner, 2026-11-28, with a poster of the tree of life: "the tree of life should look like this"; then
-        2026-12-03: "in the tree view of spieaces should be simplifed and fast!"."""
+    def test_the_tree_of_life_is_circles_with_bodies(self):
+        """The owner, 2026-11-28, with a poster of the tree of life: "the tree of life should look like this"."""
         page, _ = self.page_files()
         tree = self.function_of(page, "async function drawSpecies(")
-        for words in ("<circle", "lives("):
+        for words in ("<circle", "<image", "queuePicture(", "lives("):
             self.assertIn(words, tree)
-        self.assertNotIn("<image", tree)
         self.assertNotIn('class="band"', page)  # the time bands are gone; their facts stay on the card
 
     def test_land_or_water_and_time_in_water(self):
@@ -1342,7 +1355,19 @@ class TestControlRoom(unittest.TestCase):
         with urllib.request.urlopen(self.server.base + "/static/beasts.js") as response:
             beasts = response.read().decode("utf-8")
         picture = self.function_of(beasts, "export function bodyPicture(")
-        self.assertIn("const key = JSON.stringify([genes, size]);", picture)  # its size in the key
+        self.assertIn("const key = JSON.stringify([genes, size, close]);", picture)  # its size (and framing) in the key
+
+    def test_species_pictures_fill_their_frame(self):
+        """The owner, 2026-11-28: "the animal image in the species too small!!"."""
+        beasts = self.beasts_file()
+        made = self.function_of(beasts, "export function speciesPicture(")
+        self.assertIn("true", made)
+        self.assertIn("PICTURE_CELLS", made)  # a coarser skin: a small flat picture (2026-12-03: "3 seconds!")
+        self.assertIn("const PICTURE_CELLS = 20000;", beasts)
+        picture = self.function_of(beasts, "export function bodyPicture(")
+        self.assertIn("close", picture.split("\n", 1)[0])
+        page, _ = self.page_files()
+        self.assertIn("Planet.makeBodyView(", self.function_of(page, "function speciesCard("))  # big and orbitable (2026-11-29)
 
     def test_a_species_card_tells_its_story(self):  # "how smart a species is, how big of a brain ... Size"
         with urllib.request.urlopen(self.server.base + "/") as response:

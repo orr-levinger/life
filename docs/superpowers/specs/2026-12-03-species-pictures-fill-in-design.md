@@ -42,6 +42,10 @@ different sizes, so they were built twice.
   - A save that fails (the browser's storage full) is written to the console. The picture still shows.
 - **A redraw starts over.** When the page redraws the tree (a new chart point, ticking "Hide extinct"), the queue drops
   what was waiting and starts again on the new circles. Pictures already made come from memory or storage at once.
+- **A coarser skin for the small pictures** (amendment; the owner, 2026-12-03: "NO 25 bseconds limit!!! 3 seconds!", then "Coarser what ever it's just for tree view it should be images! Not even 3d"). A picture is a flat image, built once from
+  a body whose skin is meshed on 20,000 cells instead of 260,000. Measured on the owner's world (15 bodies):
+  260,000 cells take 261.5 ms a body, 50,000 (the live world's) 54.5 ms, 20,000 29.5 ms. The species card keeps the
+  full skin.
 - **Brought back** from before a055018:
   - `speciesPicture` and `genesPicture` in `src/static/beasts.js`, and their export from `src/static/planet.js`;
   - `bodyPicture`'s `close` framing (the body fills its picture), and the list's picture cell.
@@ -68,8 +72,8 @@ different sizes, so they were built twice.
 
 On the owner's world copy, in the browser pane:
 1. From a fresh load, the tree is there within 2 s.
-2. All of the tree's circles have their picture within 25 s (57 × 0.3 s ≈ 17 s, plus room).
-3. While they fill in, no gap between two page turns is longer than 0.6 s (two pictures).
+2. All of the tree's circles have their picture within 3 s (amendment: 57 × about 35 ms ≈ 2 s).
+3. While they fill in, no gap between two page turns is longer than 0.6 s.
 4. Reloaded, every circle has its picture within 2 s (from storage).
 5. Only the rows in view have a picture.
 6. A click on a circle opens the card with its 3D body.

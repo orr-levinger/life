@@ -13,6 +13,7 @@ const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const share = (v, low, high) => clamp01((v - low) / (high - low));
 const CELLS = 260000;  // the skin's fineness: cells in its box (a body builds in well under a second)
 const PLANET_CELLS = 50000;  // the planet's bodies, one per species, many drawn at once: a coarser skin
+const PICTURE_CELLS = 20000;  // a species' small picture in the tree and list: a flat image, a coarser skin (the owner, 2026-12-03: "3 seconds!")
 // the genes a species' typical body averages over its living members
 const TYPICAL = ["size", "lungs", "meat_gut", "grass_gut", "gills", "armour", "kin", "fear_of_death", "strike", "calls", "hearing", "learns_from_others",
   "speed", "stamina", "reserve", "learning_speed", "stealth", "vision_width", "vision_reach", "eye_pixels", "love_of_babies", "mutations",
@@ -344,8 +345,8 @@ function ringColour(energy) { return ringColours[Math.round(clamp01(energy) * 10
 // A small picture of one body as the planet draws it (genes 0..1, as `genesOf` gives them), for the legend: drawn once each.
 let pictureRenderer = null;
 const pictures = new Map();
-export function bodyPicture(genes, size = 120) {
-  const key = JSON.stringify([genes, size]);  // kept by its size too: a big picture is never a small one stretched
+export function bodyPicture(genes, size = 120, close = false, cells = CELLS) {  // close: the body fills the picture (a species' picture)
+  const key = JSON.stringify([genes, size, close]);  // kept by its size too: a big picture is never a small one stretched
   if (pictures.has(key)) return pictures.get(key);
   if (!pictureRenderer) {
     pictureRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -356,13 +357,13 @@ export function bodyPicture(genes, size = 120) {
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xe6f0ff, 0x40301c, 1.1));
   const sun = new THREE.DirectionalLight(0xfff0d0, 2.0); sun.position.set(5, 10, 7); scene.add(sun);
-  const g = { ...genesOf({}), ...genes }, body = beastModel(g);
+  const g = { ...genesOf({}), ...genes }, body = beastModel(g, cells);
   body.scale.setScalar(Math.min(g.size, 1.4)); body.rotation.y = -0.75; scene.add(body);
   // the camera at its usual distance, or further when the body would not fit, aimed at the body's middle: no part cut
   const box = new THREE.Box3().setFromObject(body), middle = box.getCenter(new THREE.Vector3());
   const fits = (box.getSize(new THREE.Vector3()).length() / 2) / Math.sin(THREE.MathUtils.degToRad(14));
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-  camera.position.copy(middle).addScaledVector(new THREE.Vector3(0, 1.65, 6.4).normalize(), Math.max(6.6, fits));
+  camera.position.copy(middle).addScaledVector(new THREE.Vector3(0, 1.65, 6.4).normalize(), close ? fits : Math.max(6.6, fits));
   camera.lookAt(middle);
   pictureRenderer.render(scene, camera);
   const c = document.createElement("canvas"); c.width = c.height = size;
@@ -371,10 +372,20 @@ export function bodyPicture(genes, size = 120) {
   return c;
 }
 
+// A species' typical member (its `now` or `start` in the tree of species: each gene its members' mean), drawn as the planet
+// draws a creature with those genes; the species' names for the feelings are the creature's own.
+export function speciesPicture(t, size = 120) {
+  return genesPicture({ ...t, fear_of_death: t.fear, love_of_babies: t.love, learns_from_others: t.learns }, size, true, PICTURE_CELLS);
+}
+
 // A creature's genes by the world's own names (`brain`: each layer's neurons, or a species' `neurons` and `layers`), drawn as the planet draws that creature: the
 // species card's and the Make page's bodies.
 export function bodyOf(c) {  // a creature's whole body from its genes, about 2 long (Make's live view scales it by its size)
   return beastModel(genesOf(c));
+}
+
+export function genesPicture(c, size = 120, close = false, cells = CELLS) {
+  return bodyPicture({ ...genesOf(c), size: c.size ?? 1 }, size, close, cells);
 }
 
 export const BEASTS = {

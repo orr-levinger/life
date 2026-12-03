@@ -8,7 +8,8 @@ import { OrbitControls } from "/static/OrbitControls.js";
 import { mergeGeometries } from "/static/BufferGeometryUtils.js";
 import { BEASTS } from "/static/beasts.js";
 import { SMALL_ANIMALS, earlierPoints, smallAnimalScale } from "/static/small_animals.js";
-export { bodyPicture } from "/static/beasts.js";  // the legend's bodies (the page has only this module)
+export { bodyPicture, speciesPicture, genesPicture } from "/static/beasts.js";  // the legend's, the species' and the
+// Make page's bodies (the page has only this module)
 export { makeBodyView } from "/static/make_view.js";  // Make's live body
 
 const UP = new THREE.Vector3(0, 1, 0);

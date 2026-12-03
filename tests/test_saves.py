@@ -16,14 +16,14 @@ import numpy as np
 from src.dial import Dial
 from src.evolve import parse_args, run
 from src.learner import Learner
-from src.saves import FLAT_WORLD, SAVE_FORMAT, SaveError, load_world, save_format, save_world, saves_of
+from src.saves import FLAT_WORLD, SAVE_FORMAT, SaveError, _costs_kept, load_world, save_format, save_world, saves_of
 from src.rules import ROOM_SLOTS as MAX_CREATURES
 from src.settings import START
 from src.terrain import make_terrain
 from tests.helpers import at, add, make_world, populate, small_world
 from tests.test_learner import live
 from src.brain import N_SENSES
-from src.rules import rule
+from src.rules import TODAY_COSTS, rule
 
 TARGET_ALIVE = rule("auto_target").start
 
@@ -79,12 +79,13 @@ class TestSaves(unittest.TestCase):
 
     def test_a_save_from_older_code_goes_on(self):
         """Going back to a save written by older code (the owner, 2026-11-27: "it should still work"): today's rules,
-        a cost above nature held at nature by Auto's first look, and the world goes on."""
+        its costs kept as they were, above nature too (the owner, 2026-12-03: "Reload should set the world exactly as
+        it was"), and the world goes on."""
         world, dial, _ = load_world(Path(__file__).parent / "data" / "before_guts" / "save.npz", learner_seed=0)
-        world.rules["eat_miss"] = 0.3  # turned above nature by the older code
+        self.assertEqual(world.rules["bump_cost"], TODAY_COSTS["bump_cost"])  # 0.5, above nature (0.2)
         dial.rules = world.rules
-        dial.review(len(world.creatures), 0.0, 0.0, 0)
-        self.assertLessEqual(world.rules["eat_miss"], 0.1 + 1e-12)  # held at its natural value at most (src/rules.py, COSTS)
+        dial.review(round(world.rules["auto_target"]), None, None, 0)  # at the target: no nudge, the ends kept
+        self.assertEqual(world.rules["bump_cost"], TODAY_COSTS["bump_cost"])
         for _ in range(3):
             world.step()
         for c in world.creatures:
@@ -415,7 +416,27 @@ class TestSaves(unittest.TestCase):
             save_world(path, world, Dial(), {})
             loaded, _, _ = load_world(path, learner_seed=0)
         self.assertEqual((loaded.rules["diet_bite"], loaded.rules["gene.size.high"]), (0.7, 1.6))
-        self.assertEqual(loaded.rules, world.rules)
+        kept = dict(world.rules)
+        _costs_kept(kept)  # a cost above its top (the test world's older costs) raises its top
+        self.assertEqual(loaded.rules, kept)
+
+
+class TestReloadKeepsCosts(unittest.TestCase):
+    """The owner, 2026-12-03: "Reload should set the world exactly as it was" (a world's costs above today's top were
+    cut by Auto's first look after a reload)."""
+
+    def test_a_reload_keeps_costs_above_todays_top(self):
+        world = make_world(seed=4)
+        world.rules["eat_miss"] = 0.441  # above today's top (0.1), as Auto had pushed it before costs had a top
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "step.npz"
+            save_world(path, world, Dial(), {})
+            loaded, dial, _ = load_world(path, learner_seed=0)
+        self.assertEqual(loaded.rules["eat_miss"], 0.441)
+        self.assertEqual(loaded.rules["cost.eat_miss.top"], 0.441)
+        dial.rules = loaded.rules
+        dial.review(round(dial.rules["auto_target"]), None, None, 0)  # at the target: no nudge, the ends kept
+        self.assertEqual(dial.rules["eat_miss"], 0.441)
 
 
 if __name__ == "__main__":

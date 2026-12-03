@@ -320,5 +320,15 @@ class TestEveryKnobTogether(unittest.TestCase):
         self.assertNotIn("auto_least_nudge", starting_rules())
         self.assertEqual(starting_rules()["auto_nudge"], 0.02)
 
+class TestCostTops(unittest.TestCase):
+    def test_a_cost_is_held_to_its_worlds_top(self):  # the owner, 2026-12-03: a reload keeps its costs
+        rules = {**RULES, "cost.step_cost.top": 0.2}
+        self.assertEqual(knob_named("step_cost", rules).hardest, 0.2)
+        dial = Dial()
+        dial.rules = {**rules, "step_cost": 0.15}
+        dial.review(*EASY)
+        self.assertAlmostEqual(dial.rules["step_cost"], 0.153)
+
+
 if __name__ == "__main__":
     unittest.main()

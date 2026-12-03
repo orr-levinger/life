@@ -221,6 +221,11 @@ RULES = (
   + _gene("eye_pixels", "Eye sharpness (pixels)", 1.0, 16.0, (1.0, 16.0), new=(2.0, 8.0))
 
 RULES += tuple(Rule(name, "costs", words, value / 10.0, 0.0, value) for name, value, words in COSTS)
+# Each cost's top in its world: today's nature for a new world; a reloaded world whose cost was above it keeps the
+# cost and its top rises to it (src/saves.py, `_costs_kept`; the owner, 2026-12-03: "Reload should set the world
+# exactly as it was").
+RULES += tuple(Rule(f"cost.{name}.top", "costs", f"{words}: its top", value, 0.0, 100.0 * value)
+               for name, value, words in COSTS)
 RULES += tuple(Rule(f"knob.{name}.{end}", "knobs", f"{words}: its {end} end", start, 0.0, 10.0 * max(abs(easy), abs(hard)))
                for name, easy, hard, words in KNOB_ENDS for end, start in (("easy", easy), ("hard", hard)))
 
@@ -480,7 +485,8 @@ _PART_MEANS = {"low": "No creature's {g} goes below this.", "high": "No creature
                "new_low": "A random newcomer gets at least this.",
                "new_high": "A random newcomer gets at most this.",
                "easy": "The easiest the {g} knob goes: Auto and its slider stop here.",
-               "hard": "The hardest the {g} knob goes: Auto and its slider stop here."}
+               "hard": "The hardest the {g} knob goes: Auto and its slider stop here.",
+               "top": "The dearest this world's {g} goes: Auto and its slider stop here."}
 
 
 def means(name: str) -> str:
@@ -508,8 +514,9 @@ def check(rules: Rules, name: str, value: float) -> Optional[str]:
         return f"{name} is an unknown rule"
     if value < found.low:
         return f"{found.words} must be at least {found.low:g}"
-    if value > found.high:
-        return f"{found.words} can be at most {found.high:g}"
+    high = rules.get(f"cost.{name}.top", found.high) if name in COST_NAMES else found.high  # a cost: its world's top
+    if value > high:
+        return f"{found.words} can be at most {high:g}"
     for low, high in ((".low", ".high"), (".new_low", ".new_high")):
         for mine, other, below in ((low, high, True), (high, low, False)):
             if name.startswith("gene.") and name.endswith(mine):

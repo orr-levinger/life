@@ -1576,5 +1576,15 @@ class TestThreeDSurfaces(unittest.TestCase):
         self.assertIn("Planet.lost()", self.read("viewer.html"))
 
 
+class TestCostSlidersFollowTheWorld(unittest.TestCase):
+    """A cost slider's dearest end is its world's top (the owner, 2026-12-03: a reload keeps its costs)."""
+    PAGE = (Path(__file__).resolve().parent.parent / "src" / "viewer.html").read_text(encoding="utf-8")
+
+    def test_cost_sliders_follow_the_worlds_top(self):
+        update = self.PAGE.split("function updateCosts(", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("`cost.${name}.top`", update)
+        self.assertIn("slider.max", update)
+
+
 if __name__ == "__main__":
     unittest.main()

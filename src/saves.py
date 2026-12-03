@@ -191,6 +191,14 @@ def _no_body_genes(about: Dict[str, Any]) -> None:
             saved.setdefault(name, 0)
 
 
+def _costs_kept(rules: Dict[str, float]) -> None:
+    """A saved cost above its top (Auto pushed it there before costs had one) is kept: its top rises to it (the owner,
+    2026-12-03: "Reload should set the world exactly as it was")."""
+    for name in COST_NAMES:
+        if rules[name] > rules[f"cost.{name}.top"]:
+            rules[f"cost.{name}.top"] = rules[name]
+
+
 def _auto_together(about: Dict[str, Any]) -> None:
     """A save of when Auto turned one knob at a time (before 2026-11-29): it goes on moving every knob together by 2 %,
     with food and life's new far hard ends; the least step is dropped."""
@@ -412,6 +420,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
     for name in COST_NAMES:  # a cost born after the save: what it was then (nothing to pay for, as before)
         if name not in about["rules"] and "step_cost" in about["rules"]:
             rules[name] = TODAY_COSTS[name]
+    _costs_kept(rules)
     world = World(rules["planet_radius"], settings_from_state(about["settings"], rules), about["species"],
                   random.Random(), np.random.default_rng(), random.Random(), learner=learner, inherit=about["inherit"],
                   rules=dict(rules))

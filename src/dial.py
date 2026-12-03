@@ -53,11 +53,13 @@ STARTS = starting_rules()  # where a new world's costs start (a tenth of nature)
 
 
 def knobs_of(rules: Optional[Mapping[str, float]]) -> Tuple[Knob, ...]:
-    """The knobs with a world's own ends (its rules `knob.<name>.easy` and `.hard`; today's without them)."""
+    """The knobs with a world's own ends (its rules `knob.<name>.easy` and `.hard`, a cost's `cost.<name>.top`;
+    today's without them)."""
     if not rules:
         return KNOBS
-    return tuple(k if k.cost else replace(k, easiest=rules.get(f"knob.{k.name}.easy", k.easiest),
-                                          hardest=rules.get(f"knob.{k.name}.hard", k.hardest)) for k in KNOBS)
+    return tuple(replace(k, hardest=rules.get(f"cost.{k.name}.top", k.hardest)) if k.cost
+                 else replace(k, easiest=rules.get(f"knob.{k.name}.easy", k.easiest),
+                              hardest=rules.get(f"knob.{k.name}.hard", k.hardest)) for k in KNOBS)
 
 
 def knob_named(name: str, rules: Optional[Mapping[str, float]] = None) -> Knob:

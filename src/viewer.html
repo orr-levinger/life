@@ -911,6 +911,12 @@ function updateCosts(state) {  // each cost slider shows its world's rule (or th
     const pending = state.pending[name], fromWorld = rules[name];
     if (pending && (Date.now() > pending.until || fromWorld === pending.value)) delete state.pending[name];
     const value = state.pending[name] ? state.pending[name].value : fromWorld;
+    const cost = COSTS.find((c) => c.name === name), top = rules[`cost.${name}.top`] ?? cost.high;  // its world's top
+    if (+slider.max !== top) {
+      slider.max = top;
+      slider.step = top / 300;
+      row.querySelector("small span:last-child").textContent = `dearest · ${knobFmt(top)}`;
+    }
     if (value === undefined) return;
     slider.value = value;
     row.querySelector("output").textContent = knobFmt(value);

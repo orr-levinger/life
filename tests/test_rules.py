@@ -158,5 +158,11 @@ class TestRules(unittest.TestCase):
         self.assertAlmostEqual(c.velocity, 0.5)  # a speed reaches everyone at once
 
 
+class TestCostTops(unittest.TestCase):
+    def test_a_cost_is_checked_against_its_worlds_top(self):  # the owner, 2026-12-03: a reload keeps its costs
+        self.assertIsNotNone(check({**starting_rules(), "cost.eat_miss.top": 0.1}, "eat_miss", 0.3))
+        self.assertIsNone(check({**starting_rules(), "cost.eat_miss.top": 0.441}, "eat_miss", 0.3))
+
+
 if __name__ == "__main__":
     unittest.main()

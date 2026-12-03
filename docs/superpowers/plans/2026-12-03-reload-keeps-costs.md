@@ -44,22 +44,34 @@ the world exactly as it was", then "Yes" to the rule change.
 - `_costs_kept(rules: Rules) -> None`;
 - `knobs_of(rules)` and `check(rules, name, value)`, which keep their signatures.
 
-- [ ] **Step 1: tests first.** Add the four tests of the spec's "Tests that change".
-- [ ] **Step 2: run them before the change.** Run
+- [x] **Step 1: tests first.** Add the four tests of the spec's "Tests that change".
+- [x] **Step 2: run them before the change.** Run
   `python -m unittest tests.test_saves tests.test_dial tests.test_rules tests.test_viewer -k top`. All four must FAIL:
   - there is no `cost.eat_miss.top` rule;
   - the knob's hardest end is still nature;
   - `check` refuses 0.3;
   - `updateCosts` has no `.top`.
-- [ ] **Step 3: the change**, as in Architecture. Run
+- [x] **Step 3: the change**, as in Architecture. Run
   `python -m unittest tests.test_saves tests.test_dial tests.test_rules tests.test_viewer tests.test_control`. It must
   give `OK`.
-- [ ] **Step 4: checked on a hand-made save.**
+  - Added in this step (general-coding-standards 36: a test the plan missed): two older tests in `tests/test_saves.py`
+    stated the old rule. `test_a_save_from_older_code_goes_on` checked that Auto cut a cost to nature; it now checks
+    that the save's bump cost (0.5, above nature) is kept. `test_rules_are_kept_in_a_save` expects the test world's
+    older costs to raise their tops (`_costs_kept`). Result: the five files `OK` (249 tests, then `tests.test_saves`
+    26 tests `OK` after the update).
+- [x] **Step 4: checked on a hand-made save.**
   - Write a small world with `eat_miss` 0.441 to `runs/costs_check`, using a script in the scratchpad.
   - Serve it on this worktree's code (port 8772), and open Live in the browser pane.
   - The eating-at-nothing slider must show 0.441 and "dearest · 0.441".
   - Close the pane, stop the server, and delete `runs/costs_check`.
-- [ ] **Step 5: commit "A reloaded world keeps its costs exactly".** Check `git show --stat HEAD`: it must show only the
+  - Done 2026-12-03:
+    - a 200-step world was run and its save edited to `eat_miss` 0.441, then resumed (a resume needs a save inside a
+      run folder, and the page needs dated folder names, so the folders were `runs/20261203-235900-5-instinct` and
+      `-235901-`, both deleted after);
+    - Auto looked at steps 250 and 500 and `eat_miss` stayed 0.441;
+    - in headless Chromium (this box's pane is hidden), the slider showed 0.441, max 0.441, "dearest · 0.441", and
+      bumping a rock still "dearest · 0.200"; the screenshot was sent to the owner.
+- [x] **Step 5: commit "A reloaded world keeps its costs exactly".** Check `git show --stat HEAD`: it must show only the
   eight files above and this plan.
 
 ### Task 2: All tests, pushed

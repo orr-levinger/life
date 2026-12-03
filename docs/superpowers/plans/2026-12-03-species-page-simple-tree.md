@@ -26,7 +26,7 @@ then "ok" to the list's bodies going too.
 
 ## Review Focus
 
-- **Nothing left calling a deleted function.** Searching `src/` and `tests/` for `speciesPicture`, `genesPicture` and
+- **Nothing left calling a deleted function.** Searching `src/` for `speciesPicture`, `genesPicture` and
   `speciesBody` finds nothing.
 - **Clicking still opens the card.** The circles keep `class="node"` and `data-species`, and the rows keep
   `data-species`.
@@ -37,7 +37,7 @@ then "ok" to the list's bodies going too.
 
 **Interfaces:** `bodyPicture(genes, size = 120)`.
 
-- [ ] **Step 1: tests first**, in `tests/test_viewer.py`.
+- [x] **Step 1: tests first**, in `tests/test_viewer.py`.
   - `test_the_species_page_draws_each_species_body` becomes `test_a_species_body_shows_on_its_card`:
     - `speciesCard` holds `Planet.makeBodyView(`.
     - Neither `drawSpecies` nor `drawSpeciesList` holds `Picture(`.
@@ -46,18 +46,23 @@ then "ok" to the list's bodies going too.
     `<circle` and `lives(`, and checks that `<image` is not in `drawSpecies`.
   - `test_species_pictures_fill_their_frame` is deleted.
   - The Make page's test loses its two `genesPicture` lines.
-- [ ] **Step 2: run them before the change.** Run `python -m unittest tests.test_viewer -k card -k simple_circles`.
+  - `test_a_body_picture_is_kept_by_its_size` checks the key `JSON.stringify([genes, size])` (amendment, the owner
+    2026-12-03: "Yes, amend").
+- [x] **Step 2: run them before the change.** Run `python -m unittest tests.test_viewer -k card -k simple_circles`.
   It must FAIL: the tree and list still call `Planet.speciesPicture(`.
-- [ ] **Step 3: the change**, as in Architecture.
+- [x] **Step 3: the change**, as in Architecture.
   - Run `python -m unittest tests.test_viewer`. It must give `OK`.
-  - Run `git grep -n "speciesPicture\|genesPicture\|speciesBody\|species-body" -- src tests`. It must find nothing.
-- [ ] **Step 4: measured on the owner's world.**
+  - Run `git grep -n "speciesPicture\|genesPicture\|speciesBody\|species-body" -- src`. It must find nothing (the tests name them only to check they are gone; amendment, the owner
+    2026-12-03: "Yes, amend").
+- [x] **Step 4: measured on the owner's world.**
   - Serve `runs/species_check` on this worktree's code, port 8772, and open the Species tab in the browser pane.
   - Time from the page's load to `#species-tree svg` being present. It must be under 2 s.
   - The list must have 432 rows.
   - Clicking a circle must open the card, with a canvas in `.sp-body-view`.
   - Close the browser pane and stop the server afterwards.
-- [ ] **Step 5: commit "The species tree and list draw no bodies; the card shows it".** Check: `git show --stat HEAD`
+  - Measured 2026-12-03: the tree 387 ms after a fresh load; 432 rows, 57 circles; species 1 clicked, its card's canvas
+    there.
+- [x] **Step 5: commit "The species tree and list draw no bodies; the card shows it".** Check: `git show --stat HEAD`
   shows only the four files above and this plan.
 
 ### Task 2: All tests, pushed
@@ -72,7 +77,7 @@ then "ok" to the list's bodies going too.
 | # | Item | Command or check | What it must show |
 |---|------|------------------|-------------------|
 | 1 | No body in the tree or list; the card shows it | `python -m unittest tests.test_viewer` | `OK`, after a FAIL in Step 2 |
-| 2 | Nothing unused left | `git grep -n "speciesPicture\|genesPicture\|speciesBody\|species-body" -- src tests` | nothing |
+| 2 | Nothing unused left | `git grep -n "speciesPicture\|genesPicture\|speciesBody\|species-body" -- src` | nothing |
 | 3 | Fast on the owner's world | Task 1 Step 4 | the tree in under 2 s; 432 rows; the card's body on click |
 | 4 | Nothing else broken | `python scripts/run_tests.py`, slow files alone | every file `ok` |
 | 5 | Pushed (after the owner's yes) | `git log origin/master -1` | Task 1's commit |

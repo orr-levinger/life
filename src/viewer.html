@@ -148,7 +148,6 @@
   #species-card dl, #sp-drawer dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 6px 0; font-size: 13px; }
   #species-card dt, #sp-drawer dt { color: var(--muted); }
   .sp-actions { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
-  #species-table td.species-body { width: 56px; padding: 0 4px; } #species-table canvas.species-body { display: block; }
   .chart-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; color: var(--muted); font-size: 12px; }
   .chart-bar > span { display: inline-flex; align-items: center; gap: 6px; }
   .chart-bar .go-back { color: var(--ink); }  /* back in time: the step clicked on a chart, and its button */
@@ -2384,8 +2383,7 @@ async function drawSpecies() {
   bookNames = speciesNames(speciesBook);
   const all = speciesBook.species, byId = new Map(all.map((s) => [s.id, s]));
   const shown = treeSpecies(all, document.getElementById("hide-extinct").checked), inTree = new Set(shown.map((s) => s.id));
-  // The tree of life, as the owner's poster (2026-11-28): one root at the bottom, each species a circle holding its
-  // body, branches fanning up from its parent; each daughter of the first life gives its branch a colour its own
+  // The tree of life, as the owner's poster (2026-11-28): one root at the bottom, each species a circle, branches fanning up from its parent; each daughter of the first life gives its branch a colour its own
   // daughters keep; a circle as big as how many are alive; an ended species grey and faded, marked †.
   const children = new Map(shown.map((s) => [s.id, []]));
   for (const s of shown) if (s.parent !== null && children.has(s.parent)) children.get(s.parent).push(s.id);
@@ -2417,15 +2415,14 @@ async function drawSpecies() {
     svg += `<path d="M${x0},${y0} C${x0},${mid} ${x1},${mid} ${x1},${y1}" stroke="${s.ended !== null ? "var(--muted)" : hue.get(s.id)}"` +
       ` stroke-width="${s.ended !== null ? 2 : 5}" fill="none" opacity="${s.ended !== null ? 0.45 : 0.9}"/>`;
   }
-  for (const s of shown) {  // its circle: its body inside, a rim by where its genes make it live, its name under it
+  // its circle: a rim by where its genes make it live, its name under it; its body shows on its card, on click (the
+  // owner, 2026-12-03: "in the tree view of spieaces should be simplifed and fast!")
+  for (const s of shown) {
     const cx = px(s.id), cy = py(s.id), r = radius(s), home = s.now ? lives(s.now) : "both", ended = s.ended !== null;
     const around = 2 * Math.PI * r, water = "#3a7bd5", land = "#a0703c";
-    const picture = window.Planet && s.now ? Planet.speciesPicture(s.now, 96).toDataURL() : null;
     svg += `<g class="node" data-species="${s.id}" opacity="${ended ? 0.5 : 1}" style="cursor:pointer">` +
-      `<clipPath id="clip-${s.id}"><circle cx="${cx}" cy="${cy}" r="${r - 2}"/></clipPath>` +
       `<circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--surface)" stroke="${home === "land animal" ? land : water}" stroke-width="4"/>` +
       (home === "both" ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${land}" stroke-width="4" stroke-dasharray="${around / 2} ${around / 2}"/>` : "") +
-      (picture ? `<image href="${picture}" x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" clip-path="url(#clip-${s.id})"/>` : "") +
       `<text x="${cx}" y="${cy + r + 13}" font-size="11" text-anchor="middle" fill="currentColor" font-style="italic">${speciesName(s.id)}${ended ? " †" : ""}</text>` +
       `<text x="${cx}" y="${cy + r + 25}" font-size="10" text-anchor="middle" fill="var(--muted)">${home === "both" ? "land and water" : home.split(" ")[0]}</text></g>`;
   }
@@ -2434,7 +2431,7 @@ async function drawSpecies() {
   keepTreeView();
   tree.querySelectorAll(".node").forEach((node) => node.addEventListener("click", () => { if (!treeDragged) speciesCard(Number(node.dataset.species)); }));
   drawTotals(all);
-  drawSpeciesList(all, byId);
+  drawSpeciesList(all);
   if (speciesPicked !== null && byId.has(speciesPicked)) speciesCard(speciesPicked);
   drawCreatures();
 }
@@ -2467,26 +2464,22 @@ function sparkline(counts, colour) {  // how many were alive at its last 20 char
   return `<svg width="80" height="20" style="width:80px;height:20px;display:block" aria-hidden="true"><polyline fill="none" stroke="${colour}" stroke-width="1.5" points="${points}"/></svg>`;
 }
 
-function drawSpeciesList(all, byId) {
+function drawSpeciesList(all) {
   const [key, way] = speciesSort;
   const value = { alive: (s) => (s.ended === null && s.facts ? s.facts.alive : -1), name: (s) => speciesName(s.id), began: (s) => s.began };
   const rows = [...all].sort((a, b) => { const x = value[key](a), y = value[key](b); return (x > y ? 1 : x < y ? -1 : 0) * way; });
   const head = (k, label) => `<th data-sort="${k}">${label}${key === k ? (way > 0 ? " ▲" : " ▼") : ""}</th>`;
   const table = document.getElementById("species-table");
-  table.innerHTML = `<tr><th></th>${head("name", "Species")}${head("alive", "Alive")}<th>Last 20 points</th>${head("began", "Began")}<th>What it is</th></tr>` +
-    rows.map((s) => `<tr data-species="${s.id}"${s.id === speciesPicked ? ' class="picked"' : ""}><td class="species-body"></td>` +
+  table.innerHTML = `<tr>${head("name", "Species")}${head("alive", "Alive")}<th>Last 20 points</th>${head("began", "Began")}<th>What it is</th></tr>` +
+    rows.map((s) => `<tr data-species="${s.id}"${s.id === speciesPicked ? ' class="picked"' : ""}>` +
       `<td><span style="color:${speciesColour(s.id)}">■</span> <i>${speciesName(s.id)}</i>${s.ended !== null ? " †" : ""}</td>` +
       `<td>${s.ended === null && s.facts ? s.facts.alive : 0}</td><td>${sparkline(s.counts, s.ended !== null ? "var(--muted)" : speciesColour(s.id))}</td>` +
       `<td>${s.began.toLocaleString()}</td><td>${s.now ? speciesWords(s.now) : "-"}${s.facts && s.facts.in_water !== undefined ? `, ${inWater(s.facts)}` : ""}</td></tr>`).join("");
   table.querySelectorAll("th[data-sort]").forEach((th) => th.addEventListener("click", () => {
     speciesSort = [th.dataset.sort, speciesSort[0] === th.dataset.sort ? -speciesSort[1] : (th.dataset.sort === "name" ? 1 : -1)];
-    drawSpeciesList(all, byId);
+    drawSpeciesList(all);
   }));
-  table.querySelectorAll("tr[data-species]").forEach((tr) => {
-    tr.addEventListener("click", () => speciesCard(Number(tr.dataset.species)));
-    const s = byId.get(Number(tr.dataset.species));
-    if (window.Planet && s.now) tr.querySelector(".species-body").append(speciesBody(Planet.speciesPicture(s.now, 44), 44));
-  });
+  table.querySelectorAll("tr[data-species]").forEach((tr) => tr.addEventListener("click", () => speciesCard(Number(tr.dataset.species))));
 }
 
 // The tree's box: the wheel zooms where the pointer is, a drag moves it, −/+/Fit; the owner's view kept across redraws.
@@ -2793,15 +2786,6 @@ function creatureDrawer(id) {
   }
   drawer.querySelector(".sp-gone")?.remove();
   drawer.querySelector("dl").innerHTML = facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
-}
-
-// A copy of a body's picture at this many pixels (the 3D module draws each body once; each place gets its own canvas).
-function speciesBody(picture, px) {
-  const c = document.createElement("canvas");
-  c.width = c.height = px;
-  c.className = "species-body";
-  c.getContext("2d").drawImage(picture, 0, 0, px, px);
-  return c;
 }
 
 for (const button of document.querySelectorAll("#start-mode button"))

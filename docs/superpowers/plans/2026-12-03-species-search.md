@@ -1,4 +1,4 @@
-# The species page: a biology dashboard and finding species by their groups: plan
+﻿# The species page: a biology dashboard and finding species by their groups: plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
@@ -32,7 +32,7 @@ tree fades what does not match.
 
 **Spec:** `docs/superpowers/specs/2026-12-03-species-search-design.md`. The owner, 2026-12-03: "Clickable filters";
 "Yes, list and tree"; "Ok" (the five groups); "either by toggle species or number alive"; the 70/30 diet split; "Yes,
-yes, I think 70-30 is a good split" (Home); "Go" (Size, Defence, Parenting cut-offs).
+yes, I think 70-30 is a good split" (Home); "Go" (Size, Defence, Parenting cut-offs); "Whatever feels correct" (Parenting at 20, not 0.5: love of babies runs 0.1 to 100).
 
 ## Global Constraints
 

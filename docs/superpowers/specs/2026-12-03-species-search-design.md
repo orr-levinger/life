@@ -1,4 +1,4 @@
-# The species page: a biology dashboard, and finding species by their groups
+﻿# The species page: a biology dashboard, and finding species by their groups
 
 ## The goal, in the owner's words
 
@@ -34,8 +34,9 @@ function.
 | Home | Sea, Land, Amphibious | gill share = gills ÷ (gills + lungs): 0.7 or more Sea, 0.3 or less Land, between Amphibious |
 | Size | Small, Medium, Large | thirds of the world's size range (`ranges.size`, today 1 to 8): below low + ⅓ Small, below low + ⅔ Medium, else Large |
 | Defence | Armoured, Camouflaged, Fast runner, No defence | armour, stealth, speed at 0.6 or more (`ABILITY_AT`); a species may have several; none of them: No defence |
-| Parenting | Cares for young, Leaves young | love of babies 0.5 or more: Cares for young |
+| Parenting | Cares for young, Leaves young | love of babies (range 0.1 to 100) 20 or more: Cares for young |
 
+- Parenting's line: the owner first approved 0.5, made on the wrong belief that love of babies runs 0 to 1. It runs 0.1 to 100; the 51 living species of `runs/species_check` sit between 3.9 and 35.9 (measured 2026-12-03 from its `species` table). Asked "20 or 50", the owner said "Whatever feels correct"; 20 is taken: today about a third of species leave their young (at 50, none would care).
 - Both guts at 0 count as Omnivore; both gills and lungs at 0 count as Amphibious (no share can be taken).
 - `ABILITY_AT = 0.6` is one constant, used by `abilities` and by Defence.
 - `eats(g)` and `lives(g)` are replaced by the Diet and Home of `biology`, so every screen says the same words:
@@ -102,8 +103,8 @@ function.
 
 - **`tests/test_species_card.py`, `test_biology_groups`** (node runs `biology`): meat 0.8/grass 0.2 Carnivore; 0.2/0.8
   Herbivore; 0.5/0.5 and 0/0 Omnivore; 0.5/0.25 Omnivore (the old rule said hunter); gills 0.9/lungs 0.1 Sea; size 2 in
-  range 1–8 Small, 4 Medium, 7 Large; armour 0.7 and stealth 0.6 → Armoured and Camouflaged; none → No defence; love 0.5
-  Cares for young, 0.4 Leaves young.
+  range 1–8 Small, 4 Medium, 7 Large; armour 0.7 and stealth 0.6 → Armoured and Camouflaged; none → No defence; love 20
+  Cares for young, 19 Leaves young.
 - **`test_species_matches_by_groups`** (node runs `biology`, `geneValue`, `speciesMatches`) on four species: an alive sea
   carnivore of size 6, an alive land herbivore of size 2, an extinct sea herbivore, one with no genes.
 

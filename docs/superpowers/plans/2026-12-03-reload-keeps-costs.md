@@ -80,8 +80,10 @@ the world exactly as it was", then "Yes" to the rule change.
   and that is said plainly. Every file must be `ok`.
   - Done 2026-12-03: the suite stopped at its 300 s limit with 25 files `ok` and none failed; then all 67 files were
     run alone, 4 at a time: all 67 `ok`.
-- [ ] **Step 2: push, after the owner's yes.** Push `HEAD:evolve-from-scratch` and `HEAD:master`, each after
+- [x] **Step 2: push, after the owner's yes.** Push `HEAD:evolve-from-scratch` and `HEAD:master`, each after
   `git merge-base --is-ancestor origin/<branch> HEAD`.
+  - Done 2026-12-03, after the owner's "push": both branches `ce08143..fe2c4e1`; `git log origin/master -1` shows
+    fe2c4e1, on top of Task 1's d0928db.
 
 ## Must be completed to mark this as done
 

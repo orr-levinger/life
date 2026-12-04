@@ -9,6 +9,7 @@ should always migrate the local env"); a world converted already is skipped:
 - In S3 (with --s3): each archived world that has those files and no `world.db` is fetched to a temporary folder,
   converted, and its `world.db` sent up; nothing in S3 is deleted (the old files stay as a backup).
 - The control room's `next_world.json` goes into `runs/control.db`.
+- A world's `control.json` that two writers mixed (before 2026-12-04) is repaired (`control.repair_control`).
 
 The only code that reads the old files.
 """
@@ -22,6 +23,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 from . import worlddb
+from .control import repair_control
 from .scoreboard import migrate_scoreboard, read_rows
 from .upload import S3
 from .worlddb import DB_NAME, ControlDb, WorldDb
@@ -129,6 +131,8 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     for folder in sorted(p for p in args.runs.iterdir() if p.is_dir()):
         if convert_world(folder):
             print(f"{folder.name}: converted", flush=True)
+        if repair_control(folder):  # mixed by two writers before 2026-12-04
+            print(f"{folder.name}: control file repaired", flush=True)
     rules = args.runs / "next_world.json"
     if rules.exists():
         ControlDb(args.runs).set_next_rules(json.loads(rules.read_text(encoding="utf-8"))["rules"])

@@ -96,6 +96,18 @@ class TestOnTheDisk(unittest.TestCase):
         self.assertFalse((runs / "next_world.json").exists())
 
 
+    def test_the_command_repairs_a_mixed_control_file(self):  # ./start runs it: the Mac's History came back (2026-12-04)
+        import contextlib
+        import io
+        from src.control import Control, read_control
+        from tests.test_control import mixed_control
+        mixed_control(self.folder)
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            main(["--runs", str(self.folder.parent)])
+        self.assertIn(f"{self.folder.name}: control file repaired", said.getvalue())
+        self.assertEqual(read_control(self.folder), Control("auto", None, False))
+
 class TestInS3(unittest.TestCase):
     def test_an_archived_world_gets_its_database_and_keeps_its_old_files(self):
         aws = FakeAws()

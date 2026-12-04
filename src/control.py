@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import tempfile
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -127,17 +128,48 @@ def write_control(folder: Path, control: Control) -> None:
 
 
 def write_json(path: Path, data: object) -> None:
-    """Written whole to a temporary file and renamed, so a reader never sees half a file."""
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(json.dumps(data), encoding="utf-8")
-    for attempt in range(REPLACE_TRIES):
-        try:
-            os.replace(temporary, path)
-            return
-        except PermissionError:
-            if attempt == REPLACE_TRIES - 1:
-                raise
-            time.sleep(REPLACE_WAIT)
+    """Written whole to a temporary file of its own and renamed, so a reader never sees half a file and two writers at
+    once never mix their bytes (the world and the page both write control.json; a shared temporary name mixed them on
+    the owner's Mac, 2026-12-04)."""
+    handle, name = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    temporary = Path(name)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            out.write(json.dumps(data))
+        for attempt in range(REPLACE_TRIES):
+            try:
+                os.replace(temporary, path)
+                return
+            except PermissionError:
+                if attempt == REPLACE_TRIES - 1:
+                    raise
+                time.sleep(REPLACE_WAIT)
+    finally:
+        temporary.unlink(missing_ok=True)  # renamed already, or a failed write: nothing left behind
+
+
+def repair_control(folder: Path) -> bool:
+    """A control file two writers mixed before each write had its own temporary file: a whole JSON object followed by
+    the end of another. Keeps that first object; True when it repaired. No file or a good one: False. Anything else
+    is raised, with the world's name."""
+    path = folder / CONTROL_FILE
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return False
+    try:
+        json.loads(text)
+        return False
+    except json.JSONDecodeError:
+        pass
+    try:
+        first, _ = json.JSONDecoder().raw_decode(text)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"{folder.name}: its control file is broken and holds no whole JSON to keep: {error}") from error
+    if not isinstance(first, dict):
+        raise ValueError(f"{folder.name}: its control file starts with {type(first).__name__}, not a control")
+    write_json(path, first)
+    return True
 
 
 def new_run_folder(runs: Path, seed: int, kind: str) -> Path:

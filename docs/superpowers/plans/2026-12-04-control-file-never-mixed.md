@@ -34,7 +34,7 @@ crash; "Fix it asap!"; "I should NOT need to do this stuff!!!"
 
 **Files:** `src/control.py`, `src/convert_to_db.py`; tests `tests/test_control.py`, `tests/test_convert_to_db.py`.
 
-- [ ] **Step 1: tests first.**
+- [x] **Step 1: tests first.**
   - `tests/test_control.py` `test_two_writers_never_share_a_temporary_file`: `os.replace` in `src.control` patched so
     that on its first call a second `write_json` of a shorter object to the same `control.json` runs whole first; then
     `control.json` holds the first writer's object (it renamed last), and the folder has no `.tmp` file.
@@ -44,14 +44,21 @@ crash; "Fix it asap!"; "I should NOT need to do this stuff!!!"
     `ValueError` whose text names the folder.
   - `tests/test_convert_to_db.py` `test_the_command_repairs_a_mixed_control_file`: a converted world with a mixed
     `control.json`; `main(["--runs", ...])` prints "control file repaired" and `read_control` reads it.
-- [ ] **Step 2: run them before the change.** `python -m unittest tests.test_control tests.test_convert_to_db`: the
+  Done 2026-12-04 (the owner: "Fix it!!!"). The mixed file is made by `mixed_control` in `tests/test_control.py`.
+- [x] **Step 2: run them before the change.** `python -m unittest tests.test_control tests.test_convert_to_db`: the
   race test fails with `FileNotFoundError`; the two repair tests fail (no `repair_control`); the others pass.
-- [ ] **Step 3: the change**, as in Architecture. The same command gives `OK`.
-- [ ] **Step 4: History lists a world whose control file was mixed.** In a temp `runs` with one world from
+  Done: both modules fail to import `repair_control`; the race test's body on today's code: `FileNotFoundError ...
+  control.json.tmp -> control.json`.
+- [x] **Step 3: the change**, as in Architecture. The same command gives `OK`.
+  Done: `Ran 25 tests ... OK`.
+- [x] **Step 4: History lists a world whose control file was mixed.** In a temp `runs` with one world from
   `tests/test_viewer.py`'s helpers and a mixed `control.json`: `runs(folder)` raises "Extra data" before
   `python -m src.convert_to_db --runs <temp>`, and lists the world after it.
-- [ ] **Step 5: commit "A world's control file is never mixed by two writers".** The commit judge passes; `git show
+  Done: before "Extra data: line 1 column 186 (char 185)"; the command printed "...: control file repaired";
+  after, `runs` lists the world. (Made from `tests/test_convert_to_db.py`'s old world, converted.)
+- [x] **Step 5: commit "A world's control file is never mixed by two writers".** The commit judge passes; `git show
   --stat HEAD` shows only `src/control.py`, `src/convert_to_db.py`, the two test files and this plan.
+  Done: this commit.
 
 ### Task 2: all tests, pushed
 

@@ -3,10 +3,63 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from src.control import (Control, knob_values, new_run_folder, read_control, settings_from, watch_speed_from,
-                         write_control)
+from src.control import (Control, knob_values, new_run_folder, read_control, repair_control, settings_from,
+                         watch_speed_from, write_control, write_json)
 from src.dial import with_value
 from src.settings import START
+
+
+def mixed_control(folder: Path) -> str:
+    """A control file as two writers at once left it on the Mac (2026-12-04, "Extra data: line 1 column 198"): a whole
+    short JSON written over the start of a longer one. Returns the short one."""
+    write_control(folder, Control("manual", replace(START, attacks=True), False, rules={"planet_radius": 18.5}))
+    long = (folder / "control.json").read_text(encoding="utf-8")
+    write_control(folder, Control("auto", None, False))
+    short = (folder / "control.json").read_text(encoding="utf-8")
+    assert len(short) < len(long)
+    (folder / "control.json").write_text(short + long[len(short):], encoding="utf-8")
+    return short
+
+
+class TestTwoWriters(unittest.TestCase):
+    """The owner's Mac, 2026-12-04: History crashed on a control.json two writers had mixed ("Fix it!!!")."""
+
+    def test_two_writers_never_share_a_temporary_file(self):
+        import json
+        import os
+        from unittest import mock
+        real, calls = os.replace, []
+
+        def second_writer_first(source, target):  # just before the first writer renames, a second one writes whole
+            calls.append(source)
+            if len(calls) == 1:
+                write_json(Path(target), {"writer": "second"})
+            real(source, target)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch("src.control.os.replace", side_effect=second_writer_first):
+                write_json(Path(tmp) / "control.json", {"writer": "first", "padding": "x" * 300})
+            self.assertEqual(json.loads((Path(tmp) / "control.json").read_text(encoding="utf-8"))["writer"], "first")
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), ["control.json"])
+
+    def test_a_mixed_control_file_is_repaired(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            short = mixed_control(folder)
+            with self.assertRaises(json.JSONDecodeError):
+                read_control(folder)  # as on the Mac
+            self.assertTrue(repair_control(folder))
+            self.assertEqual(read_control(folder), Control("auto", None, False))
+            self.assertEqual((folder / "control.json").read_text(encoding="utf-8"), short)
+            self.assertFalse(repair_control(folder))  # a good file: nothing to do
+            self.assertEqual((folder / "control.json").read_text(encoding="utf-8"), short)
+            (folder / "control.json").write_text("{broken", encoding="utf-8")
+            with self.assertRaises(ValueError) as said:
+                repair_control(folder)
+            self.assertIn(folder.name, str(said.exception))
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertFalse(repair_control(Path(tmp)))  # no control file
 
 
 class TestControl(unittest.TestCase):

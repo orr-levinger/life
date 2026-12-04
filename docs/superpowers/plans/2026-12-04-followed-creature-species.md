@@ -36,7 +36,7 @@ a creature, I have no idea what species is it or what family it is."
 
 **Files:** `src/viewer.html`; test `tests/test_viewer.py`.
 
-- [ ] **Step 1: tests first.** In `tests/test_viewer.py` add:
+- [x] **Step 1: tests first.** In `tests/test_viewer.py` add:
   - `test_a_followed_creature_names_its_species` (node runs `biology`, `speciesNames`, `followedSpecies`). The book
     has a root, its child and a grandchild. The grandchild gives the name `speciesNames` gives it, words such as
     "carnivore · sea animal · small", and "branched from <child's name>". The root gives "first of its line". An
@@ -45,19 +45,29 @@ a creature, I have no idea what species is it or what family it is."
     - the page has `id="follow-species"` and `id="follow-open-species"`;
     - the button's handler sets `speciesWanted` and calls `show("species")`;
     - `drawSpecies` reads `speciesWanted` and calls `speciesCard(`.
-- [ ] **Step 2: run them before the change.** `python -m unittest tests.test_viewer`. The two new tests FAIL (no
+  Done 2026-12-04 (the owner: "Yes").
+- [x] **Step 2: run them before the change.** `python -m unittest tests.test_viewer`. The two new tests FAIL (no
   `followedSpecies`, no `follow-species`); the others pass.
-- [ ] **Step 3: the change**, as in Architecture. `python -m unittest tests.test_viewer tests.test_species_card`
+  Done: `test_a_followed_creature_names_its_species` IndexError (no `followedSpecies`);
+  `test_the_follow_bar_opens_the_species` FAIL (no `follow-species`).
+- [x] **Step 3: the change**, as in Architecture. `python -m unittest tests.test_viewer tests.test_species_card`
   gives `OK`.
-- [ ] **Step 4: checked on a running world.**
+  Done: `Ran 158 tests ... OK`. The rules-to-ranges reading moved into `worldRanges(name)`, used by `drawSpecies`
+  and the follow bar (one place).
+- [x] **Step 4: checked on a running world.**
   - Serve an empty runs folder in the scratchpad on this worktree's code at port 8772.
   - Start a small world: half the size, half the creatures.
   - Once it has 2 or more species, follow a creature. The bar's species name equals the Species list's name for that
     creature's species (read by script).
   - Click **Species**: that species' card is open, on the watched world.
   - Send a screenshot to the owner. Stop the world, close the pane and stop the server.
-- [ ] **Step 5: commit "A followed creature shows its species, and one click opens it".** The commit judge passes.
+  Done: world 20261204-164902-7-memory (radius 18.5, 100 creatures) had 4 species after ~5 min; creature 80 (species
+  4) followed: bar "Phytobatrachus auroprofundus docilomacer · herbivore · amphibious · small · branched from
+  Pantobatrachus cerebrotacitus constaudax"; the list's row for species 4 has the same name; a click on Species
+  opened card 4 on that world. Screenshots sent; world stopped, pane closed, server stopped.
+- [x] **Step 5: commit "A followed creature shows its species, and one click opens it".** The commit judge passes.
   `git show --stat HEAD` shows only `src/viewer.html`, `tests/test_viewer.py` and this plan.
+  Done: this commit.
 
 ### Task 2: All tests, pushed
 

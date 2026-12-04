@@ -274,7 +274,7 @@
     <button id="show-cones" class="act" type="button" aria-pressed="true">Vision cones: on</button>
     <span class="zoom"><button id="zoom-out" class="act" type="button" aria-label="Zoom out">−</button><output id="zoom-shown">1×</output><button id="zoom-in" class="act" type="button" aria-label="Zoom in">+</button></span>
     <label class="tilt" data-tip="Tilt: 90 looks straight down; lower looks at the ground from an angle; 0 is on the ground among the creatures">Tilt <input id="tilt" type="range" min="0" max="90" step="1" value="90" aria-label="Tilt"></label>
-    <span id="follow-note" hidden>following <b id="follow-who"></b> <span class="seg" id="follow-view" data-tip="Above: watch it from above. Eyes: see from its own eyes, only what it senses; what it hears shows as a blur"><button type="button" data-view="above" class="on">Above</button><button type="button" data-view="eyes">Eyes</button><button type="button" data-view="pixels">Pixels</button></span> <button id="follow-genes" class="act" type="button" aria-expanded="false">Genes</button> <button id="follow-stop" class="act" type="button">Stop following</button></span>
+    <span id="follow-note" hidden>following <b id="follow-who"></b> <span id="follow-species"></span> <button id="follow-open-species" class="act" type="button" data-tip="Open its species on the Species page">Species</button> <span class="seg" id="follow-view" data-tip="Above: watch it from above. Eyes: see from its own eyes, only what it senses; what it hears shows as a blur"><button type="button" data-view="above" class="on">Above</button><button type="button" data-view="eyes">Eyes</button><button type="button" data-view="pixels">Pixels</button></span> <button id="follow-genes" class="act" type="button" aria-expanded="false">Genes</button> <button id="follow-stop" class="act" type="button">Stop following</button></span>
     <button id="legend-toggle" class="act" type="button" aria-expanded="false">Legend</button>
     <button id="full-screen" class="act" type="button">Full screen</button>
     <button id="watch-out" class="act" type="button">Jump out</button>
@@ -1448,6 +1448,31 @@ function follow(id, name) {
   showGenes(false);
   document.getElementById("follow-note").hidden = id === null;
   if (id !== null) { document.getElementById("follow-who").textContent = name; if (camera.zoom < ZOOMS.follow) zoomBy(ZOOMS.follow / camera.zoom); }
+  showFollowedSpecies();
+}
+
+// The follow bar's species (the owner, 2026-12-04: "I have no idea what species is it or what family it is"): the
+// watched world's species book, fetched when the followed creature's species is not in it (at most every 5 s).
+let liveBook = null, followShown = "", followRetryAt = 0;
+async function showFollowedSpecies() {
+  const box = document.getElementById("follow-species");
+  const c = camera.follow === null || !watching || !watching.cur ? null : watching.cur.creatures.find((x) => x.id === camera.follow);
+  const key = c ? `${watching.name}|${c.species}` : "";
+  const known = (book) => book && book.run === (watching && watching.name) && book.book.species.some((s) => s.id === c.species);
+  if (key === followShown && (!c || known(liveBook) || performance.now() < followRetryAt)) return;
+  followShown = key;
+  if (!c) { box.textContent = ""; return; }
+  const run = watching.name;
+  if (!known(liveBook)) {
+    followRetryAt = performance.now() + 5000;
+    if (!liveBook || liveBook.run !== run) box.textContent = "· species …";
+    const book = await fetch(`/species?run=${encodeURIComponent(run)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null), () => null);
+    const ranges = liveBook && liveBook.run === run ? liveBook.ranges : (await worldRanges(run)).ranges;
+    if (book) liveBook = { run, book, ranges };
+    if (followShown !== key) return;  // another creature was followed meanwhile
+  }
+  const s = liveBook && liveBook.run === run ? followedSpecies(liveBook.book, c.species, liveBook.ranges) : null;
+  box.innerHTML = s ? `· <i>${s.name}</i> · ${s.words} · ${s.family}` : "· its species is not in the book yet";
 }
 
 function setView(which) {  // a followed creature from above, from its own eyes, or as its brain sees: its pixels
@@ -1520,6 +1545,7 @@ function paint() {
   }
   Planet.placing(placingNow ? placeAt : null);  // while placing, a click on the planet is for the ground
   if (camera.follow !== null && !picture.creatures.some((c) => c.id === camera.follow)) follow(null);  // it died
+  showFollowedSpecies();
   Planet.updatePlanet(picture, watching.prev, t, { cones: camera.cones, hover: watching.hover, run: watching.name });
   Planet.render();
   if (camera.view === "pixels") drawPixels(picture.eye && picture.eye.id === camera.follow ? picture.eye : null);
@@ -1577,6 +1603,12 @@ document.getElementById("zoom-in").addEventListener("click", () => zoomBy(ZOOMS.
 document.getElementById("tilt").addEventListener("input", (e) => { if (window.Planet) Planet.tilt(Number(e.target.value)); });
 document.getElementById("zoom-out").addEventListener("click", () => zoomBy(1 / ZOOMS.step));
 document.getElementById("follow-stop").addEventListener("click", () => follow(null));
+document.getElementById("follow-open-species").addEventListener("click", () => {  // its species' card, on this world
+  const c = watching && watching.cur ? watching.cur.creatures.find((x) => x.id === camera.follow) : null;
+  if (!c) return;
+  speciesWanted = { run: watching.name, id: c.species };
+  show("species");
+});
 function showCones(on) {
   camera.cones = on;
   const button = document.getElementById("show-cones");
@@ -2368,6 +2400,17 @@ function speciesNames(book) {  // each species' Latin name, in the order they we
 let bookNames = new Map();  // the names of the tree on the Species page
 const speciesName = (id) => bookNames.get(id) ?? "not yet named";
 
+// A followed creature's species in words (the owner, 2026-12-04: "I have no idea what species is it or what family it
+// is"): its name, its groups and the species it branched from; null when the book has no such species yet.
+function followedSpecies(book, id, ranges) {
+  const byId = new Map(book.species.map((s) => [s.id, s])), s = byId.get(id);
+  if (!s) return null;
+  const names = speciesNames(book), plan = biology(s.now || s.start, ranges);
+  const parent = s.parent === null ? null : byId.get(s.parent);
+  return { name: names.get(id), words: [plan.diet, plan.home, plan.size].filter(Boolean).join(" · "),
+           family: parent ? `branched from ${names.get(parent.id)}` : "first of its line" };
+}
+
 // A body gene this high is a strength: the card's abilities and the Defence group.
 const ABILITY_AT = 0.6;
 // The biology groups (the owner, 2026-12-03: "pick from the main biology categories … Real nature, how animals are
@@ -2450,8 +2493,23 @@ function treeSpecies(all, hide) {
   return all.filter((s) => kept.has(s.id));
 }
 
+// A world's lowest and highest of each gene (the card's bars, the Size group) and its biggest body (the live bodies' ring).
+async function worldRanges(name) {
+  const rules = await fetch(`/rules?run=${encodeURIComponent(name)}`, { cache: "no-store" }).then((r) => r.json(), () => null);
+  const high = rules && rules.rules ? rules.rules.find((r) => r.name === "gene.size.high") : null;
+  const ranges = {};
+  for (const r of (rules && rules.rules) || []) {
+    const m = r.name.match(/^gene\.([a-z_]+)\.(low|high)$/);
+    if (m) (ranges[m[1]] = ranges[m[1]] || [0, 1])[m[2] === "low" ? 0 : 1] = r.value;
+  }
+  return { run: name, size: high ? high.value : null, ranges };
+}
+
+let speciesWanted = null;  // { run, id }: the species the Live follow bar asked to open
+
 async function drawSpecies() {
-  const run = data.find((r) => r.status === "running") || data.find((r) => r.name === picked) || data[0];
+  const wanted = speciesWanted && data.find((r) => r.name === speciesWanted.run);
+  const run = wanted || data.find((r) => r.status === "running") || data.find((r) => r.name === picked) || data[0];
   const tree = document.getElementById("species-tree");
   if (!run) { tree.textContent = "No world yet."; return; }
   const answer = await fetch(`/species?run=${encodeURIComponent(run.name)}`, { cache: "no-store" }).catch(() => null);
@@ -2460,16 +2518,7 @@ async function drawSpecies() {
   speciesRun = run;
   const living = await fetch(`/alive?run=${encodeURIComponent(run.name)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null), () => null);
   aliveNow = living && living.creatures ? living.creatures : [];
-  if (!speciesBiggest || speciesBiggest.run !== run.name) {  // the biggest body this world allows: the live bodies' ring
-    const rules = await fetch(`/rules?run=${encodeURIComponent(run.name)}`, { cache: "no-store" }).then((r) => r.json(), () => null);
-    const high = rules && rules.rules ? rules.rules.find((r) => r.name === "gene.size.high") : null;
-    const ranges = {};  // each gene's lowest and highest in this world (the card's bars)
-    for (const r of (rules && rules.rules) || []) {
-      const m = r.name.match(/^gene\.([a-z_]+)\.(low|high)$/);
-      if (m) (ranges[m[1]] = ranges[m[1]] || [0, 1])[m[2] === "low" ? 0 : 1] = r.value;
-    }
-    speciesBiggest = { run: run.name, size: high ? high.value : null, ranges };
-  }
+  if (!speciesBiggest || speciesBiggest.run !== run.name) speciesBiggest = await worldRanges(run.name);
   bookNames = speciesNames(speciesBook);
   const all = speciesBook.species, byId = new Map(all.map((s) => [s.id, s]));
   const shown = treeSpecies(all, document.getElementById("hide-extinct").checked), inTree = new Set(shown.map((s) => s.id));
@@ -2532,7 +2581,10 @@ async function drawSpecies() {
   drawSpeciesFind();
   fadeSpecies();
   drawSpeciesList(all, byId);
-  if (speciesPicked !== null && byId.has(speciesPicked)) speciesCard(speciesPicked);
+  if (wanted && byId.has(speciesWanted.id)) speciesCard(speciesWanted.id);
+  else if (speciesPicked !== null && byId.has(speciesPicked)) speciesCard(speciesPicked);
+  if (wanted) document.getElementById("species-card").scrollIntoView({ block: "start" });
+  speciesWanted = null;
   drawCreatures();
 }
 

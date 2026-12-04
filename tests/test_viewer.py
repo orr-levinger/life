@@ -1529,6 +1529,53 @@ class TestFollowInLiveFromSpecies(unittest.TestCase):
         self.assertIn("creatureName(c)", self.function("paint"))  # picked in Live: the same name
 
 
+class TestFollowedCreatureSpecies(unittest.TestCase):
+    """The owner, 2026-12-04: "I'm clicking a creature, I have no idea what species is it or what family it is"."""
+    PAGE = TestFollowInLiveFromSpecies.PAGE
+
+    def function(self, name):
+        return self.PAGE.split(f"function {name}(", 1)[1].split("\n}\n", 1)[0]
+
+    def test_a_followed_creature_names_its_species(self):
+        code = "\n".join([
+            "const ABILITY_AT =" + self.PAGE.split("\nconst ABILITY_AT =", 1)[1].split(";\n", 1)[0] + ";",
+            "const NAME_GENES = [" + self.PAGE.split("const NAME_GENES = [", 1)[1].split("];\n", 1)[0] + "];",
+        ] + [f"function {name}(" + self.function(name) + "\n}" for name in ("biology", "speciesNames", "followedSpecies")])
+        base = {"size": 1.25, "stealth": 0.5, "armour": 0.5, "vision_width": 75, "vision_reach": 15.5, "hearing": 2,
+                "calls": 5, "kin": 0.5, "fear": 50.05, "love": 50.05, "learns": 0.505, "learning_speed": 10 ** -3.5,
+                "mutations": 7, "mutation_size": 0.105, "neurons": 32.5, "layers": 2}
+        root = {**base, "grass_gut": 1, "meat_gut": 0, "gills": 0, "lungs": 1, "size": 7}
+        child = {**root, "meat_gut": 1, "grass_gut": 0, "size": 4}
+        grandchild = {**child, "gills": 1, "lungs": 0, "size": 1.5}
+        book = {"species": [{"id": 1, "parent": None, "start": root, "now": root},
+                            {"id": 2, "parent": 1, "start": child, "now": child},
+                            {"id": 3, "parent": 2, "start": grandchild, "now": grandchild}]}
+        ranges = {"size": [1, 8]}
+        code += (f"\nconst book = {json.dumps(book)}, names = speciesNames(book);"
+                 f"\nconsole.log(JSON.stringify({{names: [...names.entries()], got: [3, 1, 99].map((id) =>"
+                 f" followedSpecies(book, id, {json.dumps(ranges)}))}}));")
+        out = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        result = json.loads(out.stdout)
+        names = dict(result["names"])
+        third, first, unknown = result["got"]
+        self.assertEqual(third, {"name": names[3], "words": "carnivore · sea animal · small",
+                                 "family": f"branched from {names[2]}"})
+        self.assertEqual(first, {"name": names[1], "words": "herbivore · land animal · large",
+                                 "family": "first of its line"})
+        self.assertIsNone(unknown)
+
+    def test_the_follow_bar_opens_the_species(self):
+        for part in ('id="follow-species"', 'id="follow-open-species"'):
+            self.assertIn(part, self.PAGE)
+        button = self.PAGE.split('getElementById("follow-open-species").addEventListener', 1)[1].split("});", 1)[0]
+        self.assertIn("speciesWanted =", button)
+        self.assertIn('show("species")', button)
+        draw = self.function("drawSpecies")
+        self.assertIn("speciesWanted", draw)
+        self.assertIn("speciesCard(", draw)
+
+
 class TestEachSpeciesCharts(unittest.TestCase):
     """The owner, 2026-11-29: "per spicies metrics and charts similar to all but per spieces"."""
     PAGE = (Path(__file__).resolve().parent.parent / "src" / "viewer.html").read_text(encoding="utf-8")

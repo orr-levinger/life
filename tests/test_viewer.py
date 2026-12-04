@@ -1134,15 +1134,15 @@ class TestControlRoom(unittest.TestCase):
         """The owner, 2026-11-28, with a poster of the tree of life: "the tree of life should look like this"."""
         page, _ = self.page_files()
         tree = self.function_of(page, "async function drawSpecies(")
-        for words in ("<circle", "<image", "queuePicture(", "lives("):
+        for words in ("<circle", "<image", "queuePicture(", "biology("):
             self.assertIn(words, tree)
         self.assertNotIn('class="band"', page)  # the time bands are gone; their facts stay on the card
 
     def test_land_or_water_and_time_in_water(self):
         """The owner, 2026-11-28: "Land or water is genes based", then "Actually also activity"."""
         page, _ = self.page_files()
-        words = self.function_of(page, "function lives(")
-        for said in ("water animal", "land animal", "both"):
+        words = self.function_of(page, "function biology(")  # 2026-12-03: the 70/30 split, as in nature
+        for said in ("sea animal", "land animal", "amphibious"):
             self.assertIn(said, words)
         self.assertIn("f.in_water", page.split("const inWater = (f) =>", 1)[1].split("\n", 1)[0])  # one place says it
         self.assertIn("inWater(f)", self.function_of(page, "function speciesCard("))
@@ -1165,7 +1165,7 @@ class TestControlRoom(unittest.TestCase):
         """The owner, 2026-11-28: "Species 16 is a boring name ... Just not species number"; "Latin"."""
         page, _ = self.page_files()
         naming = self.function_of(page, "function speciesNames(")
-        for words in ("Phyto", "Sarco", "Panto", "mys", "therium", "saurus", "ichthys", "cetus", "batrachus", "eats(", "lives("):
+        for words in ("Phyto", "Sarco", "Panto", "mys", "therium", "saurus", "ichthys", "cetus", "batrachus", "biology("):
             self.assertIn(words, naming)
         table = page.split("const NAME_GENES = [", 1)[1].split("];\n", 1)[0]
         self.assertEqual(table.count("\n  ["), 26)  # one row per gene of the spec's table, the four body genes, healing,
@@ -1180,8 +1180,8 @@ class TestControlRoom(unittest.TestCase):
         node = shutil.which("node")
         self.assertIsNotNone(node, "node is needed to run the page's naming")  # on this box: node v24
         code = "\n".join([
-            "function eats(" + self.function_of(page, "function eats(") + "\n}",
-            "function lives(" + self.function_of(page, "function lives(") + "\n}",
+            "const ABILITY_AT =" + page.split("\nconst ABILITY_AT =", 1)[1].split(";\n", 1)[0] + ";",
+            "function biology(" + self.function_of(page, "function biology(") + "\n}",
             "const NAME_GENES = [" + page.split("const NAME_GENES = [", 1)[1].split("];\n", 1)[0] + "];",
             "function speciesNames(" + self.function_of(page, "function speciesNames(") + "\n}",
         ])
@@ -1374,10 +1374,9 @@ class TestControlRoom(unittest.TestCase):
             page = response.read().decode("utf-8")
         card = page[page.index("function speciesCard("):]
         card = card[:card.index("\n}\n")]
-        self.assertIn("eats(g)", card)
-        self.assertIn("lives(g)", card)
-        words_of = page[page.index("function eats("):page.index("function speciesWords(")]  # what it eats, where it lives
-        for words in ("hunter", "grazer", "eats both", "water animal", "land animal"):
+        self.assertIn("biology(g", card)
+        words_of = self.function_of(page, "function biology(")  # what it eats, where it lives (2026-12-03: as in nature)
+        for words in ("carnivore", "herbivore", "omnivore", "sea animal", "land animal", "amphibious"):
             self.assertIn(words, words_of)
         for words in ("grass gut", "meat gut", "gills", "lungs", "pixels sharp", "hears", "how smart", "brain", "size", "armour",
                       "stealth", "calls", "kin", "fear of death", "love of babies", "learns from others", "born",

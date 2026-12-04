@@ -9,11 +9,13 @@
     --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --muted: #52514e; --grid: #e4e3df; --warn: #b3261e;
     --learning: #2a78d6; --memory: #5b3fa0; --instinct: #eb6834; --inborn: #1baf7a; --rules: #eda100; --random: #e87ba4; --other: #8a8983;
     --food: #3fa34d; --eat: #1baf7a; --miss: #eda100;
+    --group-1: #2a78d6; --group-2: #eb6834; --group-3: #1baf7a;  /* the biology charts' slices (dataviz slots 1-3) */
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --muted: #c3c2b7; --grid: #2e2e2b; --warn: #f2b8b5;
       --learning: #3987e5; --memory: #7b5fd0; --instinct: #d95926; --inborn: #199e70; --rules: #c98500; --random: #d55181; --other: #8a8983;
+      --group-1: #3987e5; --group-2: #d95926; --group-3: #199e70;
     }
   }
   * { box-sizing: border-box; }
@@ -107,6 +109,29 @@
   .sp-totals { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
   .sp-totals div { background: var(--surface); border: 1px solid var(--grid); border-radius: 8px; padding: 8px 12px; }
   .sp-totals span { display: block; font-size: 12px; color: var(--muted); } .sp-totals b { font-size: 22px; font-weight: 600; }
+  .dash-by button.on, .find-chip.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+  .dash-box { border: 1px solid var(--grid); border-radius: 8px; padding: 8px 10px; }
+  .dash-box h3 { font-size: 13px; margin: 0 0 6px; }
+  .dash-ring { display: flex; gap: 10px; align-items: center; }
+  .dash-ring svg { flex: none; width: 120px; height: 120px; } .dash-ring svg path { cursor: pointer; } .dash-ring svg path.picked { stroke: var(--ink); stroke-width: 3; }
+  .dash-legend { font-size: 12px; line-height: 1.7; }
+  .dash-legend div, .dash-bar { cursor: pointer; border-radius: 4px; padding: 0 4px; }
+  .dash-legend div.picked, .dash-bar.picked, .dash-pairs td.picked { outline: 2px solid var(--ink); }
+  .dash-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+  .dash-legend b, .dash-bar b { font-weight: 600; }
+  .dash-bar { display: grid; grid-template-columns: 100px 1fr 44px; gap: 6px; align-items: center; font-size: 12px; margin: 3px 0; }
+  .dash-bar u { display: block; height: 10px; background: var(--group-1); border-radius: 0 4px 4px 0; }
+  .dash-pairs { border-collapse: collapse; font-size: 12px; width: 100%; }
+  .dash-pairs th, .dash-pairs td { border: 1px solid var(--grid); padding: 3px 6px; text-align: center; }
+  .dash-pairs td { cursor: pointer; } .dash-pairs th { font-weight: 500; color: var(--muted); }
+  #species-find { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 12px; }
+  #species-find .find-group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  #species-find .find-group > span { color: var(--muted); margin-right: 2px; }
+  .find-chip { font-size: 12px; border: 1px solid var(--grid); border-radius: 999px; padding: 2px 10px; background: var(--surface); color: var(--ink); cursor: pointer; }
+  .find-gene { display: inline-flex; gap: 4px; align-items: center; border: 1px solid var(--grid); border-radius: 6px; padding: 2px 6px; }
+  .find-gene input { width: 56px; }
+  #species-find select, .find-gene input { background: var(--page); border: 1px solid var(--grid); border-radius: 6px; padding: 2px 6px; }
   .sp-top { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 12px; align-items: start; }
   .sp-bottom { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 12px; align-items: start; }
   .sp-zoom { margin-left: auto; display: flex; gap: 4px; } .sp-zoom button { min-width: 30px; }
@@ -280,12 +305,14 @@
 </section>
 <section id="species-page" hidden>
   <div id="sp-totals" class="sp-totals"></div>
+  <div class="panel" id="species-dash"></div>
+  <div class="panel" id="species-find"></div>
   <div class="sp-top">
     <div class="panel"><h2>The tree of life <small>scroll to zoom, drag to move; a circle as big as how many are alive; its rim: blue water, brown land</small>
       <span class="sp-zoom"><button type="button" class="act" data-zoom="out" aria-label="Zoom out">−</button><button type="button" class="act" data-zoom="in" aria-label="Zoom in">+</button><button type="button" class="act" data-zoom="fit">Fit</button></span>
       <label class="sp-hide"><input type="checkbox" id="hide-extinct" checked> Hide extinct</label></h2>
       <div id="species-tree"></div></div>
-    <div class="panel"><h2>Species <small>click a heading to sort, a row to pick</small></h2><div class="sp-list"><table id="species-table"></table></div></div>
+    <div class="panel"><h2>Species <span id="species-count"></span> <small>click a heading to sort, a row to pick</small></h2><div class="sp-list"><table id="species-table"></table></div></div>
   </div>
   <div class="panel" id="species-card"><h2>A species</h2><small>Click a species in the tree or the list.</small></div>
   <div class="sp-bottom">
@@ -2285,7 +2312,7 @@ let speciesBook = null, speciesPicked = null;
 const speciesColour = (id) => `hsl(${(id * 137.508) % 360}, 55%, 55%)`;
 // Latin names (the owner, 2026-11-28: "Latin"; "Names should be generated only when a new species is created"): a
 // species is named once, from its genes at its birth (`start`) against its parent's at its parent's birth. The first
-// word its body plan (eats(), lives(), its size); the other two the four genes it moved most in, two joined in each word.
+// word its body plan (its Diet and Home from biology(), its size); the other two the four genes it moved most in, two joined in each word.
 // Each gene is measured as a share of a fixed range (the world's starting ranges), so a name never changes.
 const NAME_GENES = [  // gene, its range, the root and word when it went up, the root and word when it went down
   ["size", 0.5, 2, "gigant", "giganteus", "pumil", "pumilus"],
@@ -2329,8 +2356,8 @@ function speciesNames(book) {  // each species' Latin name, in the order they we
       const by = share(gene, low, high, g[gene]) - (known(from, gene) ? share(gene, low, high, from[gene]) : 0.5);
       return by >= 0 ? { by, root: upRoot, word: upWord } : { by: -by, root: downRoot, word: downWord };
     }).sort((a, b) => b.by - a.by);  // the most moved first; ties keep the table's order
-    const start = { grazer: "Phyto", hunter: "Sarco" }[eats(g)] || "Panto", size = g.size ?? 1, where = lives(g);
-    const end = where === "water animal" ? (size < 1.2 ? "ichthys" : "cetus") : where === "both" ? "batrachus"
+    const plan = biology(g), start = { herbivore: "Phyto", carnivore: "Sarco" }[plan.diet] || "Panto", size = g.size ?? 1, where = plan.home;
+    const end = where === "sea animal" ? (size < 1.2 ? "ichthys" : "cetus") : where === "amphibious" ? "batrachus"
       : size < 0.9 ? "mys" : size <= 1.4 ? "therium" : "saurus";
     const name = [start + end, join(moved[0], moved[1]), join(moved[2], moved[3])].filter(Boolean).join(" ");
     given.set(name, (given.get(name) || 0) + 1);
@@ -2341,19 +2368,75 @@ function speciesNames(book) {  // each species' Latin name, in the order they we
 let bookNames = new Map();  // the names of the tree on the Species page
 const speciesName = (id) => bookNames.get(id) ?? "not yet named";
 
-function eats(g) {  // what its guts make it: by which gut is bigger, and by how much
-  const meat = g.meat_gut ?? 0, grass = g.grass_gut ?? 0;
-  return meat > grass + 0.2 ? "hunter" : grass > meat + 0.2 ? "grazer" : "eats both";
+// A body gene this high is a strength: the card's abilities and the Defence group.
+const ABILITY_AT = 0.6;
+// The biology groups (the owner, 2026-12-03: "pick from the main biology categories … Real nature, how animals are
+// categorized"): each group, its choices in their slice order. A species is in its typical member's groups.
+const BIOLOGY = [
+  { key: "diet", title: "Diet", choices: ["carnivore", "herbivore", "omnivore"] },
+  { key: "home", title: "Home", choices: ["sea animal", "land animal", "amphibious"] },
+  { key: "size", title: "Size", choices: ["small", "medium", "large"] },
+  { key: "defence", title: "Defence", choices: ["armoured", "camouflaged", "fast runner", "no defence"] },
+  { key: "parenting", title: "Parenting", choices: ["cares for young", "leaves young"] },
+];
+// Its groups, from its genes: the 70/30 split of its guts and of its gills and lungs ("like in nature"), thirds of the
+// world's size range (`ranges.size`; no size group without it), a defence gene at ABILITY_AT, love of babies 20 or more.
+function biology(g, ranges) {
+  const share = (a, b) => (a + b > 0 ? a / (a + b) : 0.5);  // no gut (or no gills and lungs) at all: in between
+  const meat = share(g.meat_gut ?? 0, g.grass_gut ?? 0), gills = share(g.gills ?? 0, g.lungs ?? 0);
+  const range = ranges && ranges.size, third = range ? (range[1] - range[0]) / 3 : null;
+  const defences = [["armour", "armoured"], ["stealth", "camouflaged"], ["speed", "fast runner"]]
+    .filter(([gene]) => (g[gene] ?? 0) >= ABILITY_AT).map(([, word]) => word);
+  return {
+    diet: meat >= 0.7 ? "carnivore" : meat <= 0.3 ? "herbivore" : "omnivore",
+    home: gills >= 0.7 ? "sea animal" : gills <= 0.3 ? "land animal" : "amphibious",
+    size: range ? (g.size < range[0] + third ? "small" : g.size < range[0] + 2 * third ? "medium" : "large") : null,
+    defences: defences.length ? defences : ["no defence"],
+    parenting: (g.love ?? g.love_of_babies ?? 0) >= 20 ? "cares for young" : "leaves young",
+  };
 }
-function lives(g) {  // a water animal, a land animal or both: by its gills and lungs (its genes), as eats() by its guts
-  const gills = g.gills ?? 0, lungs = g.lungs ?? 0;
-  return gills > lungs + 0.2 ? "water animal" : lungs > gills + 0.2 ? "land animal" : "both";
+const speciesRanges = () => (speciesBiggest && speciesBiggest.ranges) || {};  // this world's gene ranges, from its rules
+
+function geneValue(g, tile) {  // a gene's value in a species' genes, by its tile (the card and the filter read it so)
+  const gene = TILE_GENES[tile] || tile;
+  return Number(g[RULE_GENE[gene] || gene] ?? g[gene] ?? 0);
+}
+
+// Does a species match the owner's filter? Inside a group any picked choice; across groups every group; each gene row
+// within its from and to. A species with no genes yet matches only a filter that asks nothing of genes.
+function speciesMatches(s, filter, ranges) {
+  if (filter.status.size && !filter.status.has(s.ended === null ? "alive" : "extinct")) return false;
+  const askGenes = BIOLOGY.some(({ key }) => filter[key].size) || filter.genes.length > 0;
+  if (!s.now) return !askGenes;
+  const b = biology(s.now, ranges);
+  for (const { key } of BIOLOGY) if (key !== "defence" && filter[key].size && !filter[key].has(b[key])) return false;
+  if (filter.defence.size && !b.defences.some((d) => filter.defence.has(d))) return false;
+  return filter.genes.every(({ tile, from, to }) => {
+    const v = geneValue(s.now, tile);
+    return (from === null || v >= from) && (to === null || v <= to);
+  });
+}
+
+// The living world by group: each living species adds its animals alive (`by` "alive") or 1 (`by` "species") to each
+// of its groups, and to its Diet × Home pair ("carnivore|sea animal").
+function groupCounts(all, by, ranges) {
+  const counts = Object.fromEntries(BIOLOGY.map(({ key, choices }) => [key, Object.fromEntries(choices.map((c) => [c, 0]))]));
+  counts.pairs = {};
+  for (const s of all) {
+    if (s.ended !== null || !s.now) continue;
+    const n = by === "alive" ? (s.facts ? s.facts.alive : 0) : 1, b = biology(s.now, ranges);
+    for (const { key } of BIOLOGY) if (key !== "defence" && b[key]) counts[key][b[key]] += n;  // no size without the world's range
+    for (const d of b.defences) counts.defence[d] += n;
+    counts.pairs[`${b.diet}|${b.home}`] = (counts.pairs[`${b.diet}|${b.home}`] || 0) + n;
+  }
+  return counts;
 }
 const inWater = (f) => (f && f.in_water !== undefined && f.in_water !== null ? `in water ${Math.round(f.in_water * 100)} % of the time` : "");
 
 function speciesWords(g) {  // its typical member in a few words
   if (!g) return "";
-  return `${eats(g)}, ${lives(g) === "both" ? "land and water" : lives(g)}, size ${g.size.toFixed(2)}, eye ${Math.round(g.eye_pixels)} px`;
+  const b = biology(g);
+  return `${b.diet}, ${b.home}, size ${g.size.toFixed(2)}, eye ${Math.round(g.eye_pixels)} px`;
 }
 
 // The species the tree draws (the owner, 2026-11-29: "add hid ixtinct and should by defult be turned on"): with `hide`,
@@ -2426,15 +2509,15 @@ async function drawSpecies() {
   // its circle: its body inside (filled in after, by the picture queue), a rim by where its genes make it live, its
   // name under it
   for (const s of shown) {
-    const cx = px(s.id), cy = py(s.id), r = radius(s), home = s.now ? lives(s.now) : "both", ended = s.ended !== null;
+    const cx = px(s.id), cy = py(s.id), r = radius(s), home = s.now ? biology(s.now).home : "amphibious", ended = s.ended !== null;
     const around = 2 * Math.PI * r, water = "#3a7bd5", land = "#a0703c";
     svg += `<g class="node" data-species="${s.id}" opacity="${ended ? 0.5 : 1}" style="cursor:pointer">` +
       `<clipPath id="clip-${s.id}"><circle cx="${cx}" cy="${cy}" r="${r - 2}"/></clipPath>` +
       `<circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--surface)" stroke="${home === "land animal" ? land : water}" stroke-width="4"/>` +
-      (home === "both" ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${land}" stroke-width="4" stroke-dasharray="${around / 2} ${around / 2}"/>` : "") +
+      (home === "amphibious" ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${land}" stroke-width="4" stroke-dasharray="${around / 2} ${around / 2}"/>` : "") +
       `<image x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" clip-path="url(#clip-${s.id})"/>` +
       `<text x="${cx}" y="${cy + r + 13}" font-size="11" text-anchor="middle" fill="currentColor" font-style="italic">${speciesName(s.id)}${ended ? " †" : ""}</text>` +
-      `<text x="${cx}" y="${cy + r + 25}" font-size="10" text-anchor="middle" fill="var(--muted)">${home === "both" ? "land and water" : home.split(" ")[0]}</text></g>`;
+      `<text x="${cx}" y="${cy + r + 25}" font-size="10" text-anchor="middle" fill="var(--muted)">${home.split(" ")[0]}</text></g>`;
   }
   svg += "</svg>";
   clearPictures();
@@ -2445,6 +2528,9 @@ async function drawSpecies() {
     queuePicture(run.name, byId.get(Number(node.dataset.species)), node.querySelector("image"));
   });
   drawTotals(all);
+  drawSpeciesDash(all);
+  drawSpeciesFind();
+  fadeSpecies();
   drawSpeciesList(all, byId);
   if (speciesPicked !== null && byId.has(speciesPicked)) speciesCard(speciesPicked);
   drawCreatures();
@@ -2470,6 +2556,124 @@ function drawTotals(all) {
     tile("Species ever", all.length) + tile("Extinct", all.filter((s) => s.ended !== null).length) + tile("Deepest generation", deepest);
 }
 
+// ---- The biology dashboard and the filter (the owner, 2026-12-03: "pie charts, basically a whole dashboard of my world
+// and what lives in it"; "search species based on categories"; "either by toggle species or number alive")
+const emptyFilter = () => ({ diet: new Set(), home: new Set(), size: new Set(), defence: new Set(), parenting: new Set(), status: new Set(), genes: [] });
+let speciesFilter = emptyFilter(), dashBy = "alive";
+const groupLabel = (choice) => ({ "sea animal": "Sea", "land animal": "Land" }[choice] || choice[0].toUpperCase() + choice.slice(1));
+
+function ringSvg(key, choices, counts) {  // a ring of slices, its slots in the choices' order; a gap of the surface between
+  const total = choices.reduce((sum, c) => sum + counts[c], 0), R = 54, r = 32, C = 60;
+  if (!total) return `<svg width="120" height="120" aria-hidden="true"><circle cx="${C}" cy="${C}" r="${(R + r) / 2}" fill="none" stroke="var(--grid)" stroke-width="${R - r}"/></svg>`;
+  const at = (angle, radius) => `${(C + radius * Math.sin(angle)).toFixed(2)},${(C - radius * Math.cos(angle)).toFixed(2)}`;
+  let from = 0, paths = "";
+  choices.forEach((choice, i) => {
+    if (!counts[choice]) return;
+    const to = from + Math.min(2 * Math.PI - 1e-4, (counts[choice] / total) * 2 * Math.PI), big = to - from > Math.PI ? 1 : 0;
+    paths += `<path data-group="${key}" data-choice="${choice}" fill="var(--group-${i + 1})" stroke="var(--surface)" stroke-width="2"` +
+      ` d="M${at(from, R)} A${R},${R} 0 ${big} 1 ${at(to, R)} L${at(to, r)} A${r},${r} 0 ${big} 0 ${at(from, r)} Z">` +
+      `<title>${groupLabel(choice)}: ${counts[choice].toLocaleString()} (${Math.round((100 * counts[choice]) / total)} %)</title></path>`;
+    from = to;
+  });
+  return `<svg width="120" height="120" role="img" aria-label="${key}">${paths}</svg>`;
+}
+
+function drawSpeciesDash(all) {
+  const counts = groupCounts(all, dashBy, speciesRanges()), unit = dashBy === "alive" ? "animals alive" : "living species";
+  const legend = (key, choices) => {
+    const total = choices.reduce((sum, c) => sum + counts[key][c], 0);
+    return choices.map((c, i) => `<div data-group="${key}" data-choice="${c}"><i style="background:var(--group-${i + 1})"></i>${groupLabel(c)} ` +
+      `<b>${counts[key][c].toLocaleString()}</b> <small>${total ? Math.round((100 * counts[key][c]) / total) : 0} %</small></div>`).join("");
+  };
+  const ring = ({ key, title, choices }) => `<div class="dash-box"><h3>${title}</h3><div class="dash-ring">${ringSvg(key, choices, counts[key])}` +
+    `<div class="dash-legend">${legend(key, choices)}</div></div></div>`;
+  const defences = BIOLOGY.find(({ key }) => key === "defence").choices, most = Math.max(1, ...defences.map((d) => counts.defence[d]));
+  const bars = `<div class="dash-box"><h3>Defence <small>a species can have several</small></h3>` + defences.map((d) =>
+    `<div class="dash-bar" data-group="defence" data-choice="${d}"><span>${groupLabel(d)}</span><span><u style="width:${(100 * counts.defence[d]) / most}%"></u></span>` +
+    `<b>${counts.defence[d].toLocaleString()}</b></div>`).join("") + "</div>";
+  const diets = BIOLOGY.find(({ key }) => key === "diet").choices, homes = BIOLOGY.find(({ key }) => key === "home").choices;
+  const pairs = `<div class="dash-box"><h3>Diet × Home</h3><table class="dash-pairs"><tr><th></th>${homes.map((h) => `<th>${groupLabel(h)}</th>`).join("")}</tr>` +
+    diets.map((d) => `<tr><th>${groupLabel(d)}</th>${homes.map((h) => `<td data-pair="${d}|${h}" title="${groupLabel(h)} ${d}s">${(counts.pairs[`${d}|${h}`] || 0).toLocaleString()}</td>`).join("")}</tr>`).join("") +
+    "</table></div>";
+  document.getElementById("species-dash").innerHTML = `<h2>Your world by biology <small>${unit}; click a slice, a bar or a cell to find those species</small>` +
+    `<span class="dash-by"><button type="button" class="act${dashBy === "alive" ? " on" : ""}" data-by="alive">Animals alive</button>` +
+    `<button type="button" class="act${dashBy === "species" ? " on" : ""}" data-by="species">Species</button></span></h2>` +
+    `<div class="dash-grid">${BIOLOGY.filter(({ key }) => key !== "defence").map(ring).join("")}${bars}${pairs}</div>`;
+  markDash();
+}
+
+function markDash() {  // the picked slices, bars and cells outlined
+  document.querySelectorAll("#species-dash [data-group]").forEach((el) => el.classList.toggle("picked", speciesFilter[el.dataset.group].has(el.dataset.choice)));
+  document.querySelectorAll("#species-dash [data-pair]").forEach((el) => {
+    const [d, h] = el.dataset.pair.split("|");
+    el.classList.toggle("picked", speciesFilter.diet.has(d) && speciesFilter.home.has(h));
+  });
+  document.querySelectorAll("#species-find [data-group]").forEach((el) => el.classList.toggle("on", speciesFilter[el.dataset.group].has(el.dataset.choice)));
+}
+
+function drawSpeciesFind() {  // built once; its chips follow the filter
+  const box = document.getElementById("species-find");
+  if (box.dataset.built) return markDash();
+  box.dataset.built = "1";
+  const chips = (key, title, choices) => `<div class="find-group"><span>${title}</span>` +
+    choices.map((c) => `<button type="button" class="find-chip" data-group="${key}" data-choice="${c}">${groupLabel(c)}</button>`).join("") + "</div>";
+  box.innerHTML = "<b>Find species</b>" + BIOLOGY.map(({ key, title, choices }) => chips(key, title, choices)).join("") +
+    chips("status", "Status", ["alive", "extinct"]) +
+    `<select class="find-pick" aria-label="Add a gene range"><option value="">+ gene</option>${GENE_GROUPS.map(([part, tiles]) =>
+      `<optgroup label="${part}">${tiles.map(([tile, label]) => `<option value="${tile}">${label}</option>`).join("")}</optgroup>`).join("")}</select>` +
+    '<span class="find-genes"></span><button type="button" class="act find-clear">Clear</button>';
+  box.addEventListener("click", (event) => {
+    const chip = event.target.closest("[data-group]");
+    if (chip) toggleFind(chip.dataset.group, chip.dataset.choice);
+    if (event.target.closest(".find-clear")) { speciesFilter = emptyFilter(); drawGeneRows(); filterChanged(); }
+    const drop = event.target.closest("[data-drop]");
+    if (drop) { speciesFilter.genes.splice(Number(drop.dataset.drop), 1); drawGeneRows(); filterChanged(); }
+  });
+  box.querySelector(".find-pick").addEventListener("change", (event) => {
+    if (!event.target.value) return;
+    speciesFilter.genes.push({ tile: event.target.value, from: null, to: null });
+    event.target.value = "";
+    drawGeneRows();
+    filterChanged();
+  });
+  box.querySelector(".find-genes").addEventListener("input", (event) => {
+    const row = speciesFilter.genes[Number(event.target.dataset.row)], text = event.target.value.trim();
+    if (!row) return;
+    row[event.target.dataset.end] = text === "" || Number.isNaN(Number(text)) ? null : Number(text);  // empty: no limit
+    filterChanged();
+  });
+  markDash();
+}
+
+function drawGeneRows() {  // a row per gene range: its label, from, to, ×
+  const labels = new Map(GENE_GROUPS.flatMap(([, tiles]) => tiles));
+  document.querySelector("#species-find .find-genes").innerHTML = speciesFilter.genes.map((g, i) =>
+    `<span class="find-gene">${labels.get(g.tile) || g.tile} <input data-row="${i}" data-end="from" placeholder="from" value="${g.from ?? ""}">` +
+    `<input data-row="${i}" data-end="to" placeholder="to" value="${g.to ?? ""}"><button type="button" class="act" data-drop="${i}" aria-label="Remove">×</button></span>`).join("");
+}
+
+function toggleFind(group, choice) {
+  const picked = speciesFilter[group];
+  if (picked.has(choice)) picked.delete(choice); else picked.add(choice);
+  filterChanged();
+}
+
+function filterChanged() {  // the list, the tree's fading and the outlines: never the tree's shape, never a picture
+  if (!speciesBook) return;
+  const all = speciesBook.species;
+  drawSpeciesList(all, new Map(all.map((s) => [s.id, s])));
+  fadeSpecies();
+  markDash();
+}
+
+function fadeSpecies() {  // a circle that does not match fades; with no filter, each is as it was
+  const byId = new Map(speciesBook.species.map((s) => [s.id, s])), ranges = speciesRanges();
+  document.querySelectorAll("#species-tree .node").forEach((node) => {
+    const s = byId.get(Number(node.dataset.species));
+    node.setAttribute("opacity", !s || !speciesMatches(s, speciesFilter, ranges) ? 0.15 : s.ended !== null ? 0.5 : 1);
+  });
+}
+
 function sparkline(counts, colour) {  // how many were alive at its last 20 chart points
   const last = (counts || []).slice(-20);
   if (last.length < 2) return "";
@@ -2479,9 +2683,12 @@ function sparkline(counts, colour) {  // how many were alive at its last 20 char
 }
 
 function drawSpeciesList(all, byId) {
-  const [key, way] = speciesSort;
+  const [key, way] = speciesSort, ranges = speciesRanges();
+  const found = all.filter((s) => speciesMatches(s, speciesFilter, ranges));
+  const alive = found.reduce((sum, s) => sum + (s.ended === null && s.facts ? s.facts.alive : 0), 0);
+  document.getElementById("species-count").innerHTML = `<small>${found.length} of ${all.length} species · ${alive.toLocaleString()} animals alive</small>`;
   const value = { alive: (s) => (s.ended === null && s.facts ? s.facts.alive : -1), name: (s) => speciesName(s.id), began: (s) => s.began };
-  const rows = [...all].sort((a, b) => { const x = value[key](a), y = value[key](b); return (x > y ? 1 : x < y ? -1 : 0) * way; });
+  const rows = found.sort((a, b) => { const x = value[key](a), y = value[key](b); return (x > y ? 1 : x < y ? -1 : 0) * way; });
   const head = (k, label) => `<th data-sort="${k}">${label}${key === k ? (way > 0 ? " ▲" : " ▼") : ""}</th>`;
   const table = document.getElementById("species-table");
   table.innerHTML = `<tr><th></th>${head("name", "Species")}${head("alive", "Alive")}<th>Last 20 points</th>${head("began", "Began")}<th>What it is</th></tr>` +
@@ -2594,6 +2801,16 @@ function treePoint(event) {  // the tree's own coordinates under the pointer
   }));
   document.getElementById("sp-find").addEventListener("input", () => drawCreatures());
   document.getElementById("hide-extinct").addEventListener("change", () => { treeView = null; drawSpecies(); });
+  document.getElementById("species-dash").addEventListener("click", (event) => {
+    const by = event.target.closest("[data-by]"), part = event.target.closest("[data-group]"), pair = event.target.closest("[data-pair]");
+    if (by) { dashBy = by.dataset.by; drawSpeciesDash(speciesBook.species); return; }
+    if (part) toggleFind(part.dataset.group, part.dataset.choice);
+    if (pair) {  // a Diet × Home cell picks just that pair
+      const [diet, home] = pair.dataset.pair.split("|");
+      speciesFilter.diet = new Set([diet]); speciesFilter.home = new Set([home]);
+      filterChanged();
+    }
+  });
 })();
 
 // Each species' own History (the owner, 2026-11-29: "per spicies metrics and charts similar to all but per spieces"):
@@ -2652,7 +2869,7 @@ function abilities(g) {
   const found = [], at = (v) => Number(v || 0).toFixed(2);
   for (const [gene, icon, name] of [["armour", "shield", "Armoured"], ["healing", "first-aid-kit", "Healer"],
     ["stamina", "run", "Long runner"], ["strike", "bolt", "Striker"], ["speed", "wind", "Fast"], ["stealth", "eye-off", "Stealthy"],
-    ["gills", "swimming", "Swimmer"], ["lungs", "walk", "Walker"]]) if ((g[gene] || 0) >= 0.6) found.push([icon, name, at(g[gene])]);
+    ["gills", "swimming", "Swimmer"], ["lungs", "walk", "Walker"]]) if ((g[gene] || 0) >= ABILITY_AT) found.push([icon, name, at(g[gene])]);
   if ((g.vision_width || 0) >= 100) found.push(["eye", "Wide eyes", `${Math.round(g.vision_width)}°`]);
   if ((g.vision_reach || 0) >= 15) found.push(["binoculars", "Far sight", Number(g.vision_reach).toFixed(1)]);
   return found;
@@ -2665,7 +2882,7 @@ function speciesStats(g) {
   return GENE_CATEGORIES.map((part) => {
     const tiles = (genes.find(([name]) => name === part) || [null, []])[1];
     return `<div class="sp-box"><h3>${part}</h3>` + tiles.map(([tile, label]) => {
-      const gene = TILE_GENES[tile] || tile, rule = RULE_GENE[gene] || gene, v = Number(g[rule] ?? g[gene] ?? 0);
+      const gene = TILE_GENES[tile] || tile, rule = RULE_GENE[gene] || gene, v = geneValue(g, tile);
       let [lo, hi] = ranges[rule] || [0, 1];
       if (gene === "neurons") hi *= (ranges.layers || [1, 3])[1];  // a brain's neurons: its total
       const log = gene === "learning_speed" && lo > 0;
@@ -2726,7 +2943,7 @@ function speciesCard(id) {
   if (fresh) creaturePicked = null;
   const s = speciesBook.species.find((x) => x.id === id), card = document.getElementById("species-card");
   if (!s) return;
-  const g = s.now || {}, f = s.facts || {}, d = s.deaths || {}, n = (v, k = 2) => (v === null || v === undefined ? "-" : Number(v).toFixed(k));
+  const g = s.now || {}, b = biology(g, speciesRanges()), f = s.facts || {}, d = s.deaths || {}, n = (v, k = 2) => (v === null || v === undefined ? "-" : Number(v).toFixed(k));
   const range = (r, k = 2) => (r ? `${n(r[0], k)} · ${n(r[1], k)} · ${n(r[2], k)}` : "-");
   const daughters = speciesBook.species.filter((x) => x.parent === id).map((x) => `<i>${speciesName(x.id)}</i>`);
   const changed = s.start && s.now ? Object.keys(s.now).map((k) => [k, s.now[k] - s.start[k]])
@@ -2736,7 +2953,7 @@ function speciesCard(id) {
     ["lived", `from step ${s.began.toLocaleString()}${s.ended !== null ? ` to step ${s.ended.toLocaleString()} (ended)` : " on"}`],
     ["from", s.parent === null ? "the beginning" : `<i>${speciesName(s.parent)}</i>`],
     ["gave rise to", daughters.length ? daughters.join(", ") : "none yet"],
-    ["what it is", `${eats(g)} (grass gut ${n(g.grass_gut)}, meat gut ${n(g.meat_gut)}); ${lives(g) === "both" ? "lives on land and in water" : `a ${lives(g)}`} (gills ${n(g.gills)}, lungs ${n(g.lungs)})${inWater(f) ? `; ${inWater(f)}` : ""}`],
+    ["what it is", `${b.diet} (grass gut ${n(g.grass_gut)}, meat gut ${n(g.meat_gut)}); ${b.home === "amphibious" ? "amphibious: lives on land and in water" : `a ${b.home}`} (gills ${n(g.gills)}, lungs ${n(g.lungs)})${inWater(f) ? `; ${inWater(f)}` : ""}`],
     ["how smart", `earns ${n(f.smart)} energy for each 1 it spends; steers to food it sees ${f.to_food === null || f.to_food === undefined ? "-" : Math.round(f.to_food * 100) + " %"} of its moves`],
     ["body", `size ${range(f.size)} (smallest · typical · largest); tank ${n(f.tank, 0)}; runs ${n(f.speed)} a step; speed ${n(g.speed)}, stamina ${n(g.stamina)}, reserve ${n(g.reserve)}, strike ${n(g.strike)}, healing ${n(g.healing)}; armour ${n(g.armour)}, stealth ${n(g.stealth)}`],
     ["body: senses", `${Math.round(g.eye_pixels || 0)} pixels sharp, ${n(g.vision_width, 0)}° wide, sees ${n(g.vision_reach, 1)} far; hears ${n(g.hearing, 1)} far`],
@@ -2771,9 +2988,9 @@ function speciesCard(id) {
   }
   card.querySelector(".sp-chart").innerHTML = growthChart(s.counts, s.ended !== null ? "var(--muted)" : speciesColour(id));
   card.querySelector("dl").innerHTML = facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
-  const home = lives(g), water = f.in_water ?? 0;  // its badges: what it eats, where it lives, its two best abilities
-  card.querySelector(".sp-badges").innerHTML = `<span class="badge eats">${eats(g)}</span>` +
-    `<span class="badge lives">${home === "both" ? "land and water" : home} · ${Math.round(water * 100)} % in water</span>` +
+  const water = f.in_water ?? 0;  // its badges: what it eats, where it lives, its two best abilities
+  card.querySelector(".sp-badges").innerHTML = `<span class="badge eats">${b.diet}</span>` +
+    `<span class="badge lives">${b.home} · ${Math.round(water * 100)} % in water</span>` +
     abilities(g).slice(0, 2).map(([, name]) => `<span class="badge best">${name}</span>`).join("");
   const record = [[f.alive ?? 0, `alive · ${s.largest || 0} at most`], [s.births || 0, "born"],
     [(d.hunger || 0) + (d.attack || 0) + (d.age || 0), "died"], [f.smart == null ? "-" : `${n(f.smart)}×`, "energy earned ÷ spent"]];
@@ -2786,7 +3003,7 @@ function speciesCard(id) {
   const chips = abilities(g);
   card.querySelector(".sp-abilities").innerHTML = "<h3>Abilities</h3>" + (chips.length
     ? chips.map(([, name, value]) => `<span class="chip">${name} (${value})</span>`).join("")
-    : "<small>none yet: a strength shows when its gene reaches 0.6</small>");
+    : `<small>none yet: a strength shows when its gene reaches ${ABILITY_AT}</small>`);
   drawSpeciesHistory(card.querySelector(".sp-history"), id);
   document.querySelectorAll("#species-table tr[data-species]").forEach((tr) => tr.classList.toggle("picked", Number(tr.dataset.species) === id));
   if (fresh) drawCreatures();
@@ -2832,7 +3049,7 @@ function creatureDrawer(id) {
     return;
   }
   const n = (v, k = 2) => (v === null || v === undefined ? "-" : Number(v).toFixed(k));
-  const babies = aliveNow.filter((x) => x.parent_id === id).length, home = lives(c);
+  const babies = aliveNow.filter((x) => x.parent_id === id).length, plan = biology(c);
   const facts = [
     ["energy", `${Math.round(c.energy * 100)} % of its tank`],
     ["age", `${c.age.toLocaleString()} of ${Math.round(c.lifespan).toLocaleString()} steps`],
@@ -2841,7 +3058,7 @@ function creatureDrawer(id) {
     ["its life", `ate ${n(c.eaten, 0)}, earned ${n(c.earned, 0)}, spent ${n(c.spent, 0)} energy; ${c.age ? Math.round((100 * c.in_water) / c.age) : 0} % of its steps in water`],
     ["health", `${Math.round((c.health ?? 1) * 100)} % of its most; heals ${n(c.healing)} (Healing)`],
     ["body", `size ${n(c.size)}; speed ${n(c.speed)}, stamina ${n(c.stamina)}, reserve ${n(c.reserve)}, strike ${n(c.strike)}; armour ${n(c.armour)}, stealth ${n(c.stealth)}`],
-    ["eats, lives", `${eats(c)} (grass gut ${n(c.grass_gut)}, meat gut ${n(c.meat_gut)}); ${home === "both" ? "land and water" : home} (gills ${n(c.gills)}, lungs ${n(c.lungs)})`],
+    ["eats, lives", `${plan.diet} (grass gut ${n(c.grass_gut)}, meat gut ${n(c.meat_gut)}); ${plan.home} (gills ${n(c.gills)}, lungs ${n(c.lungs)})`],
     ["body: senses", `${c.eye_pixels} pixels sharp, ${n(c.vision_width, 0)}° wide, sees ${n(c.vision_reach, 1)} far, hears ${n(c.hearing, 1)} far`],
     ["brain", `${c.layers} layers, ${c.neurons} neurons${c.learning_speed ? `, learns at ${Number(c.learning_speed).toPrecision(2)}` : ""}${c.patience == null ? "" : `; patience ${n(c.patience, 3)}, credit ${n(c.credit)}, caution ${n(c.caution)}, curiosity ${n(c.curiosity, 3)}, passes ${c.passes}`}`],
     ["behavior", `fear of death ${n(c.fear_of_death, 1)}, love of babies ${n(c.love_of_babies, 1)}, cares for kin ${n(c.kin)}, learns from others ${n(c.learns_from_others)}; ${c.calls} calls`],

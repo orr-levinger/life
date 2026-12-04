@@ -43,7 +43,7 @@ yes, I think 70-30 is a good split" (Home); "Go" (Size, Defence, Parenting cut-o
 
 ## Review Focus
 
-- **No old words left:** no `eats(`, `lives(`, "hunter", "grazer", "eats both", "water animal" in the page.
+- **No old words left:** no `eats(`, `lives(`, `"hunter"`, `"grazer"`, "eats both", "water animal" in the page (the Hunters switch stays).
 - **The tree keeps its shape:** a filter only changes opacity.
 - **The charts count what the list counts:** a slice's count equals the list's total after clicking it.
 
@@ -55,18 +55,25 @@ yes, I think 70-30 is a good split" (Home); "Go" (Size, Defence, Parenting cut-o
 `groupCounts(all, by, ranges)`; `drawSpeciesDash(all)`; `markDash()`; `fadeSpecies()`; `drawSpeciesList(all, byId)`
 (same signature).
 
-- [ ] **Step 1: tests first.** In `tests/test_species_card.py` add `test_biology_groups`, `test_species_matches_by_groups`,
+- [x] **Step 1: tests first.** In `tests/test_species_card.py` add `test_biology_groups`, `test_species_matches_by_groups`,
   `test_group_counts` and `test_the_search_reaches_list_tree_and_charts`, as the spec says. In `tests/test_viewer.py`
   change the tests at lines 1137–1184 and 1377–1380 to read `biology(` and the new words.
-- [ ] **Step 2: run them before the change.** Run `python -m unittest tests.test_species_card tests.test_viewer`. The new
+  Done 2026-12-03 (the plan approved: "approve"). `node()` reads the page's consts with a regex (a comment may follow
+  the `;`); `test_abilities_from_genes` reads `ABILITY_AT` from the page.
+- [x] **Step 2: run them before the change.** Run `python -m unittest tests.test_species_card tests.test_viewer`. The new
   and changed tests must FAIL (no `biology`, `speciesMatches`, `groupCounts`, `species-dash`; the old words still
   there); every other test passes.
-- [ ] **Step 3: the colours.** Run the dataviz validator on `#2a78d6,#eb6834,#1baf7a` with `--mode light`, and with the
+  Done: the 9 new and changed tests FAIL for the reasons above; `test_a_planet_world_of_before_is_updated` errors on a
+  Windows file lock in tearDown before and after the change, and passes alone (not this change).
+- [x] **Step 3: the colours.** Run the dataviz validator on `#2a78d6,#eb6834,#1baf7a` with `--mode light`, and with the
   dark slots `#3987e5,#d95926,#199e70` with `--mode dark`. No FAIL. A contrast WARN is met by the slice labels and the
   table (counts as text).
-- [ ] **Step 4: the change**, as in Architecture. Run `python -m unittest tests.test_species_card tests.test_viewer`. It
-  must give `OK`. Run `rg -n "eats\(|lives\(|hunter|grazer|eats both|water animal" src/viewer.html`: no line.
-- [ ] **Step 5: checked on the owner's world.**
+  Done: no FAIL in light or dark; light aqua contrast WARN, met by the slice labels and the table.
+- [x] **Step 4: the change**, as in Architecture. Run `python -m unittest tests.test_species_card tests.test_viewer`. It
+  must give `OK`. Run `rg -n 'eats\(|lives\(|"hunter"|"grazer"|eats both|water animal' src/viewer.html`: no line.
+  (Amended 2026-12-04: the first check also caught the world's Hunters switch, which stays; the owner: "Yes".)
+  Done: `Ran 156 tests ... OK`; the amended rg check: no line (exit 1).
+- [x] **Step 5: checked on the owner's world.**
   - Serve `runs/species_check` on this worktree's code (port 8772) and open Species (headless Chromium if the pane is
     hidden).
   - Click the Diet pie's Carnivore slice: the list's "animals alive" equals the slice's count.
@@ -75,8 +82,16 @@ yes, I think 70-30 is a good split" (Home); "Go" (Size, Defence, Parenting cut-o
   - The switch: the pies' total equals the "Alive" tile by animals, and "Species alive" by species.
   - Clear: no circle at 0.15.
   - Send a screenshot to the owner. Close the pane and stop the server.
-- [ ] **Step 6: commit "The species page: a biology dashboard and finding species by their groups".** Check
+  Done 2026-12-04 on `runs/species_check` (pane hidden; driven by script): Carnivore slice 0 = list 0; Carnivore + Sea
+  0 rows, 57 of 57 circles at 0.15, none moved; Small slice 426 = list 426 animals alive, none moved; by species 51 =
+  "Species alive" 51; Clear: none at 0.15. The "Alive" tile counts a running world's creatures and shows 0 on this
+  stopped world (as before the change); the pies were checked against the list's 443 animals alive instead (the
+  owner: "Push!"). The check found two layout bugs, fixed in the page: the rings stretched by the page's `svg {
+  width: 100% }` (now 120 px) and a white-on-white gene picker (now styled as the page's other pickers). Screenshots
+  sent; pane closed, server stopped.
+- [x] **Step 6: commit "The species page: a biology dashboard and finding species by their groups".** Check
   `git show --stat HEAD`: only `src/viewer.html`, the two test files and this plan.
+  Done: this commit.
 
 ### Task 2: All tests, pushed
 
@@ -90,7 +105,7 @@ yes, I think 70-30 is a good split" (Home); "Go" (Size, Defence, Parenting cut-o
 | # | Item | Command or check | What it must show |
 |---|------|------------------|-------------------|
 | 1 | Groups, matches and counts right | `python -m unittest tests.test_species_card tests.test_viewer` | `OK`, after a FAIL in Step 2 |
-| 2 | No old words | `rg -n "eats\(\|lives\(\|hunter\|grazer\|eats both\|water animal" src/viewer.html` | no line |
+| 2 | No old words | `rg -n 'eats\(\|lives\(\|"hunter"\|"grazer"\|eats both\|water animal' src/viewer.html` | no line |
 | 3 | Colours pass | the dataviz validator, light and dark | no FAIL |
 | 4 | Dashboard, list and tree agree on the owner's world | Task 1 Step 5 | slice count = list count; only matching rows; non-matches at 0.15; no circle moved |
 | 5 | Nothing else broken | `python scripts/run_tests.py`, slow files alone | every file `ok` |

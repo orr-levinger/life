@@ -64,10 +64,12 @@ asap! Start should always migrate the local env to work with latest master!"
 
 ### Task 2: All tests, pushed
 
-- [ ] **Step 1: all tests.** `python scripts/run_tests.py`. Files over its 300 s limit run alone, 4 at a time, said
+- [x] **Step 1: all tests.** `python scripts/run_tests.py`. Files over its 300 s limit run alone, 4 at a time, said
   plainly. Every file `ok`.
-- [ ] **Step 2: push, after the owner's yes.** Push `HEAD:evolve-from-scratch` and `HEAD:master`, each after
+- [x] **Step 2: push, after the owner's yes.** Push `HEAD:evolve-from-scratch` and `HEAD:master`, each after
   `git merge-base --is-ancestor origin/<branch> HEAD`. Then tell the owner: on the Mac, `./update`, then `./start`.
+  Done 2026-12-04: the run went over 300 s (24 files ok); the 39 others ran alone, 4 at a time, all ok
+  (`test_evolve_runs` 330 s alone). Pushed on the owner's "Yes".
 
 ## Must be completed to mark this as done
 

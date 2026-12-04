@@ -36,7 +36,7 @@ asap! Start should always migrate the local env to work with latest master!"
 
 **Files:** `start`, `setup`, `src/convert_to_db.py` (note only), `README.md`; test `tests/test_scripts.py`.
 
-- [ ] **Step 1: tests first.** In `tests/test_scripts.py`:
+- [x] **Step 1: tests first.** In `tests/test_scripts.py`:
   - add `test_start_brings_the_computer_up_to_date`: a `.venv` and no kept copy; the calls are, in order,
     `python -m pip install -r requirements.txt`, `python -m src.convert_to_db --runs runs`, `python -m src.viewer`;
     `.venv/requirements.txt` equals `requirements.txt`; a second start makes no pip call and still converts and starts
@@ -48,14 +48,19 @@ asap! Start should always migrate the local env to work with latest master!"
   - change `test_start_without_a_bucket`: its no-`.venv` half (the "./setup" message) goes; the new test covers it.
   - change `test_setup_makes_the_venv`: `.venv/requirements.txt` is kept.
   - The copied scripts get a `requirements.txt` in the test's life folder.
-- [ ] **Step 2: run them before the change.** `python -m unittest tests.test_scripts`: the new and changed tests FAIL
+  Done 2026-12-04 (approved: the owner's "Yes").
+- [x] **Step 2: run them before the change.** `python -m unittest tests.test_scripts`: the new and changed tests FAIL
   (no pip call, no converter call, the "./setup" stop, no kept copy); the others pass.
-- [ ] **Step 3: the change**, as in Architecture. `python -m unittest tests.test_scripts` gives `OK`.
-- [ ] **Step 4: the real converter twice.** Make a temp `runs` with one world in the old files (as
+  Done: 3 FAIL, 1 ERROR (no kept copy), 4 others ok.
+- [x] **Step 3: the change**, as in Architecture. `python -m unittest tests.test_scripts` gives `OK`.
+  Done: `Ran 8 tests ... OK`.
+- [x] **Step 4: the real converter twice.** Make a temp `runs` with one world in the old files (as
   `tests/test_convert_to_db.py` builds it); run `python -m src.convert_to_db --runs <temp>` twice: the first prints
   "<name>: converted", the second prints nothing and exits 0.
-- [ ] **Step 5: commit "./start brings the computer up to today's code by itself".** The commit judge passes; `git show
+  Done: "old_world: converted", then nothing, exit 0 both.
+- [x] **Step 5: commit "./start brings the computer up to today's code by itself".** The commit judge passes; `git show
   --stat HEAD` shows only `start`, `setup`, `src/convert_to_db.py`, `README.md`, `tests/test_scripts.py` and this plan.
+  Done: this commit.
 
 ### Task 2: All tests, pushed
 

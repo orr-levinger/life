@@ -32,6 +32,8 @@ class TestScripts(unittest.TestCase):
             shutil.copy(ROOT / name, self.life / name)
         for name in ("python", "python3.12", "aws", "git", "open"):
             stand_in(fake, name)
+        self.fake = fake
+        (self.life / "requirements.txt").write_text("numpy==2.1.3\n", newline="\n")
         self.calls = Path(self.tmp.name) / "calls.txt"
         self.env = {**os.environ, "CALLS": str(self.calls), "FAKE": str(fake)}
 
@@ -68,10 +70,39 @@ class TestScripts(unittest.TestCase):
         done, said = self.run_script("start")
         self.assertIn("python -m src.viewer", said)
         self.assertFalse(any("--report-to" in line for line in said))
-        (self.life / ".venv" / "bin" / "activate").unlink()
-        done, _ = self.run_script("start")
+
+    def test_start_brings_the_computer_up_to_date(self):
+        """The owner, 2026-12-04: "Start should always migrate the local env to work with latest master!" """
+        self.a_venv()
+        done, said = self.run_script("start")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        python = [line for line in said if line.startswith("python ")]
+        self.assertEqual(python, ["python -m pip install -r requirements.txt", "python -m src.convert_to_db --runs runs",
+                                  "python -m src.viewer"])
+        self.assertEqual((self.life / ".venv" / "requirements.txt").read_text(), "numpy==2.1.3\n")
+        done, said = self.run_script("start")  # again, nothing new to install
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        again = [line for line in said[len(python):] if line.startswith("python ")]
+        self.assertEqual(again, ["python -m src.convert_to_db --runs runs", "python -m src.viewer"])
+
+    def test_start_without_a_venv_sets_it_up(self):
+        (self.fake / "python3.12").write_text(  # python3.12 -m venv makes the .venv, with its own pip
+            '#!/bin/bash\necho "python3.12 $*" >> "$CALLS"\nmkdir -p .venv/bin && : > .venv/bin/activate\n'
+            "printf '#!/bin/bash\\necho \"pip $*\" >> \"$CALLS\"\\n' > .venv/bin/pip && chmod +x .venv/bin/pip\n",
+            newline="\n")
+        done, said = self.run_script("start")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(said[0], "python3.12 -m venv .venv")
+        self.assertEqual([line for line in said if line.startswith("python ")][-1], "python -m src.viewer")
+
+    def test_start_stops_when_the_converter_fails(self):
+        self.a_venv()
+        (self.fake / "python").write_text(
+            '#!/bin/bash\necho "python $*" >> "$CALLS"\ncase "$*" in *src.convert_to_db*) exit 1;; esac\n', newline="\n")
+        done, said = self.run_script("start")
         self.assertNotEqual(done.returncode, 0)
-        self.assertIn("./setup", done.stdout)  # no .venv: it says what to run
+        self.assertIn("start stopped", done.stdout)
+        self.assertFalse(any("src.viewer" in line for line in said))
 
     def test_update_pulls(self):
         done, said = self.run_script("update")
@@ -85,6 +116,7 @@ class TestScripts(unittest.TestCase):
         done, said = self.run_script("setup")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(said, ["python3.12 -m venv .venv", "pip install -r requirements.txt"])
+        self.assertEqual((self.life / ".venv" / "requirements.txt").read_text(), "numpy==2.1.3\n")  # what it installed
 
 
 if __name__ == "__main__":

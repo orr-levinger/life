@@ -1,5 +1,5 @@
 #!/bin/bash
-# ./setup: once, makes the game's Python (.venv, Python 3.12) and installs what it needs.
+# ./setup: once, makes the game's Python (.venv, Python 3.12) and installs what it needs (./start runs it when missing).
 cd "$(dirname "$0")" || exit 1
 if ! command -v python3.12 >/dev/null; then
   echo "Python 3.12 is missing: brew install python@3.12, then ./setup again"
@@ -7,4 +7,5 @@ if ! command -v python3.12 >/dev/null; then
 fi
 python3.12 -m venv .venv || exit 1
 .venv/bin/pip install -r requirements.txt || exit 1
+cp requirements.txt .venv/requirements.txt  # what is installed: ./start installs again only when it changes
 echo "ready: now ./start"

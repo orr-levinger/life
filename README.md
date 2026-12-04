@@ -23,10 +23,10 @@ Then, in the `life` folder:
 
 | Type | What it does |
 |------|--------------|
-| `./start` | starts the page and opens http://localhost:8765 (press **Start** there for a new world) |
+| `./start` | brings this computer up to the code first (makes `.venv` if missing, installs new packages, converts old worlds), then starts the page and opens http://localhost:8765 (press **Start** there for a new world) |
 | `./update` | gets the newest code; then stop the page (Ctrl+C), `./start` again, and press **Update code** on each world |
 | `./connect-s3 BUCKET` | once: the reports go to your S3 bucket from then on (`docs/mac-reports.md`) |
-| `./setup` | once: makes `.venv` with Python 3.12 and installs what the game needs |
+| `./setup` | makes `.venv` with Python 3.12 and installs what the game needs (`./start` runs it when `.venv` is missing) |
 
 ### On Windows
 

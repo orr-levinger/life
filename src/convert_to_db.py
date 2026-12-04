@@ -1,5 +1,6 @@
 """Existing worlds converted to their database (the owner, 2026-12-02: everything in the database;
-docs/superpowers/specs/2026-12-02-world-database-design.md). Run once on the computer that holds the worlds:
+docs/superpowers/specs/2026-12-02-world-database-design.md). `./start` runs it every time (the owner, 2026-12-04: "Start
+should always migrate the local env"); a world converted already is skipped:
 
     python -m src.convert_to_db --runs runs [--s3 s3://bucket/prefix --profile orr-personal]
 
@@ -9,7 +10,7 @@ docs/superpowers/specs/2026-12-02-world-database-design.md). Run once on the com
   converted, and its `world.db` sent up; nothing in S3 is deleted (the old files stay as a backup).
 - The control room's `next_world.json` goes into `runs/control.db`.
 
-The only code that reads the old files; it goes from the code once the owner has run it.
+The only code that reads the old files.
 """
 from __future__ import annotations
 

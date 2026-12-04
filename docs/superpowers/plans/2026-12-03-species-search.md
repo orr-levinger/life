@@ -95,10 +95,12 @@ yes, I think 70-30 is a good split" (Home); "Go" (Size, Defence, Parenting cut-o
 
 ### Task 2: All tests, pushed
 
-- [ ] **Step 1: all tests.** Run `python scripts/run_tests.py`. Files over its 300 s limit are run alone, 4 at a time,
+- [x] **Step 1: all tests.** Run `python scripts/run_tests.py`. Files over its 300 s limit are run alone, 4 at a time,
   and that is said plainly. Every file must be `ok`.
-- [ ] **Step 2: push, after the owner's yes.** Push `HEAD:evolve-from-scratch` and `HEAD:master`, each after
+- [x] **Step 2: push, after the owner's yes.** Push `HEAD:evolve-from-scratch` and `HEAD:master`, each after
   `git merge-base --is-ancestor origin/<branch> HEAD`.
+  Done 2026-12-04: the run went over 300 s (24 files ok); the other 43 ran alone, 4 at a time, all ok
+  (`test_evolve_runs` 451 s, `test_evolve` 378 s alone). Pushed on the owner's "Push!" / "Fix it!!!".
 
 ## Must be completed to mark this as done
 

@@ -30,7 +30,9 @@ from .dial import KNOBS, value
 from .evolve import SPECIES
 from .price import price
 from .saves import FIRST_PLANET, FLAT_WORLD, SAVES, SaveError, save_format, save_header, save_path, saves_of
-from .rules import COST_NAMES, EDITABLE_GENES, GENE_MEANS, GROUPS, RULES, check, check_genes, means, starting_rules
+from .groups import groups
+from .rules import (COST_NAMES, EDITABLE_GENES, GENE_MEANS, GROUPS, RULES, check, check_genes, gene_limits, means,
+                    starting_rules)
 from .scoreboard import ROW_KEYS
 from . import worlddb
 from .worlddb import DB_NAME, ControlDb
@@ -314,9 +316,17 @@ class Controls:
         return worlddb.species_history(folder, int(number), points) if number.isdigit() else []
 
     def alive(self, name: Optional[str]) -> bytes:
-        """Every living creature of a world (it writes them every few seconds); null before the first list."""
-        living = self._run_folder(name) / "alive.json"
-        return living.read_bytes() if living.exists() else b"null"
+        """Every living creature of a world (it writes them every few seconds), each with its types (src/groups.py,
+        worked out now); null before the first list."""
+        folder = self._run_folder(name)
+        living = folder / "alive.json"
+        if not living.exists():
+            return b"null"
+        answer = json.loads(living.read_text(encoding="utf-8"))
+        sizes = gene_limits(self._world_rules(folder), "size")
+        for c in answer["creatures"]:
+            c["groups"] = groups({**c, "love": c.get("love_of_babies")}, sizes)
+        return json.dumps(answer).encode("utf-8")
 
     def _next_rules(self) -> Dict[str, float]:
         """The owner's changes to the rules of the next new world (kept in the control room's database)."""
@@ -514,9 +524,13 @@ class Controls:
 
     def species(self, name: Optional[str]) -> bytes:
         """A world's tree of species (written at each chart point)."""
-        book = worlddb.species_book(self._run_folder(name))
+        folder = self._run_folder(name)
+        book = worlddb.species_book(folder)
         if book is None:
             raise Refused(404, "that world has no tree of species yet")
+        sizes = gene_limits(self._world_rules(folder), "size")
+        for s in book["species"]:  # each one's types then and now (src/groups.py, worked out now: 2026-12-05)
+            s["groups"] = {when: groups(s[when], sizes) if s.get(when) else None for when in ("start", "now")}
         return json.dumps(book).encode("utf-8")
 
     def water(self, name: Optional[str]) -> bytes:

@@ -668,9 +668,15 @@ class TestControlRoom(unittest.TestCase):
 
     def test_every_living_creature_of_a_world(self):  # the Species dashboard (2026-11-29)
         name = self.running_world()
-        alive = {"step": 1234, "creatures": [{"id": 7, "species": 3, "generation": 2}]}
+        genes = {"meat_gut": 0.9, "grass_gut": 0.1, "gills": 0.0, "lungs": 1.0, "size": 7.0, "armour": 0.0,
+                 "stealth": 0.0, "speed": 0.0, "love_of_babies": 25.0}
+        alive = {"step": 1234, "creatures": [{"id": 7, "species": 3, "generation": 2, **genes}]}
         (self.root / name / "alive.json").write_text(json.dumps(alive))
-        self.assertEqual(self.server.get(f"/alive?run={name}"), alive)
+        got = self.server.get(f"/alive?run={name}")  # each with its types, worked out by the server (2026-12-05)
+        self.assertEqual(got["creatures"][0]["groups"], {"diet": "carnivore", "home": "land animal", "size": "large",
+                                                        "defences": ["no defence"], "parenting": "cares for young"})
+        got["creatures"][0].pop("groups")
+        self.assertEqual(got, alive)
         self.assertEqual(self.server.status("/alive?run=..%2F..%2Felsewhere"), 404)
 
     def test_no_now_for_an_unknown_world(self):
@@ -1105,11 +1111,20 @@ class TestControlRoom(unittest.TestCase):
 
     def test_the_species_book_is_served(self):  # the tree of species (the owner, 2026-11-27)
         name = self.running_world()
+        sea = {"meat_gut": 0.0, "grass_gut": 1.0, "gills": 1.0, "lungs": 0.0, "size": 1.0, "love": 5.0}
         book = {"next_id": 3, "species": [{"id": 1, "parent": None, "began": 0, "ended": None, "counts": [[250, 30]]},
-                                          {"id": 2, "parent": 1, "began": 250, "ended": None, "counts": [[250, 6]]}]}
+                                          {"id": 2, "parent": 1, "began": 250, "ended": None, "counts": [[250, 6]],
+                                           "start": sea, "now": {**sea, "meat_gut": 1.0, "grass_gut": 0.0}}]}
         with WorldDb(self.root / name) as db:
             db.chart_point(2250, {"step": 2250}, {}, {}, book)
-        self.assertEqual(self.server.get(f"/species?run={name}"), book)
+        got = self.server.get(f"/species?run={name}")  # each with its types then and now (2026-12-05)
+        self.assertEqual(got["species"][0]["groups"], {"start": None, "now": None})
+        self.assertEqual((got["species"][1]["groups"]["start"]["diet"], got["species"][1]["groups"]["now"]["diet"]),
+                         ("herbivore", "carnivore"))
+        self.assertEqual(got["species"][1]["groups"]["now"]["home"], "sea animal")
+        for s in got["species"]:
+            s.pop("groups")
+        self.assertEqual(got, book)
         self.assertEqual(self.server.status(f"/species?run={self.running_world('20261123-130000-6-learning')}"), 404)
         self.assertEqual(self.server.status("/species?run=..%2F..%2Felsewhere"), 404)
 
@@ -1134,14 +1149,14 @@ class TestControlRoom(unittest.TestCase):
         """The owner, 2026-11-28, with a poster of the tree of life: "the tree of life should look like this"."""
         page, _ = self.page_files()
         tree = self.function_of(page, "async function drawSpecies(")
-        for words in ("<circle", "<image", "queuePicture(", "biology("):
+        for words in ("<circle", "<image", "queuePicture(", ".groups"):
             self.assertIn(words, tree)
         self.assertNotIn('class="band"', page)  # the time bands are gone; their facts stay on the card
 
     def test_land_or_water_and_time_in_water(self):
         """The owner, 2026-11-28: "Land or water is genes based", then "Actually also activity"."""
         page, _ = self.page_files()
-        words = self.function_of(page, "function biology(")  # 2026-12-03: the 70/30 split, as in nature
+        words = page.split("const BIOLOGY = [", 1)[1].split("];\n", 1)[0]  # the groups the server works out
         for said in ("sea animal", "land animal", "amphibious"):
             self.assertIn(said, words)
         self.assertIn("f.in_water", page.split("const inWater = (f) =>", 1)[1].split("\n", 1)[0])  # one place says it
@@ -1165,7 +1180,7 @@ class TestControlRoom(unittest.TestCase):
         """The owner, 2026-11-28: "Species 16 is a boring name ... Just not species number"; "Latin"."""
         page, _ = self.page_files()
         naming = self.function_of(page, "function speciesNames(")
-        for words in ("Phyto", "Sarco", "Panto", "mys", "therium", "saurus", "ichthys", "cetus", "batrachus", "biology("):
+        for words in ("Phyto", "Sarco", "Panto", "mys", "therium", "saurus", "ichthys", "cetus", "batrachus", ".groups.start"):
             self.assertIn(words, naming)
         table = page.split("const NAME_GENES = [", 1)[1].split("];\n", 1)[0]
         self.assertEqual(table.count("\n  ["), 26)  # one row per gene of the spec's table, the four body genes, healing,
@@ -1180,8 +1195,6 @@ class TestControlRoom(unittest.TestCase):
         node = shutil.which("node")
         self.assertIsNotNone(node, "node is needed to run the page's naming")  # on this box: node v24
         code = "\n".join([
-            "const ABILITY_AT =" + page.split("\nconst ABILITY_AT =", 1)[1].split(";\n", 1)[0] + ";",
-            "function biology(" + self.function_of(page, "function biology(") + "\n}",
             "const NAME_GENES = [" + page.split("const NAME_GENES = [", 1)[1].split("];\n", 1)[0] + "];",
             "function speciesNames(" + self.function_of(page, "function speciesNames(") + "\n}",
         ])
@@ -1192,8 +1205,12 @@ class TestControlRoom(unittest.TestCase):
                  "fear": 95, "neurons": 60, "learning_speed": 1e-5}
         second = {**first, "meat_gut": 1, "grass_gut": 0, "size": 1.5, "armour": 1, "stealth": 0.9, "neurons": 20}
         fourth = {**second, "gills": 1, "lungs": 0, "size": 1.0, "kin": 0, "mutations": 12, "love": 10}
-        book = {"species": [{"id": 1, "parent": None, "start": first}, {"id": 2, "parent": 1, "start": second},
-                            {"id": 3, "parent": 1, "start": second}, {"id": 4, "parent": 2, "start": fourth}]}
+        from src.groups import groups  # the types, as the server adds them (2026-12-05)
+        typed = lambda g: {"start": groups(g, (1.0, 8.0)), "now": None}
+        book = {"species": [{"id": 1, "parent": None, "start": first, "groups": typed(first)},
+                            {"id": 2, "parent": 1, "start": second, "groups": typed(second)},
+                            {"id": 3, "parent": 1, "start": second, "groups": typed(second)},
+                            {"id": 4, "parent": 2, "start": fourth, "groups": typed(fourth)}]}
         code += f"\nconsole.log(JSON.stringify([...speciesNames({json.dumps(book)}).entries()]));"
         out = subprocess.run([node, "-e", code], capture_output=True, text=True, timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr)
@@ -1374,8 +1391,8 @@ class TestControlRoom(unittest.TestCase):
             page = response.read().decode("utf-8")
         card = page[page.index("function speciesCard("):]
         card = card[:card.index("\n}\n")]
-        self.assertIn("biology(g", card)
-        words_of = self.function_of(page, "function biology(")  # what it eats, where it lives (2026-12-03: as in nature)
+        self.assertIn("s.groups", card)
+        words_of = page.split("const BIOLOGY = [", 1)[1].split("];\n", 1)[0]  # what it eats, where it lives
         for words in ("carnivore", "herbivore", "omnivore", "sea animal", "land animal", "amphibious"):
             self.assertIn(words, words_of)
         for words in ("grass gut", "meat gut", "gills", "lungs", "pixels sharp", "hears", "how smart", "brain", "size", "armour",
@@ -1538,22 +1555,22 @@ class TestFollowedCreatureSpecies(unittest.TestCase):
 
     def test_a_followed_creature_names_its_species(self):
         code = "\n".join([
-            "const ABILITY_AT =" + self.PAGE.split("\nconst ABILITY_AT =", 1)[1].split(";\n", 1)[0] + ";",
             "const NAME_GENES = [" + self.PAGE.split("const NAME_GENES = [", 1)[1].split("];\n", 1)[0] + "];",
-        ] + [f"function {name}(" + self.function(name) + "\n}" for name in ("biology", "speciesNames", "followedSpecies")])
+        ] + [f"function {name}(" + self.function(name) + "\n}" for name in ("speciesNames", "followedSpecies")])
         base = {"size": 1.25, "stealth": 0.5, "armour": 0.5, "vision_width": 75, "vision_reach": 15.5, "hearing": 2,
                 "calls": 5, "kin": 0.5, "fear": 50.05, "love": 50.05, "learns": 0.505, "learning_speed": 10 ** -3.5,
                 "mutations": 7, "mutation_size": 0.105, "neurons": 32.5, "layers": 2}
         root = {**base, "grass_gut": 1, "meat_gut": 0, "gills": 0, "lungs": 1, "size": 7}
         child = {**root, "meat_gut": 1, "grass_gut": 0, "size": 4}
         grandchild = {**child, "gills": 1, "lungs": 0, "size": 1.5}
-        book = {"species": [{"id": 1, "parent": None, "start": root, "now": root},
-                            {"id": 2, "parent": 1, "start": child, "now": child},
-                            {"id": 3, "parent": 2, "start": grandchild, "now": grandchild}]}
-        ranges = {"size": [1, 8]}
+        from src.groups import groups  # the types, as the server adds them (2026-12-05)
+        typed = lambda g: {"start": groups(g, (1.0, 8.0)), "now": groups(g, (1.0, 8.0))}
+        book = {"species": [{"id": 1, "parent": None, "start": root, "now": root, "groups": typed(root)},
+                            {"id": 2, "parent": 1, "start": child, "now": child, "groups": typed(child)},
+                            {"id": 3, "parent": 2, "start": grandchild, "now": grandchild, "groups": typed(grandchild)}]}
         code += (f"\nconst book = {json.dumps(book)}, names = speciesNames(book);"
                  f"\nconsole.log(JSON.stringify({{names: [...names.entries()], got: [3, 1, 99].map((id) =>"
-                 f" followedSpecies(book, id, {json.dumps(ranges)}))}}));")
+                 f" followedSpecies(book, id))}}));")
         out = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr)
         result = json.loads(out.stdout)
@@ -1684,6 +1701,16 @@ class TestPageAddress(unittest.TestCase):
                 self.assertRegex(server.get("/version")["commit"], r"^[0-9a-f]{7,}$")
             finally:
                 server.close()
+
+
+class TestTypesFromTheServer(unittest.TestCase):
+    """The owner, 2026-12-05: one rule for the types, worked out by the server (src/groups.py); the page reads them."""
+    PAGE = (Path(__file__).resolve().parent.parent / "src" / "viewer.html").read_text(encoding="utf-8")
+
+    def test_the_page_has_no_rule_of_its_own(self):
+        self.assertNotIn("function biology(", self.PAGE)
+        self.assertNotIn("meat >= 0.7", self.PAGE)
+        self.assertIn(".groups", self.PAGE)
 
 
 if __name__ == "__main__":

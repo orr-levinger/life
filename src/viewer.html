@@ -1476,11 +1476,10 @@ async function showFollowedSpecies() {
     followRetryAt = performance.now() + 5000;
     if (!liveBook || liveBook.run !== run) box.textContent = "· species …";
     const book = await fetch(`/species?run=${encodeURIComponent(run)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null), () => null);
-    const ranges = liveBook && liveBook.run === run ? liveBook.ranges : (await worldRanges(run)).ranges;
-    if (book) liveBook = { run, book, ranges };
+    if (book) liveBook = { run, book };
     if (followShown !== key) return;  // another creature was followed meanwhile
   }
-  const s = liveBook && liveBook.run === run ? followedSpecies(liveBook.book, c.species, liveBook.ranges) : null;
+  const s = liveBook && liveBook.run === run ? followedSpecies(liveBook.book, c.species) : null;
   box.innerHTML = s ? `· <i>${s.name}</i> · ${s.words} · ${s.family}` : "· its species is not in the book yet";
 }
 
@@ -2402,7 +2401,7 @@ let speciesBook = null, speciesPicked = null;
 const speciesColour = (id) => `hsl(${(id * 137.508) % 360}, 55%, 55%)`;
 // Latin names (the owner, 2026-11-28: "Latin"; "Names should be generated only when a new species is created"): a
 // species is named once, from its genes at its birth (`start`) against its parent's at its parent's birth. The first
-// word its body plan (its Diet and Home from biology(), its size); the other two the four genes it moved most in, two joined in each word.
+// word its body plan (its Diet and Home when it began, from the server's groups, its size); the other two the four genes it moved most in, two joined in each word.
 // Each gene is measured as a share of a fixed range (the world's starting ranges), so a name never changes.
 const NAME_GENES = [  // gene, its range, the root and word when it went up, the root and word when it went down
   ["size", 0.5, 2, "gigant", "giganteus", "pumil", "pumilus"],
@@ -2446,7 +2445,7 @@ function speciesNames(book) {  // each species' Latin name, in the order they we
       const by = share(gene, low, high, g[gene]) - (known(from, gene) ? share(gene, low, high, from[gene]) : 0.5);
       return by >= 0 ? { by, root: upRoot, word: upWord } : { by: -by, root: downRoot, word: downWord };
     }).sort((a, b) => b.by - a.by);  // the most moved first; ties keep the table's order
-    const plan = biology(g), start = { herbivore: "Phyto", carnivore: "Sarco" }[plan.diet] || "Panto", size = g.size ?? 1, where = plan.home;
+    const plan = s.groups.start, start = { herbivore: "Phyto", carnivore: "Sarco" }[plan.diet] || "Panto", size = g.size ?? 1, where = plan.home;
     const end = where === "sea animal" ? (size < 1.2 ? "ichthys" : "cetus") : where === "amphibious" ? "batrachus"
       : size < 0.9 ? "mys" : size <= 1.4 ? "therium" : "saurus";
     const name = [start + end, join(moved[0], moved[1]), join(moved[2], moved[3])].filter(Boolean).join(" ");
@@ -2460,10 +2459,10 @@ const speciesName = (id) => bookNames.get(id) ?? "not yet named";
 
 // A followed creature's species in words (the owner, 2026-12-04: "I have no idea what species is it or what family it
 // is"): its name, its groups and the species it branched from; null when the book has no such species yet.
-function followedSpecies(book, id, ranges) {
+function followedSpecies(book, id) {
   const byId = new Map(book.species.map((s) => [s.id, s])), s = byId.get(id);
   if (!s) return null;
-  const names = speciesNames(book), plan = biology(s.now || s.start, ranges);
+  const names = speciesNames(book), plan = s.groups.now || s.groups.start;
   const parent = s.parent === null ? null : byId.get(s.parent);
   return { name: names.get(id), words: [plan.diet, plan.home, plan.size].filter(Boolean).join(" · "),
            family: parent ? `branched from ${names.get(parent.id)}` : "first of its line" };
@@ -2472,7 +2471,8 @@ function followedSpecies(book, id, ranges) {
 // A body gene this high is a strength: the card's abilities and the Defence group.
 const ABILITY_AT = 0.6;
 // The biology groups (the owner, 2026-12-03: "pick from the main biology categories … Real nature, how animals are
-// categorized"): each group, its choices in their slice order. A species is in its typical member's groups.
+// categorized"): each group, its choices in their slice order. A species is in its typical member's groups, which the
+// server works out (src/groups.py, the one rule Auto uses too: the owner, 2026-12-05) and sends as `groups`.
 const BIOLOGY = [
   { key: "diet", title: "Diet", choices: ["carnivore", "herbivore", "omnivore"] },
   { key: "home", title: "Home", choices: ["sea animal", "land animal", "amphibious"] },
@@ -2480,23 +2480,6 @@ const BIOLOGY = [
   { key: "defence", title: "Defence", choices: ["armoured", "camouflaged", "fast runner", "no defence"] },
   { key: "parenting", title: "Parenting", choices: ["cares for young", "leaves young"] },
 ];
-// Its groups, from its genes: the 70/30 split of its guts and of its gills and lungs ("like in nature"), thirds of the
-// world's size range (`ranges.size`; no size group without it), a defence gene at ABILITY_AT, love of babies 20 or more.
-function biology(g, ranges) {
-  const share = (a, b) => (a + b > 0 ? a / (a + b) : 0.5);  // no gut (or no gills and lungs) at all: in between
-  const meat = share(g.meat_gut ?? 0, g.grass_gut ?? 0), gills = share(g.gills ?? 0, g.lungs ?? 0);
-  const range = ranges && ranges.size, third = range ? (range[1] - range[0]) / 3 : null;
-  const defences = [["armour", "armoured"], ["stealth", "camouflaged"], ["speed", "fast runner"]]
-    .filter(([gene]) => (g[gene] ?? 0) >= ABILITY_AT).map(([, word]) => word);
-  return {
-    diet: meat >= 0.7 ? "carnivore" : meat <= 0.3 ? "herbivore" : "omnivore",
-    home: gills >= 0.7 ? "sea animal" : gills <= 0.3 ? "land animal" : "amphibious",
-    size: range ? (g.size < range[0] + third ? "small" : g.size < range[0] + 2 * third ? "medium" : "large") : null,
-    defences: defences.length ? defences : ["no defence"],
-    parenting: (g.love ?? g.love_of_babies ?? 0) >= 20 ? "cares for young" : "leaves young",
-  };
-}
-const speciesRanges = () => (speciesBiggest && speciesBiggest.ranges) || {};  // this world's gene ranges, from its rules
 
 function geneValue(g, tile) {  // a gene's value in a species' genes, by its tile (the card and the filter read it so)
   const gene = TILE_GENES[tile] || tile;
@@ -2505,11 +2488,11 @@ function geneValue(g, tile) {  // a gene's value in a species' genes, by its til
 
 // Does a species match the owner's filter? Inside a group any picked choice; across groups every group; each gene row
 // within its from and to. A species with no genes yet matches only a filter that asks nothing of genes.
-function speciesMatches(s, filter, ranges) {
+function speciesMatches(s, filter) {
   if (filter.status.size && !filter.status.has(s.ended === null ? "alive" : "extinct")) return false;
   const askGenes = BIOLOGY.some(({ key }) => filter[key].size) || filter.genes.length > 0;
   if (!s.now) return !askGenes;
-  const b = biology(s.now, ranges);
+  const b = s.groups.now;
   for (const { key } of BIOLOGY) if (key !== "defence" && filter[key].size && !filter[key].has(b[key])) return false;
   if (filter.defence.size && !b.defences.some((d) => filter.defence.has(d))) return false;
   return filter.genes.every(({ tile, from, to }) => {
@@ -2520,12 +2503,12 @@ function speciesMatches(s, filter, ranges) {
 
 // The living world by group: each living species adds its animals alive (`by` "alive") or 1 (`by` "species") to each
 // of its groups, and to its Diet × Home pair ("carnivore|sea animal").
-function groupCounts(all, by, ranges) {
+function groupCounts(all, by) {
   const counts = Object.fromEntries(BIOLOGY.map(({ key, choices }) => [key, Object.fromEntries(choices.map((c) => [c, 0]))]));
   counts.pairs = {};
   for (const s of all) {
     if (s.ended !== null || !s.now) continue;
-    const n = by === "alive" ? (s.facts ? s.facts.alive : 0) : 1, b = biology(s.now, ranges);
+    const n = by === "alive" ? (s.facts ? s.facts.alive : 0) : 1, b = s.groups.now;
     for (const { key } of BIOLOGY) if (key !== "defence" && b[key]) counts[key][b[key]] += n;  // no size without the world's range
     for (const d of b.defences) counts.defence[d] += n;
     counts.pairs[`${b.diet}|${b.home}`] = (counts.pairs[`${b.diet}|${b.home}`] || 0) + n;
@@ -2534,9 +2517,9 @@ function groupCounts(all, by, ranges) {
 }
 const inWater = (f) => (f && f.in_water !== undefined && f.in_water !== null ? `in water ${Math.round(f.in_water * 100)} % of the time` : "");
 
-function speciesWords(g) {  // its typical member in a few words
+function speciesWords(s) {  // its typical member in a few words
+  const g = s.now, b = s.groups.now;
   if (!g) return "";
-  const b = biology(g);
   return `${b.diet}, ${b.home}, size ${g.size.toFixed(2)}, eye ${Math.round(g.eye_pixels)} px`;
 }
 
@@ -2617,7 +2600,7 @@ async function drawSpecies() {
   // its circle: its body inside (filled in after, by the picture queue), a rim by where its genes make it live, its
   // name under it
   for (const s of shown) {
-    const cx = px(s.id), cy = py(s.id), r = radius(s), home = s.now ? biology(s.now).home : "amphibious", ended = s.ended !== null;
+    const cx = px(s.id), cy = py(s.id), r = radius(s), home = s.groups.now ? s.groups.now.home : "amphibious", ended = s.ended !== null;
     const around = 2 * Math.PI * r, water = "#3a7bd5", land = "#a0703c";
     svg += `<g class="node" data-species="${s.id}" opacity="${ended ? 0.5 : 1}" style="cursor:pointer">` +
       `<clipPath id="clip-${s.id}"><circle cx="${cx}" cy="${cy}" r="${r - 2}"/></clipPath>` +
@@ -2692,7 +2675,7 @@ function ringSvg(key, choices, counts) {  // a ring of slices, its slots in the 
 }
 
 function drawSpeciesDash(all) {
-  const counts = groupCounts(all, dashBy, speciesRanges()), unit = dashBy === "alive" ? "animals alive" : "living species";
+  const counts = groupCounts(all, dashBy), unit = dashBy === "alive" ? "animals alive" : "living species";
   const legend = (key, choices) => {
     const total = choices.reduce((sum, c) => sum + counts[key][c], 0);
     return choices.map((c, i) => `<div data-group="${key}" data-choice="${c}"><i style="background:var(--group-${i + 1})"></i>${groupLabel(c)} ` +
@@ -2780,10 +2763,10 @@ function filterChanged() {  // the list, the tree's fading and the outlines: nev
 }
 
 function fadeSpecies() {  // a circle that does not match fades; with no filter, each is as it was
-  const byId = new Map(speciesBook.species.map((s) => [s.id, s])), ranges = speciesRanges();
+  const byId = new Map(speciesBook.species.map((s) => [s.id, s]));
   document.querySelectorAll("#species-tree .node").forEach((node) => {
     const s = byId.get(Number(node.dataset.species));
-    node.setAttribute("opacity", !s || !speciesMatches(s, speciesFilter, ranges) ? 0.15 : s.ended !== null ? 0.5 : 1);
+    node.setAttribute("opacity", !s || !speciesMatches(s, speciesFilter) ? 0.15 : s.ended !== null ? 0.5 : 1);
   });
 }
 
@@ -2796,8 +2779,8 @@ function sparkline(counts, colour) {  // how many were alive at its last 20 char
 }
 
 function drawSpeciesList(all, byId) {
-  const [key, way] = speciesSort, ranges = speciesRanges();
-  const found = all.filter((s) => speciesMatches(s, speciesFilter, ranges));
+  const [key, way] = speciesSort;
+  const found = all.filter((s) => speciesMatches(s, speciesFilter));
   const alive = found.reduce((sum, s) => sum + (s.ended === null && s.facts ? s.facts.alive : 0), 0);
   document.getElementById("species-count").innerHTML = `<small>${found.length} of ${all.length} species · ${alive.toLocaleString()} animals alive</small>`;
   const value = { alive: (s) => (s.ended === null && s.facts ? s.facts.alive : -1), name: (s) => speciesName(s.id), began: (s) => s.began };
@@ -2808,7 +2791,7 @@ function drawSpeciesList(all, byId) {
     rows.map((s) => `<tr data-species="${s.id}"${s.id === speciesPicked ? ' class="picked"' : ""}><td class="species-body"><img alt="" width="44" height="44"></td>` +
       `<td><span style="color:${speciesColour(s.id)}">■</span> <i>${speciesName(s.id)}</i>${s.ended !== null ? " †" : ""}</td>` +
       `<td>${s.ended === null && s.facts ? s.facts.alive : 0}</td><td>${sparkline(s.counts, s.ended !== null ? "var(--muted)" : speciesColour(s.id))}</td>` +
-      `<td>${s.began.toLocaleString()}</td><td>${s.now ? speciesWords(s.now) : "-"}${s.facts && s.facts.in_water !== undefined ? `, ${inWater(s.facts)}` : ""}</td></tr>`).join("");
+      `<td>${s.began.toLocaleString()}</td><td>${s.now ? speciesWords(s) : "-"}${s.facts && s.facts.in_water !== undefined ? `, ${inWater(s.facts)}` : ""}</td></tr>`).join("");
   table.querySelectorAll("th[data-sort]").forEach((th) => th.addEventListener("click", () => {
     speciesSort = [th.dataset.sort, speciesSort[0] === th.dataset.sort ? -speciesSort[1] : (th.dataset.sort === "name" ? 1 : -1)];
     drawSpeciesList(all, byId);
@@ -3057,7 +3040,7 @@ function speciesCard(id) {
   writeAddress();
   const s = speciesBook.species.find((x) => x.id === id), card = document.getElementById("species-card");
   if (!s) return;
-  const g = s.now || {}, b = biology(g, speciesRanges()), f = s.facts || {}, d = s.deaths || {}, n = (v, k = 2) => (v === null || v === undefined ? "-" : Number(v).toFixed(k));
+  const g = s.now || {}, b = s.groups.now || s.groups.start || {}, f = s.facts || {}, d = s.deaths || {}, n = (v, k = 2) => (v === null || v === undefined ? "-" : Number(v).toFixed(k));
   const range = (r, k = 2) => (r ? `${n(r[0], k)} · ${n(r[1], k)} · ${n(r[2], k)}` : "-");
   const daughters = speciesBook.species.filter((x) => x.parent === id).map((x) => `<i>${speciesName(x.id)}</i>`);
   const changed = s.start && s.now ? Object.keys(s.now).map((k) => [k, s.now[k] - s.start[k]])
@@ -3164,7 +3147,7 @@ function creatureDrawer(id) {
     return;
   }
   const n = (v, k = 2) => (v === null || v === undefined ? "-" : Number(v).toFixed(k));
-  const babies = aliveNow.filter((x) => x.parent_id === id).length, plan = biology(c);
+  const babies = aliveNow.filter((x) => x.parent_id === id).length, plan = c.groups;
   const facts = [
     ["energy", `${Math.round(c.energy * 100)} % of its tank`],
     ["age", `${c.age.toLocaleString()} of ${Math.round(c.lifespan).toLocaleString()} steps`],

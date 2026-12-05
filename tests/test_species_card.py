@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from src.food import Food
+from src.groups import groups
 from src.scoreboard import Scoreboard
 from tests.helpers import add, at, make_world
 
@@ -117,21 +118,8 @@ class TestFindSpecies(unittest.TestCase):
                                                                  "lungs": 0.0, "size": 3, "love": 30}},
         {"id": 4, "ended": None, "facts": {"alive": 2}},
     ]
-
-    def test_biology_groups(self):
-        cases = [
-            {"meat_gut": 0.8, "grass_gut": 0.2}, {"meat_gut": 0.2, "grass_gut": 0.8}, {"meat_gut": 0.5, "grass_gut": 0.5},
-            {"meat_gut": 0, "grass_gut": 0}, {"meat_gut": 0.5, "grass_gut": 0.25},  # the old rule called it a hunter
-            {"gills": 0.9, "lungs": 0.1, "size": 2}, {"gills": 0.1, "lungs": 0.9, "size": 4}, {"gills": 0.5, "lungs": 0.5, "size": 7},
-            {"armour": 0.7, "stealth": 0.6, "love": 20}, {"love": 19},
-        ]
-        got = self.node(["biology"], f"console.log(JSON.stringify({json_of(cases)}.map((g) => biology(g, {json_of(self.RANGES)}))));")
-        self.assertEqual([g["diet"] for g in got[:5]], ["carnivore", "herbivore", "omnivore", "omnivore", "omnivore"])
-        self.assertEqual([g["home"] for g in got[5:8]], ["sea animal", "land animal", "amphibious"])
-        self.assertEqual([g["size"] for g in got[5:8]], ["small", "medium", "large"])
-        self.assertEqual(got[8]["defences"], ["armoured", "camouflaged"])
-        self.assertEqual(got[9]["defences"], ["no defence"])
-        self.assertEqual([got[8]["parenting"], got[9]["parenting"]], ["cares for young", "leaves young"])
+    for _one in SPECIES:  # the types, as the server adds them (src/groups.py, 2026-12-05)
+        _one["groups"] = {"start": None, "now": groups(_one["now"], (1.0, 8.0)) if "now" in _one else None}
 
     def test_species_matches_by_groups(self):
         empty = "{ diet: new Set(), home: new Set(), size: new Set(), defence: new Set(), parenting: new Set(), status: new Set(), genes: [] }"
@@ -144,16 +132,16 @@ class TestFindSpecies(unittest.TestCase):
             "none": "",
         }
         tail = (f"const all = {json_of(self.SPECIES)}, out = {{}};\n" + "".join(
-            f"{{ const f = {empty}; {body} out[{json_of(name)}] = all.filter((s) => speciesMatches(s, f, {json_of(self.RANGES)})).map((s) => s.id); }}\n"
+            f"{{ const f = {empty}; {body} out[{json_of(name)}] = all.filter((s) => speciesMatches(s, f)).map((s) => s.id); }}\n"
             for name, body in filters.items()) + "console.log(JSON.stringify(out));")
-        got = self.node(["biology", "geneValue", "speciesMatches"], tail)
+        got = self.node(["geneValue", "speciesMatches"], tail)
         self.assertEqual(got, {"carnivore sea": [1], "sea": [1, 3], "sea alive": [1], "large": [1], "size from 5": [1],
                                "none": [1, 2, 3, 4]})
 
     def test_group_counts(self):
-        tail = (f"const all = {json_of(self.SPECIES)};\nconsole.log(JSON.stringify([groupCounts(all, 'alive', {json_of(self.RANGES)}),"
-                f" groupCounts(all, 'species', {json_of(self.RANGES)})]));")
-        alive, species = self.node(["biology", "groupCounts"], tail)
+        tail = (f"const all = {json_of(self.SPECIES)};\nconsole.log(JSON.stringify([groupCounts(all, 'alive'),"
+                f" groupCounts(all, 'species')]));")
+        alive, species = self.node(["groupCounts"], tail)
         self.assertEqual(alive["diet"], {"carnivore": 30, "herbivore": 50, "omnivore": 0})  # the extinct one left out
         self.assertEqual(species["diet"], {"carnivore": 1, "herbivore": 1, "omnivore": 0})
         self.assertEqual(alive["home"], {"sea animal": 30, "land animal": 50, "amphibious": 0})

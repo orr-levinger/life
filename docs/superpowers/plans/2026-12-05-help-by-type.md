@@ -7,11 +7,14 @@
 bodies, seeds for small ones) and the armour, stealth and sprint costs are the levers.
 
 **Architecture:**
-- `src/groups.py` (new): `groups(genes, size_range) -> Dict[str, Any]` (diet, home, size, defences: the spec's rule 7,
-  size by thirds, abilities at 0.6), `TYPES` (every type with its group), `shares(creatures, size_range) -> Dict[str,
-  float]` (each type's share of the creatures). The one place for the types.
-- `src/species.py`: each species' entry keeps `groups` of its typical member at each look; `src/viewer.html` reads
-  `s.groups` (the book) and loses `biology`'s diet, home, size and defences (it keeps only parenting's words).
+- `src/groups.py` (new): `groups(genes, size_range) -> Dict[str, Any]` (diet, home, size, defences, parenting: the
+  spec's rule 7, size by thirds, abilities at 0.6, parenting at love 20), `TYPES` (every type Auto counts, with its
+  group), `shares(creatures, size_range) -> Dict[str, float]` (each type's share of the creatures). The one place for
+  the types. (Amended 2026-12-05 with the owner's "The server can in milliseconds get the creatures and group them by
+  the kinds and understand in runtime what it needs to do": nothing is stored.)
+- `src/viewer.py`: `/species` adds to each species `groups: {start, now}` (of its typical member then and now, by the
+  world's size range from its rules) and `/alive` adds `groups` to each creature, worked out at the request;
+  `src/viewer.html` reads them and loses `biology` (its words now come from the server).
 - `src/dial.py`: `LEVERS` (grass, fruit, algae, critters, plankton, treetop, seeds, armour, stealth, sprint),
   `TYPE_LEVERS` (the spec's table, a mixed type at half the step), `Dial.helps: Dict[str, float]` (all 1 at the start),
   `Dial.help(shares) -> Dict[str, float]` (each lever × or ÷ (1 + `help_step` × its push), held in 1 to `help_most`; a
@@ -56,24 +59,32 @@ every type that we have in the game"; the map and the seven rule changes: "Yes".
 
 ### Task 1: one place for the types
 
-**Files:** `src/groups.py` (new), `src/species.py`, `src/viewer.html`; tests `tests/test_groups.py` (new),
-`tests/test_species.py`, `tests/test_viewer.py`.
+**Files:** `src/groups.py` (new), `src/viewer.py`, `src/viewer.html`; tests `tests/test_groups.py` (new),
+`tests/test_viewer.py`, `tests/test_species_card.py` (where it calls `biology`).
 
-- [ ] **Step 1: tests first.** `tests/test_groups.py`: meat gut 0.7 / grass gut 0.3 is a carnivore, 0.69 / 0.3 an
+- [x] **Step 1: tests first.** `tests/test_groups.py`: meat gut 0.7 / grass gut 0.3 is a carnivore, 0.69 / 0.3 an
   omnivore, 0.7 / 0.31 an omnivore, grass 0.7 / meat 0.3 a herbivore; the same edges for gills and lungs; sizes 1, 3.4,
-  5.7 in a range 1-8: small, medium, large; armour 0.6 armoured, 0.59 none ("no defence"); `shares` of 4 creatures (3
-  herbivores, 1 carnivore) gives herbivore 0.75 and carnivore 0.25. `tests/test_species.py`: a species' entry after a
-  look has `groups` equal to `groups` of its typical member. `tests/test_viewer.py`: the page has no `meat >= 0.7` (the
-  old share rule) and reads `.groups` where it used `biology(`'s diet, home, size and defences.
-- [ ] **Step 2: run them before the change.** `python -m unittest tests.test_groups tests.test_species
-  tests.test_viewer`: the new tests FAIL (no `src.groups`, no `groups` in the entry, the page's share rule); the
+  5.7 in a range 1-8: small, medium, large; armour 0.6 armoured, 0.59 none ("no defence"); love 20 cares for young;
+  `shares` of 4 creatures (3 herbivores, 1 carnivore) gives herbivore 0.75 and carnivore 0.25. `tests/test_viewer.py`:
+  a page server's `/species` gives each species `groups.now` equal to `groups` of its `now` genes and `/alive` each
+  creature's `groups`; the page has no `function biology(` and reads `.groups`.
+  Done 2026-12-05 (the owner: "Yes"). The page tests that ran `biology` in node now get the types from
+  `src.groups`, as the server sends them; its old cases moved to `tests/test_groups.py`.
+- [x] **Step 2: run them before the change.** `python -m unittest tests.test_groups tests.test_viewer
+  tests.test_species_card`: the new tests FAIL (no `src.groups`, no `groups` in the answers, the page's `biology`); the
   others pass.
-- [ ] **Step 3: the change**, as in Architecture. The same command gives `OK`.
-- [ ] **Step 4: on a running world.** A small world (half size, half creatures) on this worktree's code, port 8775: the
-  Species page's groups and the follow bar's words show (read by script, equal to `groups` of the book), a screenshot;
-  the world stopped, the pane closed, the server stopped.
-- [ ] **Step 5: commit "One place for the types of creatures".** The commit judge passes; `git show --stat HEAD`: only
-  this task's files and this plan.
+  Done: 6 ERROR (no `src.groups`; no `groups` in `/species` and `/alive`), 4 FAIL (the page's `biology`).
+- [x] **Step 3: the change**, as in Architecture. The same command gives `OK`.
+  Done: `Ran 166 tests ... OK`.
+- [x] **Step 4: on a running world.** A small world (half size, half creatures) on this worktree's code, port 8775: the
+  Species page's groups and the follow bar's words show and equal the server's `groups` (read by script); a
+  screenshot; the world stopped, the pane closed, the server stopped.
+  Done: world 20261205-122426-7-learning (radius 18.5, 100 creatures): the dashboard by the server's groups
+  (106 omnivore, amphibious, small), the card's badges and the follow bar ("omnivore · amphibious · small") equal
+  `/species`' `groups.now`; no script error. Screenshot sent; world stopped, pane closed, server stopped.
+- [x] **Step 5: commit "One place for the types of creatures"**. The judge passes; `git show --stat HEAD`: only this
+  task's files and this plan.
+  Done: this commit.
 
 ### Task 2: Auto's helps
 
@@ -155,7 +166,7 @@ picture), `src/counts.py`, `src/static/planet.js`, `src/viewer.html` (diet names
 
 | # | Item | Command or check | What it must show |
 |---|------|------------------|-------------------|
-| 1 | One rule for the types | `python -m unittest tests.test_groups tests.test_species tests.test_viewer` | `OK` after the FAILs |
+| 1 | One rule for the types | `python -m unittest tests.test_groups tests.test_viewer tests.test_species_card` | `OK` after the FAILs |
 | 2 | Auto's helps | `python -m unittest tests.test_dial tests.test_saves tests.test_scoreboard tests.test_rules` | `OK` after the FAILs |
 | 3 | The helps act | `python -m unittest tests.test_helps_act tests.test_critters tests.test_costs` | `OK` after the FAILs |
 | 4 | The new foods | `python -m unittest tests.test_new_foods tests.test_saves` | `OK` after the FAILs |

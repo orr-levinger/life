@@ -81,10 +81,13 @@ what we are in"; "make the URL much more detailed ... what version I'm in ... wh
 
 ### Task 2: all tests, pushed
 
-- [ ] **Step 1: all tests.** `python scripts/run_tests.py`. Files over its 300 s limit run alone, 4 at a time, said
+- [x] **Step 1: all tests.** `python scripts/run_tests.py`. Files over its 300 s limit run alone, 4 at a time, said
   plainly. Every file `ok`.
-- [ ] **Step 2: push, after the owner's yes.** `HEAD:evolve-from-scratch` and `HEAD:master`, each after
+  Done 2026-12-05: the run went over 300 s (27 files ok); the other 40 ran alone, 4 at a time, all ok
+  (`test_evolve_runs` 402 s, `test_evolve` 348 s alone).
+- [x] **Step 2: push, after the owner's yes.** `HEAD:evolve-from-scratch` and `HEAD:master`, each after
   `git merge-base --is-ancestor origin/<branch> HEAD`.
+  Done 2026-12-05: pushed on the owner's "Yes" to the plan.
 
 ## Must be completed to mark this as done
 

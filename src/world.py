@@ -28,6 +28,8 @@ if TYPE_CHECKING:  # the world never imports TensorFlow: a learner is handed to 
 
 Observer = Callable[[Creature, Senses, Action], None]
 INHERIT = ("learned", "inborn")
+COST_LEVERS = {"armour_cost": "armour", "stealth_cost": "stealth", "sprint_power": "sprint"}  # each cost Auto's help
+# divides, and its lever
 DEATH_AGES_STEPS = 1000  # the Live page's ages at death: of the deaths of the last this many steps
 FOOD_SPOT_TRIES = 50  # tries for a food spot by the pond edges' thickness
 FREE_SPOT_TRIES = 1000  # tries to find a newcomer a spot that no obstacle covers
@@ -120,8 +122,22 @@ class World:
         return self.rules["planet_radius"]
 
     def cost(self, name: str) -> float:
-        """What `name` costs in this world now: its rule (Auto and the owner turn it between 0 and nature)."""
-        return self.rules[name]
+        """What `name` costs in this world now: its rule (Auto and the owner turn it between 0 and nature), ÷ Auto's
+        help for the type that pays it (armour, stealth, sprinting: src/dial.py)."""
+        lever = COST_LEVERS.get(name)
+        return self.rules[name] / self.helps[lever] if lever else self.rules[name]
+
+    def grass_cap(self) -> float:
+        """Grass pieces at most within a patch: the knob × grass's help."""
+        return self.settings.grass_per_patch * self.helps["grass"]
+
+    def cap_of(self, lever: str) -> int:
+        """Fruit or algae pieces at most at once: fruit at most × that kind's help."""
+        return int(self.settings.max_fruit * self.helps[lever])
+
+    def food_energy(self, lever: str, energy: float) -> float:
+        """A new plant's energy (drawn from energy per food) × its kind's help."""
+        return energy * self.helps[lever]
 
     def change_rules(self, changes: Rules) -> None:
         """The owner's rule changes, at once (a running world keeps its own planet's size and its brains' notebooks)."""
@@ -310,7 +326,7 @@ class World:
         algae = sum(f.algae for f in self.foods)  # algae has a room of the same size, its own
         for _ in range(whole + extra):
             p = self._in_the_light(lambda: self._land_spot() if ponds else random_point(self.food_rng))
-            energy = self.food_rng.uniform(*self.settings.food_energy)
+            energy = self.food_energy("grass", self.food_rng.uniform(*self.settings.food_energy))
             wet = ponds and self.food_rng.random() < self.rules["pond_food_share"]  # some grows in a pond
             if wet:
                 p = self._in_the_light(lambda: self.terrain.pond_spot(self.food_rng))
@@ -329,8 +345,9 @@ class World:
             trunk = np.array(tree.p)
             e1, e2 = local_frame(trunk)
             p = exp_map(trunk, e1, e2, away * math.cos(angle), away * math.sin(angle), self.radius)
-            dropped = Food(p, remaining_duration=-1, energy=self.food_rng.uniform(*self.settings.food_energy), fruit=True)
-            if fruit < int(self.settings.max_fruit) and self._fits(dropped, crowd):
+            dropped = Food(p, remaining_duration=-1,
+                           energy=self.food_energy("fruit", self.food_rng.uniform(*self.settings.food_energy)), fruit=True)
+            if fruit < self.cap_of("fruit") and self._fits(dropped, crowd):
                 self.foods.append(dropped)
                 self.food_grown += dropped.energy
                 self.foods_created_this_step.add(id(dropped))
@@ -343,8 +360,9 @@ class World:
             middle = np.array(bed.p)
             e1, e2 = local_frame(middle)
             p = exp_map(middle, e1, e2, away * math.cos(angle), away * math.sin(angle), self.radius)
-            grown = Food(p, remaining_duration=-1, energy=self.food_rng.uniform(*self.settings.food_energy), algae=True)
-            if algae < int(self.settings.max_fruit) and self.terrain.in_pond(p) and self._fits(grown, crowd, wet=True):
+            grown = Food(p, remaining_duration=-1,
+                         energy=self.food_energy("algae", self.food_rng.uniform(*self.settings.food_energy)), algae=True)
+            if algae < self.cap_of("algae") and self.terrain.in_pond(p) and self._fits(grown, crowd, wet=True):
                 self.foods.append(grown)
                 self.food_grown += grown.energy
                 self.foods_created_this_step.add(id(grown))
@@ -358,7 +376,7 @@ class World:
             return True
         chord = np.linalg.norm(np.array(grass) - p, axis=1)
         close = 2.0 * self.radius * np.arcsin(np.minimum(1.0, chord / 2.0)) <= self.rules["patch"]
-        return int(close.sum()) < self.settings.grass_per_patch
+        return int(close.sum()) < self.grass_cap()
 
     def _land_spot(self) -> np.ndarray:
         """A spot for new food on the land, food growing `pond_edge_food` times as thick near a pond's edge: a spot

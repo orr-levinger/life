@@ -116,16 +116,21 @@ every type that we have in the game"; the map and the seven rule changes: "Yes".
 **Files:** `src/world.py`, `src/critters.py`, `src/evolve.py`; tests `tests/test_helps_act.py` (new),
 `tests/test_critters.py`, `tests/test_costs.py`.
 
-- [ ] **Step 1: tests first.** With `world.helps` critters 2: a new critter holds 100 (`critter_energy` 50) and the
+- [x] **Step 1: tests first.** With `world.helps` critters 2: a new critter holds 100 (`critter_energy` 50) and the
   critter cap is twice `max_critters`; plankton the same; grass help 2: twice `grass_per_patch`; fruit help 2: twice
   fruit at most, algae unchanged; a new fruit's energy × 2, a new algae's × its own help; armour help 2: a creature's
   armour part of living halves; sprint help 2: `world.cost("sprint_power")` halves; helps 1: everything as today (the
   existing tests pass unchanged); a resumed world's helps are its dial's.
-- [ ] **Step 2: run them before the change.** The three test modules: the new tests FAIL; the others pass.
-- [ ] **Step 3: the change**, as in Architecture. The same command gives `OK`; `python -m unittest tests.test_same_world`
+  Done 2026-12-05 (`tests/test_helps_act.py`; a resumed world's helps are Task 2's save test).
+- [x] **Step 2: run them before the change.** The three test modules: the new tests FAIL; the others pass.
+  Done: 3 FAIL (a critter 50 not 100, plankton 50 not 150, armour 0.015 not 0.0075), 2 ERROR (no
+  `food_energy`, no `grass_cap`).
+- [x] **Step 3: the change**, as in Architecture. The same command gives `OK`; `python -m unittest tests.test_same_world`
   passes unchanged (helps 1 change nothing).
-- [ ] **Step 4: commit "The helps feed the types that are short"**. The judge passes; only this task's files and this
+  Done: `Ran 28 tests ... OK`, with `tests.test_same_world` unchanged.
+- [x] **Step 4: commit "The helps feed the types that are short"**. The judge passes; only this task's files and this
   plan.
+  Done: this commit.
 
 ### Task 4: treetop fruit and seeds
 

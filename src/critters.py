@@ -24,7 +24,8 @@ NEAR = 3.0  # it keeps with its own kind within this distance
 CLOSE = 0.5  # ... but no closer than this
 RADIUS = 0.15  # how big one is (eaten: what it was made with is `Food.full`)
 TOGETHER, MIDDLE, APART, WANDER = 0.5, 0.3, 0.6, 0.3  # how much each pull turns it in a step
-KINDS = (("land", "max_critters", "critter_speed"), ("water", "max_plankton", "plankton_speed"))
+KINDS = (("land", "max_critters", "critter_speed", "critters"), ("water", "max_plankton", "plankton_speed", "plankton"))
+LEVER = {kind: lever for kind, _, _, lever in KINDS}  # each kind's help (src/dial.py)
 _KEYS = itertools.count(1)  # each small animal's own number, for the page to glide it (only the drawing uses it)
 
 
@@ -37,7 +38,8 @@ def _tangent(p: np.ndarray, v: np.ndarray) -> np.ndarray:
 
 def critter(p: np.ndarray, kind: str, world: World, rng: random.Random) -> Food:
     """A new one of `kind` ("land" or "water") at p, heading a random way."""
-    food = Food(p, remaining_duration=-1, energy=world.rules["critter_energy"], meat=True, critter=kind)
+    food = Food(p, remaining_duration=-1, energy=world.rules["critter_energy"] * world.helps[LEVER[kind]], meat=True,
+                critter=kind)  # richer with its kind's help (2026-12-05)
     food.radius = RADIUS
     food.key = next(_KEYS)
     way = np.array([rng.gauss(0.0, 1.0) for _ in range(3)])
@@ -73,11 +75,11 @@ def replenish(world: World) -> None:
     """`critters_per_step` new ones of each kind are tried a step, while fewer than its cap live."""
     rng = world.food_rng
     per_step = world.rules["critters_per_step"]
-    for kind, cap, _ in KINDS:
+    for kind, cap, _, lever in KINDS:
         alive = sum(f.critter == kind for f in world.foods)
         tries = int(per_step) + (rng.random() < per_step - int(per_step))
         for _ in range(tries):
-            if alive >= int(getattr(world.settings, cap)):
+            if alive >= int(getattr(world.settings, cap) * world.helps[lever]):  # more with its kind's help
                 break
             p = _spot(world, kind)
             if p is not None:

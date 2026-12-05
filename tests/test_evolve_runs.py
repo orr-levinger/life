@@ -90,7 +90,8 @@ class TestEvolveRuns(unittest.TestCase):
                                          "curiosity", "passes", "intent", "target", "baby"})
         self.assertTrue(0.0 <= creature["energy"] <= 1.0)
         self.assertAlmostEqual(sum(v * v for v in creature["p"]), 1.0, places=4)  # a point on the planet
-        self.assertEqual(set(view["foods"][0]), {"p", "radius", "fruit", "meat", "algae", "critter", "heading", "key", "left"})
+        self.assertEqual(set(view["foods"][0]), {"p", "radius", "fruit", "meat", "algae", "treetop", "seed", "critter",
+                                                     "heading", "key", "left"})
         self.assertEqual(set(view["terrain"]), {"radius", "obstacles", "trees", "beds"})
         self.assertEqual(view["radius"], 10.9)  # the small test planet
 
@@ -180,6 +181,7 @@ class TestEvolveRuns(unittest.TestCase):
                                     "sun", "genes", "placed",  # placed: the owner's last creature to place, for the page
                                     "algae", "meat", "crickets", "plankton", "species", "deaths_by", "health", "age",
                                     "death_age",  # the Live page's three groups (2026-11-29)
+                                    "treetop", "seeds",  # the new foods (2026-12-05)
                                     "memory"})  # the brains' memory (2026-11-30)
         low, mean, high = now["genes"]["size"]
         self.assertTrue(low <= mean <= high)

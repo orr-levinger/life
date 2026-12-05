@@ -12,7 +12,7 @@ from src.evolve import GENE_TILES, gene_counts
 from src.food import Food
 from src.learner import LEARNING_RATE, Learner, NetWeights
 from src.rules import ROOM_SLOTS
-from src.scoreboard import OLDER_LAYOUTS, ROW_KEYS, Scoreboard, migrate_scoreboard
+from src.scoreboard import BEFORE_HELPS, OLDER_LAYOUTS, Scoreboard, migrate_scoreboard
 from tests.helpers import add, at, make_world, populate
 from tests.test_saves import quiet_run
 
@@ -22,7 +22,7 @@ NEW_COLUMNS = ("species_alive", "grass", "algae", "fruit", "meat", "crickets", "
 
 class TestTheRowCarriesTheCounts(unittest.TestCase):
     def test_the_new_columns_end_the_row(self):  # then Performance's four (2026-11-29)
-        self.assertEqual(ROW_KEYS[-len(NEW_COLUMNS) - 4:-4], NEW_COLUMNS)
+        self.assertEqual(BEFORE_HELPS[-len(NEW_COLUMNS) - 4:-4], NEW_COLUMNS)  # the helps' columns after them (2026-12-05)
 
     def test_a_row_counts_the_world(self):
         w = make_world()
@@ -56,7 +56,7 @@ class TestTheRowCarriesTheCounts(unittest.TestCase):
         self.assertEqual([row["death_age"], row["death_age_low"], row["death_age_high"]], [None, None, None])
 
     def test_a_scoreboard_of_before_reads_and_is_brought_up_to_date(self):
-        before = ROW_KEYS[:-len(NEW_COLUMNS) - 4]
+        before = BEFORE_HELPS[:-len(NEW_COLUMNS) - 4]
         self.assertIn(before, OLDER_LAYOUTS)
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "scoreboard.csv"

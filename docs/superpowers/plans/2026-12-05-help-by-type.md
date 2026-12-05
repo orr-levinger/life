@@ -192,10 +192,16 @@ picture), `src/counts.py`, `src/static/planet.js`, `src/viewer.html` (diet names
 
 ### Task 6: all tests, pushed
 
-- [ ] **Step 1: all tests.** `python scripts/run_tests.py`; files over its 300 s limit run alone, 4 at a time, said
+- [x] **Step 1: all tests.** `python scripts/run_tests.py`; files over its 300 s limit run alone, 4 at a time, said
   plainly. Every file `ok`.
-- [ ] **Step 2: push, after the owner's yes.** `HEAD:evolve-from-scratch` and `HEAD:master`, each after
+  Done 2026-12-05: the run went over 300 s (28 files ok); the rest ran alone, 4 at a time: 39 ok, 4 FAIL
+  (`test_history_groups`, `test_performance`: they count the columns from the end; `test_terrain`: it counted
+  treetop fruit as a plant on the ground; `test_evolve_runs`: the picture's and now.json's keys lack the new foods).
+  Each moved to the new layout and foods in a commit of their own ("Tests: the new columns and foods"); then all
+  four `OK` alone (`test_evolve_runs` 231 s). Every file `ok`.
+- [x] **Step 2: push, after the owner's yes.** `HEAD:evolve-from-scratch` and `HEAD:master`, each after
   `git merge-base --is-ancestor origin/<branch> HEAD`.
+  Done 2026-12-05: pushed on the owner's "Yes" to the plan.
 
 ## Must be completed to mark this as done
 

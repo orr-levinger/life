@@ -62,7 +62,7 @@ class TestMakingTerrain(unittest.TestCase):
         w.rules.update({"day_share": 0.5, "fruit_spread": 4.0})  # no difference by the light
         for _ in range(40):
             w.spawn_food()
-        return sum(not f.fruit for f in w.foods), sum(f.fruit for f in w.foods)
+        return sum(f.kind == "grass" for f in w.foods), sum(f.fruit for f in w.foods)  # the crown's treetop fruit apart
 
     def test_trees_drop_fruit_when_plants_fill_their_room(self):  # the owner, 2026-11-27: a separate limit
         plants, fruit = self.fruit_world(50)

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from src import counts
 from src.food import Food
-from src.scoreboard import OLDER_LAYOUTS, ROW_KEYS, Scoreboard, migrate_scoreboard
+from src.scoreboard import BEFORE_HELPS, OLDER_LAYOUTS, Scoreboard, migrate_scoreboard
 from src.settings import START
 from tests.helpers import add, at, make_world
 from tests.test_saves import quiet_run
@@ -83,8 +83,8 @@ class TestTheFormula(unittest.TestCase):
         self.assertEqual((row["spread"], row["survival"], row["performance"]), (2.0, None, None))
 
     def test_a_scoreboard_of_before_reads(self):
-        before = ROW_KEYS[:-len(FOUR)]
-        self.assertEqual(ROW_KEYS[-len(FOUR):], FOUR)
+        before = BEFORE_HELPS[:-len(FOUR)]  # the helps' columns after them (2026-12-05)
+        self.assertEqual(BEFORE_HELPS[-len(FOUR):], FOUR)
         self.assertIn(before, OLDER_LAYOUTS)
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "scoreboard.csv"

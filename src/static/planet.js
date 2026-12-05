@@ -187,10 +187,13 @@ const FOOD_KINDS = {
   plant: { geometry: new THREE.OctahedronGeometry(1, 0), material: new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true }) },  // green or yellowed by the sun
   fruit: { geometry: new THREE.IcosahedronGeometry(1, 1), material: new THREE.MeshStandardMaterial({ color: 0xe0483b, roughness: 0.4 }) },
   algae: { geometry: new THREE.IcosahedronGeometry(1, 0), material: new THREE.MeshStandardMaterial({ color: 0x3fae4a, flatShading: true }) },
+  treetop: { geometry: new THREE.IcosahedronGeometry(1, 1), material: new THREE.MeshStandardMaterial({ color: 0xf2b134, roughness: 0.4 }) },  // high in the crown (2026-12-05)
+  seed: { geometry: new THREE.TetrahedronGeometry(1, 0), material: new THREE.MeshStandardMaterial({ color: 0xc9a46a, flatShading: true }) },  // by the rocks
   meat: { geometry: corpseGeometry, material: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8 }) },
 };
+const TREETOP_HEIGHT = 2.1;  // a tree's crown's middle (the crowns below are drawn there)
 const foodKind = (f) => (f.critter === "land" ? "critter" : f.critter === "water" ? "plankton"
-  : f.fruit ? "fruit" : f.meat ? "meat" : f.algae ? "algae" : "plant");
+  : f.fruit ? "fruit" : f.meat ? "meat" : f.algae ? "algae" : f.treetop ? "treetop" : f.seed ? "seed" : "plant");
 
 // ---------- making the planet
 export function makePlanet(container, { onPick } = {}) {
@@ -297,7 +300,7 @@ function showWater(run, R) {
 }
 
 function drawFood(picture, R, sensed, before, t) {
-  const lists = { plant: [], fruit: [], meat: [], algae: [], critter: [], plankton: [] };
+  const lists = { plant: [], fruit: [], meat: [], algae: [], treetop: [], seed: [], critter: [], plankton: [] };
   const was = earlierPoints(before, picture);  // a small animal glides from where it was
   picture.foods.forEach((f, i) => { if (!sensed || sensed.foods.has(i)) lists[foodKind(f)].push({ ...f, was: was[i] }); });
   const o = new THREE.Object3D(), sun = picture.sun ? v3(picture.sun) : null;
@@ -318,7 +321,8 @@ function drawFood(picture, R, sensed, before, t) {
       }
       const s = kind === "meat" ? f.radius * Math.sqrt(f.left ?? 1)  // a corpse: the dead body's own size, shrinking as eaten
         : Math.max(0.12, f.radius * Math.sqrt(f.left ?? 1)) * (kind === "plant" ? 1.4 : 1.0);  // smaller as it is eaten
-      standOn(o, v3(f.p), R, s * 0.6); o.scale.setScalar(s); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
+      const up = kind === "treetop" ? TREETOP_HEIGHT : kind === "seed" ? 0 : s * 0.6;  // treetop fruit hangs in the crown
+      standOn(o, v3(f.p), R, up); o.scale.setScalar(kind === "seed" ? s * 0.6 : s); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
       if (kind === "plant") mesh.setColorAt(i, sun && v3(f.p).dot(sun) < 0 ? GRASS_DARK : GRASS_LIT);  // the sun's half: green
     });
     mesh.count = list.length; mesh.instanceMatrix.needsUpdate = true;

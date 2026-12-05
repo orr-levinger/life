@@ -45,8 +45,9 @@ class TestDayAndNight(unittest.TestCase):
         with mock.patch.object(type(w), "_fits", return_value=True):
             for _ in range(2000):
                 w.spawn_food()
-        lit = sum(float(np.dot(f.p, sun)) > 0.0 for f in w.foods)
-        dark = len(w.foods) - lit
+        fruit = [f for f in w.foods if f.fruit]  # the trees' crowns bear treetop fruit too (2026-12-05): fruit alone here
+        lit = sum(float(np.dot(f.p, sun)) > 0.0 for f in fruit)
+        dark = len(fruit) - lit
         self.assertAlmostEqual(lit / 2000, 0.2 * 1.5, delta=0.04)  # × 2 × 0.75 in the light
         self.assertAlmostEqual(dark / 2000, 0.2 * 0.5, delta=0.03)  # × 2 × 0.25 in the dark: a third of the lit tree
 

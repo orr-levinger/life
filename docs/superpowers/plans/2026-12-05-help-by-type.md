@@ -138,17 +138,29 @@ every type that we have in the game"; the map and the seven rule changes: "Yes".
 picture), `src/counts.py`, `src/static/planet.js`, `src/viewer.html` (diet names); tests `tests/test_new_foods.py`
 (new), `tests/test_saves.py`, `tests/test_viewer.py`.
 
-- [ ] **Step 1: tests first.** `tests/test_new_foods.py` (a small hand-made world, few steps): trees drop treetop
+- [x] **Step 1: tests first.** `tests/test_new_foods.py` (a small hand-made world, few steps): trees drop treetop
   fruit and rocks grow seeds (on land, beside the rock), each up to its share of fruit at most × its help; a size-7
   creature (range 1-8) sees and eats treetop fruit, a size-1 one neither sees it (its nearest food is the next one) nor
   eats it (an eat miss); seeds the other way round; a bite gives × the grass gut; `kind` names them.
   `tests/test_saves.py`: a save keeps both marks; an old save's foods load with neither. `tests/test_viewer.py`: the
   picture's foods carry `treetop` and `seed`, the planet draws them, the diet list names them.
-- [ ] **Step 2: run them before the change.** The new tests FAIL (no such food); the others pass.
-- [ ] **Step 3: the change**, as in Architecture. The same commands give `OK`; `tests.test_same_world`: re-recorded
+  Done 2026-12-05. The kinds are named `treetop` and `seeds` (as their levers).
+- [x] **Step 2: run them before the change.** The new tests FAIL (no such food); the others pass.
+  Done: 6 ERROR (`Food` has no `treetop`), 3 FAIL (nothing grows, the planet does not draw them).
+- [x] **Step 3: the change**, as in Architecture. The same commands give `OK`; `tests.test_same_world`: re-recorded
   only if it fails because the new foods grow in its fixed world (said in this step, the recording committed here).
-- [ ] **Step 4: commit "Treetop fruit for large bodies, seeds for small ones"**. The judge passes; only this task's
+  Done: `Ran 255 tests ... OK` (test_new_foods, test_saves, test_viewer, test_scoreboard,
+  test_species_card, test_senses, test_creature, test_seasons, test_same_world). On the way: treetop fruit hangs in
+  the crowns, so it crowds only other treetop fruit (the test tree's ground was full of fruit); the chart row keeps
+  `ROW_KEYS`' order (the two new counts at the end); the Live tiles and the food chart list the new foods; the fruit
+  test of the seasons counts fruit alone. Added with the owner's "Yes" (2026-12-05): a save keeps the Spread's last
+  rows (`Scoreboard.ledger_state`, `start_at(world, ledger)`), because a resumed world counted Spread from its save only
+  (`test_a_resumed_world_goes_on_as_the_old_one_did`: 1.0 against 0.0 at step 500, a birth at step 200 forgotten;
+  hidden before because no baby was born before the save), with its test. `tests.test_same_world` failed because
+  its fixed world has 8 trees and 6 rocks, so new foods grow: re-recorded (`recorded 122 arrays`), then `OK`.
+- [x] **Step 4: commit "Treetop fruit for large bodies, seeds for small ones"**. The judge passes; only this task's
   files and this plan.
+  Done: this commit.
 
 ### Task 5: every screen shows the helps
 

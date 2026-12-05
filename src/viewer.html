@@ -344,7 +344,8 @@ const PANELS = [
   { key: "deaths", group: "World", title: "Deaths per 1,000 steps", note: "By cause, stacked.",
     stacked: [["deaths_hunger_rate", "hunger"], ["deaths_attack_rate", "attacks"], ["deaths_age_rate", "old age"]] },
   { key: "grass", group: "World", title: "Food on the ground", note: "Pieces in the world (meat: corpses).",
-    series: [["grass", "Grass"], ["algae", "Algae"], ["fruit", "Fruit"], ["meat", "Meat"]] },
+    series: [["grass", "Grass"], ["algae", "Algae"], ["fruit", "Fruit"], ["treetop", "Treetop fruit"], ["seeds", "Seeds"],
+             ["meat", "Meat"]] },
   { key: "crickets", group: "World", title: "Small animals", series: [["crickets", "Crickets"], ["plankton", "Plankton"]] },
   { key: "performance", group: "Intelligence and creatures", title: "Performance = Hardness × Spread × Survival",
     note: "Hardness: what their bodies cost to keep alive ÷ the food the world grows. Spread: births ÷ deaths (at most 2). Survival: age at death ÷ lifespan. Higher: thriving where food is scarce for their bodies.",
@@ -1027,7 +1028,8 @@ const NOW_EVERY_MS = 1000, SAMPLES_KEPT = 300;  // one look a second, the last 5
 const TILE_GENES = { brain: "neurons", vision: "vision_width", reach: "vision_reach", fear: "fear_of_death", love: "love_of_babies", learns: "learns_from_others" };  // a Live tile's gene, where its name differs
 const LIVE_GROUPS = [
   ["World", [["step", "Step"], ["hardest", "Difficulty"], ["sun", "Sun"], ["alive", "Alive"], ["species", "Species"],
-    ["born", "Born"], ["died", "Died"], ["grass", "Grass"], ["algae", "Algae"], ["fruit", "Fruit"], ["meat", "Meat"],
+    ["born", "Born"], ["died", "Died"], ["grass", "Grass"], ["algae", "Algae"], ["fruit", "Fruit"], ["treetop", "Treetop fruit"],
+    ["seeds", "Seeds"], ["meat", "Meat"],
     ["crickets", "Crickets"], ["plankton", "Plankton"]]],
   ["Intelligence and creatures", [["smart", "Intelligence × random"], ["steer", "Steers to food"], ["flee", "Flees bigger"],
     ["chase", "Chases smaller"], ["energy", "Average energy"], ["health", "Health"], ["age", "Age"],
@@ -1152,6 +1154,8 @@ function updateTiles(state) {
   count("grass", "pieces of grass (plants on land)");
   count("algae", "pieces of algae (plants in the water)");
   count("fruit", "pieces of fruit dropped by trees");
+  count("treetop", "pieces of treetop fruit (only large bodies reach them)");
+  count("seeds", "seeds beside the rocks (only small bodies reach them)");
   count("meat", "corpses (meat) lying on the ground");
   count("crickets", "crickets (small animals on land)");
   count("plankton", "plankton (small animals in the water)");
@@ -3002,7 +3006,7 @@ function perfGauge(point) {
 
 // What its members ate over its last chart points, as a ring of shares of their bites.
 function dietRing(diets) {
-  const kinds = [["grass", "#3fa34d"], ["fruit", "#eb6834"], ["algae", "#1baf7a"], ["crickets", "#eda100"], ["plankton", "#6250d6"], ["meat", "#e34948"]];
+  const kinds = [["grass", "#3fa34d"], ["fruit", "#eb6834"], ["algae", "#1baf7a"], ["treetop", "#f2b134"], ["seeds", "#c9a46a"], ["crickets", "#eda100"], ["plankton", "#6250d6"], ["meat", "#e34948"]];
   const totals = kinds.map(([kind]) => diets.reduce((sum, d) => sum + (d[kind] || 0), 0)), all = totals.reduce((a, b) => a + b, 0);
   if (!all) return "<h3>Diet</h3><small>no bites counted yet (a world of before counts from its next chart point)</small>";
   const C = 2 * Math.PI * 32;

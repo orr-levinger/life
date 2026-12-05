@@ -99,7 +99,8 @@ def save_world(path: Path, world: World, dial: Dial, extra: Dict[str, Any]) -> N
                        "hurt": None if c.hurt is None else list(c.hurt)}
                       for c, brain in zip(world.creatures, brain_of)],
         "foods": [{"p": list(map(float, f.p)), "energy": f.energy, "remaining_duration": f.remaining_duration, "fruit": f.fruit,
-                   "algae": f.algae, "critter": f.critter, "full": f.full, "key": f.key,
+                   "algae": f.algae, "treetop": f.treetop, "seed": f.seed, "critter": f.critter, "full": f.full,
+                   "key": f.key,
                    "heading": None if f.heading is None else list(map(float, f.heading)),
                    "meat": f.meat, "radius": f.radius} for f in world.foods],  # a food keeps the radius it was made with as it is eaten
         "calls": [{"id": c.id, "p": list(map(float, c.p)), "size": c.size, "meat_gut": c.meat_gut, "gills": c.gills,
@@ -161,7 +162,7 @@ def _read(path: Path) -> Dict[str, np.ndarray]:
 
 def _food(saved: Dict[str, Any]) -> Food:
     food = Food(np.array(saved["p"]), saved["remaining_duration"], saved["energy"], fruit=saved["fruit"], meat=saved["meat"],
-                algae=saved["algae"], critter=saved["critter"])
+                algae=saved["algae"], critter=saved["critter"], treetop=saved["treetop"], seed=saved["seed"])
     food.radius, food.full = saved["radius"], saved["full"]
     food.heading = None if saved["heading"] is None else np.array(saved["heading"])
     food.key = saved["key"]
@@ -302,6 +303,13 @@ def _no_critters_before(about: Dict[str, Any]) -> None:
             settings.setdefault("max_plankton", 100.0)
 
 
+def _no_new_foods_before(about: Dict[str, Any]) -> None:
+    """A save of before treetop fruit and seeds (2026-12-05): none of its food is either."""
+    for saved in about["foods"]:
+        saved.setdefault("treetop", False)
+        saved.setdefault("seed", False)
+
+
 def _no_algae_before(about: Dict[str, Any]) -> None:
     """A save of before algae beds: none of its food is algae."""
     for saved in about["foods"]:
@@ -425,6 +433,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
     _grass_by_patch(about)
     _no_algae_before(about)
     _no_critters_before(about)
+    _no_new_foods_before(about)
     _no_year(about)
     _honest_hits(about)
     _bodies_by_nature(about)

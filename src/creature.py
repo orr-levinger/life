@@ -9,7 +9,8 @@ import numpy as np
 
 from . import body
 from .sphere import arc, bearing, local_frame, walk
-from .rules import HAND_MADE, Rules, rule, starting_rules
+from .groups import size_class
+from .rules import HAND_MADE, Rules, gene_limits, rule, starting_rules
 from .settings import TODAY_SENSES
 
 if TYPE_CHECKING:
@@ -214,6 +215,14 @@ class Creature:
         """What an attack costs it, by the world's cost: × its size."""
         return self.size * world.cost("attack_cost")
 
+    def reaches(self, food: Food) -> bool:
+        """Whether its body can get at `food` at all: treetop fruit only a large body, seeds only a small one (the
+        thirds of its world's size range, src/groups.py); every other food any body."""
+        if not (food.treetop or food.seed):
+            return True
+        size = size_class(self.size, gene_limits(self.rules, "size"))
+        return size == ("large" if food.treetop else "small")
+
     def can_reach(self, food: Food) -> bool:
         """The one eat-range rule: close enough to take a bite."""
         reach = (self.radius + food.radius) * self.rules["reach"]
@@ -341,7 +350,8 @@ class Creature:
 
     def _eat(self, food: Optional[Food], world: World) -> None:
         """The creature chose to eat: one bite of `food` if it is still there and within reach, otherwise a miss."""
-        if food is None or food not in world.foods or food.energy <= 0 or not self.can_reach(food):
+        if (food is None or food not in world.foods or food.energy <= 0 or not self.reaches(food)
+                or not self.can_reach(food)):
             self.energy -= world.cost("eat_miss")
             self._spend(world.cost("eat_miss"), world)
             self.last_action = "EAT_MISS"

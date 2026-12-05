@@ -197,6 +197,7 @@ RULES = (
     Rule("help_most", "auto", "A help goes up to × this", 4.0, 1.0, 20.0),
     Rule("treetop_share", "world", "Treetop fruit at most: this share of fruit at most (× its help)", 0.25, 0.0, 1.0),
     Rule("seed_share", "world", "Seeds at most: this share of fruit at most (× their help)", 0.25, 0.0, 1.0),
+    Rule("seed_gap", "world", "Seeds grow this far beyond a rock's edge", 0.3, 0.0, 3.0),
 ) + _gene("size", "Size", 1.0, 8.0, (0.5, 20.0), new=(1.0, 2.0)) \
   + _gene("vision_width", "Vision width (degrees)", 30.0, 120.0, (1.0, 120.0), new=(30.0, 120.0)) \
   + _gene("vision_reach", "Vision reach", 1.0, 30.0, (0.1, 50.0), new=(1.0, 10.0)) \
@@ -416,6 +417,7 @@ MEANS = {
                      "body reaches treetop fruit.",
     "seed_share": "How many seeds there can be, as a share of fruit at most, before their help. Only a small body "
                   "reaches seeds in the cracks of rocks.",
+    "seed_gap": "Seeds lie in the cracks just beyond a rock's edge: this far from it.",
     "auto_measure": "Auto judges how things are going over this many last steps.",
     "auto_nudge": "How much one nudge changes every knob at once: food and life down, costs up (0.02 = 2 %; the owner, 2026-11-29).",
     "exam_every": "How often some creatures take a test in a fixed world, so scores compare over time.",

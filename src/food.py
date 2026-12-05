@@ -25,7 +25,8 @@ class Food:
     """
 
     def __init__(self, p: np.ndarray, remaining_duration: int, energy: float, fruit: bool = False,
-                 meat: bool = False, algae: bool = False, critter: Optional[str] = None):
+                 meat: bool = False, algae: bool = False, critter: Optional[str] = None, treetop: bool = False,
+                 seed: bool = False):
         """
         Initialize a new Food object.
 
@@ -40,6 +41,8 @@ class Food:
         self.fruit = fruit  # dropped by a tree (it looks different; a plant all the same)
         self.meat = meat  # a corpse: it feeds by the eater's diet, plants by the rest
         self.algae = algae  # grown by an algae bed, in the water (a plant all the same)
+        self.treetop = treetop  # high in a tree's crown: only a large body reaches it (a plant; 2026-12-05)
+        self.seed = seed  # in the cracks beside a rock: only a small body reaches it (a plant; 2026-12-05)
         self.critter = critter  # a small animal on the move ("land" or "water", src/critters.py); None once caught
         self.heading: Optional[np.ndarray] = None  # the way a small animal goes (flat to the ground)
         self.key: Optional[int] = None  # a small animal's own number: the page glides it by it
@@ -54,7 +57,8 @@ class Food:
         """What it is, for a species' diet: a small animal on the move (crickets, plankton), a corpse (meat; a caught
         small animal too), fruit, algae, or grass."""
         return {"land": "crickets", "water": "plankton"}.get(self.critter or "") or (
-            "meat" if self.meat else "fruit" if self.fruit else "algae" if self.algae else "grass")
+            "meat" if self.meat else "fruit" if self.fruit else "algae" if self.algae else "treetop" if self.treetop
+            else "seeds" if self.seed else "grass")
 
     @property
     def left(self) -> float:

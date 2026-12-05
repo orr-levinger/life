@@ -243,6 +243,26 @@ class TestSaves(unittest.TestCase):
         self.assertEqual((loaded.helps["critters"], loaded_world.helps["critters"]), (1.3, 1.3))
         self.assertEqual((old.helps["critters"], old_world.helps["critters"]), (1.0, 1.0))
 
+    def test_a_save_keeps_the_new_foods(self):  # treetop fruit and seeds (2026-12-05)
+        from src.food import Food
+        world = make_world(seed=2)
+        world.foods += [Food(at(3, 3), -1, 9.0, treetop=True), Food(at(4, 4), -1, 9.0, seed=True)]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "step.npz"
+            save_world(path, world, Dial(), {})
+            kept, _, _ = load_world(path, learner_seed=0)
+            with np.load(path) as data:
+                arrays = {name: data[name] for name in data.files}
+            about = json.loads(str(arrays["about"]))
+            for saved in about["foods"]:  # a save of before them
+                saved.pop("treetop")
+                saved.pop("seed")
+            arrays["about"] = np.array(json.dumps(about))
+            np.savez_compressed(path, **arrays)
+            old, _, _ = load_world(path, learner_seed=0)
+        self.assertEqual(sorted(f.kind for f in kept.foods)[-2:], ["seeds", "treetop"])
+        self.assertEqual({f.kind for f in old.foods}, {"grass"})
+
     def test_a_save_of_another_format_is_refused(self):
         world = make_world()
         with tempfile.TemporaryDirectory() as tmp:

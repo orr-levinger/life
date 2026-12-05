@@ -1703,6 +1703,30 @@ class TestPageAddress(unittest.TestCase):
                 server.close()
 
 
+class TestTheNewFoodsShow(unittest.TestCase):
+    """Treetop fruit and seeds (2026-12-05): in the picture, drawn on the planet, named in a species' diet."""
+    PAGE = (Path(__file__).resolve().parent.parent / "src" / "viewer.html").read_text(encoding="utf-8")
+    PLANET = (Path(__file__).resolve().parent.parent / "src" / "static" / "planet.js").read_text(encoding="utf-8")
+
+    def test_the_picture_carries_them(self):
+        from src.evolve import world_view
+        from src.food import Food
+        from tests.helpers import at, make_world
+        w = make_world()
+        w.foods += [Food(at(3, 3), -1, 9.0, treetop=True), Food(at(4, 4), -1, 9.0, seed=True)]
+        foods = world_view(w)["foods"]
+        self.assertEqual([(f["treetop"], f["seed"]) for f in foods], [(True, False), (False, True)])
+
+    def test_the_planet_draws_them_and_the_diet_names_them(self):
+        kinds = self.PLANET.split("const FOOD_KINDS = {", 1)[1].split("};", 1)[0]
+        for kind in ("treetop:", "seed:"):
+            self.assertIn(kind, kinds)
+        self.assertIn('f.treetop ? "treetop"', self.PLANET)
+        ring = self.PAGE.split("const kinds = [[\"grass\"", 1)[1].split("];", 1)[0]
+        for kind in ('"treetop"', '"seeds"'):
+            self.assertIn(kind, ring)
+
+
 class TestTypesFromTheServer(unittest.TestCase):
     """The owner, 2026-12-05: one rule for the types, worked out by the server (src/groups.py); the page reads them."""
     PAGE = (Path(__file__).resolve().parent.parent / "src" / "viewer.html").read_text(encoding="utf-8")

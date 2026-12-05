@@ -8,7 +8,7 @@ from src.groups import groups
 from src.scoreboard import Scoreboard
 from tests.helpers import add, at, make_world
 
-KINDS = ("grass", "fruit", "algae", "crickets", "plankton", "meat")
+KINDS = ("grass", "fruit", "algae", "treetop", "seeds", "crickets", "plankton", "meat")
 
 
 def piece(w, x, **kind):
@@ -27,7 +27,8 @@ class TestTheDietCounted(unittest.TestCase):
 
     def test_each_kind_by_species(self):
         w, a, b = self.world()
-        foods = {"grass": {}, "fruit": {"fruit": True}, "algae": {"algae": True}, "crickets": {"meat": True, "critter": "land"},
+        foods = {"grass": {}, "fruit": {"fruit": True}, "algae": {"algae": True}, "treetop": {"treetop": True},
+                 "seeds": {"seed": True}, "crickets": {"meat": True, "critter": "land"},
                  "plankton": {"meat": True, "critter": "water"}, "meat": {"meat": True}}
         for kind, flags in foods.items():
             f = piece(w, 10, **flags)
@@ -37,7 +38,8 @@ class TestTheDietCounted(unittest.TestCase):
         g.p = b.p.copy()
         b.apply_action(("EAT", g), w)
         b.apply_action(("EAT", g), w)
-        self.assertEqual({k: w.bites_by[(1, k)] for k in KINDS}, {k: 1 for k in KINDS})
+        self.assertEqual({k: w.bites_by[(1, k)] for k in KINDS}, {**{k: 1 for k in KINDS}, "treetop": 0})  # a small body
+        # never reaches treetop fruit (2026-12-05): no bite
         self.assertEqual(w.bites_by[(2, "grass")], 2)
 
     def test_a_caught_cricket_is_then_meat(self):

@@ -142,7 +142,7 @@ def world_view(world: World, follow: Optional[int] = None) -> Dict[str, Any]:
         "smallest": world.rules["gene.size.low"] * world.rules["body_radius"],  # the smallest creature's radius
         "creatures": [_creature_view(c, world) for c in world.creatures],
         "foods": [{"p": [round(float(v), 6) for v in f.p], "radius": round(f.radius, 3), "fruit": f.fruit, "meat": f.meat,
-                   "algae": f.algae, "critter": f.critter, "key": f.key,
+                   "algae": f.algae, "treetop": f.treetop, "seed": f.seed, "critter": f.critter, "key": f.key,
                    "heading": None if f.heading is None else [round(float(v), 3) for v in f.heading],
                    "left": round(f.left, 3)}  # the share of it not yet eaten: drawn smaller as it goes
                   for f in world.foods],
@@ -375,13 +375,15 @@ def _run_in(args: argparse.Namespace, reporter: Reporter, started: float, source
                    step=world.step_count, seed=args.seed, animals=args.kind, alive=len(world.creatures))
     board = Scoreboard()
     if source is not None:
-        board.start_at(world)  # a new world's first row counts its first creatures as newcomers; a resumed one's does not
+        board.start_at(world, extra.get("spread_ledger", []))  # a new world's first row counts its first creatures as
+        # newcomers, a resumed one's does not; a save of before 2026-12-05 kept no Spread rows: it counts from here
     exam: Optional[ExamResult] = None
     saved = set()
 
     def save() -> None:
         save_world(save_path(out, world.step_count), world, dial,
-                   {"seed": args.seed, "kind": args.kind, "exam_rng": random_state(exam_rng)})
+                   {"seed": args.seed, "kind": args.kind, "exam_rng": random_state(exam_rng),
+                    "spread_ledger": board.ledger_state()})
         saved.add(world.step_count)
     since_review: List[Dict[str, Value]] = []  # the rows since Auto's last look (their newcomers)
     recent = deque(maxlen=400)  # the latest rows; Auto measures its rates over the rules' last steps of them

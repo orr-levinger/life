@@ -9,6 +9,8 @@ import numpy as np
 
 from .brain import N_SENSES
 from .creature import FIRST_SEEN, SEEN_GENES, Creature, alike, genes_seen, genes_table, kin_genes, similarity  # noqa: F401 (genes_seen: the tests')
+from .groups import size_class
+from .rules import gene_limits
 from .sphere import arc, bearing, neighbours
 
 if TYPE_CHECKING:
@@ -68,6 +70,11 @@ def sense_all(world: Any, creatures: Optional[Sequence[Creature]] = None) -> Lis
         food_p = np.stack([f.p for f in foods])
         radii = np.array([f.radius for f in foods])
         fi, fj, fd = me.pairs(food_p, np.maximum(me.reach, me.radius + radii.max()))  # what it sees or stands on
+        sizes = np.array([size_class(c.size, gene_limits(world.rules, "size")) for c in creatures])
+        high = np.array([f.treetop for f in foods], dtype=bool)
+        low = np.array([f.seed for f in foods], dtype=bool)
+        kept = ~((high[fj] & (sizes[fi] != "large")) | (low[fj] & (sizes[fi] != "small")))  # out of its reach: not
+        fi, fj, fd = fi[kept], fj[kept], fd[kept]  # noticed (treetop fruit, seeds: Creature.reaches)
         food_edge = fd - radii[fj]  # distance to each food's edge
         seen_f = (fd <= me.reach[fi]) & me.cone(fi, food_p[fj], fd)
         look = np.nonzero(seen_f)[0]

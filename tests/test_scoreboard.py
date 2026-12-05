@@ -150,6 +150,7 @@ class TestScoreboard(unittest.TestCase):
             "share_carnivore", "share_herbivore", "share_omnivore", "share_sea_animal", "share_land_animal",
             "share_amphibious", "share_small", "share_medium", "share_large", "share_armoured", "share_camouflaged",
             "share_fast_runner",  # each type's share of the creatures (2026-12-05)
+            "treetop", "seeds",  # the new foods' pieces (2026-12-05)
         ))
         w, me = food_world()
         me.generation = 4
@@ -308,6 +309,18 @@ class TestEveryKnob(unittest.TestCase):  # the owner, 2026-11-28: "why no chatrs
         self.assertEqual((row["max_critters"], row["max_plankton"]), (120.0, 80.0))
         self.assertEqual(BEFORE_SMALL_ANIMALS, BEFORE_HELPS[:-21])  # a scoreboard of before: read with them empty
         self.assertIn(BEFORE_SMALL_ANIMALS, OLDER_LAYOUTS)
+
+    def test_a_resumed_board_keeps_the_spreads_last_steps(self):  # 2026-12-05: Spread forgot the steps before a save
+        w = make_world()
+        add(w, 10, 10)
+        board = Scoreboard()
+        board.row(w, None, False)
+        w.step_count, w.births = 500, 3
+        kept = board.ledger_state()
+        again = Scoreboard()
+        again.start_at(w, kept)
+        self.assertEqual(again.ledger_state()[:len(kept)], kept)  # the old rows, then this one
+        self.assertEqual(again._past(w), board._past(w))
 
     def test_each_help_and_each_types_share_is_recorded(self):  # the owner, 2026-12-05: help by type
         from src.dial import LEVERS

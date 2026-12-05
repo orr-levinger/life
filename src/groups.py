@@ -26,15 +26,18 @@ def _side(one: float, other: float, first: str, second: str, between: str) -> st
     return between
 
 
+def size_class(size: float, size_range: Tuple[float, float]) -> str:
+    """Small, medium or large: the thirds of its world's size range."""
+    low, high = size_range
+    third = (high - low) / 3.0
+    return "small" if size < low + third else "medium" if size < low + 2 * third else "large"
+
+
 def groups(genes: Mapping[str, Any], size_range: Tuple[float, float]) -> Dict[str, Any]:
     """The types of a creature or a typical member, from its genes (a gene it lacks counts as 0; no size: no size
     group) and its world's size range."""
     gene = lambda name: float(genes.get(name) or 0.0)
-    low, high = size_range
-    third = (high - low) / 3.0
-    size: Optional[str] = None
-    if genes.get("size") is not None:
-        size = "small" if gene("size") < low + third else "medium" if gene("size") < low + 2 * third else "large"
+    size: Optional[str] = size_class(gene("size"), size_range) if genes.get("size") is not None else None
     defences = [word for name, word in DEFENCES if gene(name) >= ABILITY_AT]
     return {
         "diet": _side(gene("meat_gut"), gene("grass_gut"), "carnivore", "herbivore", "omnivore"),

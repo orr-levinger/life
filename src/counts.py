@@ -13,8 +13,9 @@ def food_counts(world: World) -> Dict[str, int]:
     """The pieces of each food in the world: grass never counts a small animal (alive or caught); meat is the corpses
     (a small animal on the move is meat too, src/critters.py, but counted as its own kind)."""
     foods = world.foods
-    return {"grass": sum(not (f.fruit or f.meat or f.algae) and f.critter is None and f.key is None for f in foods),
+    return {"grass": sum(f.kind == "grass" and f.key is None for f in foods),
             "algae": sum(f.algae for f in foods), "fruit": sum(f.fruit for f in foods),
+            "treetop": sum(f.treetop for f in foods), "seeds": sum(f.seed for f in foods),
             "meat": sum(f.meat and f.critter is None for f in foods),
             "crickets": sum(f.critter == "land" for f in foods), "plankton": sum(f.critter == "water" for f in foods)}
 

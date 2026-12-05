@@ -135,6 +135,11 @@ class World:
         """Fruit or algae pieces at most at once: fruit at most × that kind's help."""
         return int(self.settings.max_fruit * self.helps[lever])
 
+    def share_cap(self, lever: str) -> int:
+        """Treetop fruit or seeds at most at once: their share of fruit at most × their help."""
+        share = self.rules["treetop_share" if lever == "treetop" else "seed_share"]
+        return int(self.settings.max_fruit * share * self.helps[lever])
+
     def food_energy(self, lever: str, energy: float) -> float:
         """A new plant's energy (drawn from energy per food) × its kind's help."""
         return energy * self.helps[lever]
@@ -324,13 +329,16 @@ class World:
         fruit = sum(f.fruit for f in self.foods)  # fruit has its own room (the max_fruit knob); the rest share max_food
         small = sum(f.critter is not None for f in self.foods)  # the small animals have their own rooms (src/critters.py)
         algae = sum(f.algae for f in self.foods)  # algae has a room of the same size, its own
+        treetop = sum(f.treetop for f in self.foods)  # treetop fruit and seeds: their own rooms (2026-12-05)
+        seeds = sum(f.seed for f in self.foods)
         for _ in range(whole + extra):
             p = self._in_the_light(lambda: self._land_spot() if ponds else random_point(self.food_rng))
             energy = self.food_energy("grass", self.food_rng.uniform(*self.settings.food_energy))
             wet = ponds and self.food_rng.random() < self.rules["pond_food_share"]  # some grows in a pond
             if wet:
                 p = self._in_the_light(lambda: self.terrain.pond_spot(self.food_rng))
-            if len(self.foods) - fruit - algae - small >= int(self.settings.max_food) or not self.grass_room(p):
+            if (len(self.foods) - fruit - algae - small - treetop - seeds >= int(self.settings.max_food)
+                    or not self.grass_room(p)):
                 continue
             food = Food(p, remaining_duration=-1, energy=energy)
             if self._fits(food, crowd, wet):
@@ -368,10 +376,47 @@ class World:
                 self.foods_created_this_step.add(id(grown))
                 crowd = self._joined(crowd, grown)
                 algae += 1
+        crowns = self._joined_all([f for f in self.foods if f.treetop])  # treetop fruit hangs in the crowns: it
+        # crowds only itself, never the food on the ground
+        for tree in self.terrain.trees:  # each tree's crown bears treetop fruit now and then, like fruit (2026-12-05)
+            if self.food_rng.random() >= self.settings.fruit_rate * self._light(np.array(tree.p)):
+                continue
+            angle, away = self.food_rng.uniform(0.0, 2.0 * math.pi), self.food_rng.uniform(0.0, tree.canopy)
+            trunk = np.array(tree.p)
+            e1, e2 = local_frame(trunk)
+            p = exp_map(trunk, e1, e2, away * math.cos(angle), away * math.sin(angle), self.radius)
+            high = Food(p, remaining_duration=-1,
+                        energy=self.food_energy("treetop", self.food_rng.uniform(*self.settings.food_energy)), treetop=True)
+            if treetop < self.share_cap("treetop") and self._fits(high, crowns):
+                self.foods.append(high)
+                self.food_grown += high.energy
+                self.foods_created_this_step.add(id(high))
+                crowns = self._joined(crowns, high)
+                treetop += 1
+        for rock in self.terrain.obstacles:  # each rock grows seeds in the cracks beside it, at the fruit rate (2026-12-05)
+            if rock.kind != "rock":
+                continue
+            middle, radius = rock.caps[self.food_rng.randrange(len(rock.caps))]
+            middle = np.array(middle)
+            if self.food_rng.random() >= self.settings.fruit_rate * self._light(middle):
+                continue
+            angle = self.food_rng.uniform(0.0, 2.0 * math.pi)
+            away = radius + self.rules["seed_gap"]
+            e1, e2 = local_frame(middle)
+            p = exp_map(middle, e1, e2, away * math.cos(angle), away * math.sin(angle), self.radius)
+            grown = Food(p, remaining_duration=-1,
+                         energy=self.food_energy("seeds", self.food_rng.uniform(*self.settings.food_energy)), seed=True)
+            if (seeds < self.share_cap("seeds") and not self.terrain.in_pond(p)
+                    and not self.terrain.blocked(p, grown.radius) and self._fits(grown, crowd)):
+                self.foods.append(grown)
+                self.food_grown += grown.energy
+                self.foods_created_this_step.add(id(grown))
+                crowd = self._joined(crowd, grown)
+                seeds += 1
     def grass_room(self, p: np.ndarray) -> bool:
         """Room for one more grass piece at `p`: fewer than `grass_per_patch` grass pieces lie within `patch` of it
         (the owner, 2026-11-28: grass by the patch, so grass nobody reaches never stops it growing where they graze)."""
-        grass = [f.p for f in self.foods if not (f.fruit or f.meat or f.algae)]
+        grass = [f.p for f in self.foods if f.kind == "grass"]
         if not grass:
             return True
         chord = np.linalg.norm(np.array(grass) - p, axis=1)
@@ -428,7 +473,11 @@ class World:
 
     def _crowd(self) -> Tuple[np.ndarray, np.ndarray]:
         """Where every food (and, in a living world, every creature) is and how big: gathered once a step for new food."""
-        there = list(self.foods) + (list(self.creatures) if self.evolving else [])
+        return self._joined_all(list(self.foods) + (list(self.creatures) if self.evolving else []))
+
+    @staticmethod
+    def _joined_all(there: List[Any]) -> Tuple[np.ndarray, np.ndarray]:
+        """Where each of `there` is, and how big."""
         if not there:
             return np.zeros((0, 3)), np.zeros(0)
         return np.stack([n.p for n in there]), np.array([n.radius for n in there])

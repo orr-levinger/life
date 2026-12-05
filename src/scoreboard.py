@@ -39,8 +39,9 @@ ROW_KEYS = (
     "death_age_low", "death_age_high",
     "hardness", "spread", "survival", "performance",
     *(f"help_{lever}" for lever in LEVERS), *("share_" + kind.replace(" ", "_") for kind in TYPES),
+    "treetop", "seeds",  # the new foods' pieces (2026-12-05)
 )
-BEFORE_HELPS = ROW_KEYS[:-(len(LEVERS) + len(TYPES))]  # the columns of scoreboards written before Auto's help by type
+BEFORE_HELPS = ROW_KEYS[:-(len(LEVERS) + len(TYPES) + 2)]  # the columns of scoreboards written before Auto's help by type
 # (2026-12-05)
 BEFORE_PERFORMANCE = BEFORE_HELPS[:-4]  # the columns of scoreboards written before Performance (2026-11-29)
 BEFORE_HISTORY_GROUPS = BEFORE_PERFORMANCE[:-12]  # the columns of scoreboards written before History charted the world's counts
@@ -60,7 +61,7 @@ DEATH_CAUSES = ("hunger", "attack", "age")
 Value = Union[int, float, None]
 
 
-FOOD_KINDS = ("grass", "fruit", "algae", "crickets", "plankton", "meat")  # a species' diet (src/food.py Food.kind)
+FOOD_KINDS = ("grass", "fruit", "algae", "treetop", "seeds", "crickets", "plankton", "meat")  # a species' diet (src/food.py Food.kind)
 SPREAD_STEPS = 1000  # Spread and Survival count the births and deaths of this many last steps
 
 
@@ -129,8 +130,16 @@ class Scoreboard:
         self.species_now: Dict[int, Dict] = {}  # each living species' numbers at the last row (its own history)
         self._bites_seen: Dict[tuple, int] = {}
 
-    def start_at(self, world: World) -> None:
-        """The first window starts at the world's step now (a resumed world's counters do not start at zero)."""
+    def ledger_state(self) -> List[list]:
+        """The spread's last rows, for a save: [step, births, deaths, {species: [births, deaths]}] each."""
+        return [[step, births, deaths, {str(n): list(v) for n, v in kinds.items()}]
+                for step, births, deaths, kinds in self._ledger]
+
+    def start_at(self, world: World, ledger: List[list]) -> None:
+        """The first window starts at the world's step now (a resumed world's counters do not start at zero), with
+        the spread's last rows the save kept (2026-12-05: a resumed world counts the same Spread as before its save)."""
+        self._ledger = deque((step, births, deaths, {int(n): tuple(v) for n, v in kinds.items()})
+                             for step, births, deaths, kinds in ledger)
         self._seen = {"bites": world.total_bites, "steps": world.creature_steps, "births": world.births,
                       "newcomers": world.newcomers, "earned": world.energy_earned, "spent": world.energy_spent}
         self._deaths_seen = {cause: world.deaths[cause] for cause in DEATH_CAUSES}
@@ -296,6 +305,7 @@ class Scoreboard:
             **{"share_" + kind.replace(" ", "_"): share
                for kind, share in shares_of(world.creatures, gene_limits(world.rules, "size")).items()},
         }
+        row = {key: row[key] for key in ROW_KEYS}  # in the columns' order (the new foods' counts are at the end)
         self._last_step = world.step_count
         self._food_seen = world.food_grown
         self._note(world)

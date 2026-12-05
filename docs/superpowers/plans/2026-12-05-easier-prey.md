@@ -80,8 +80,9 @@ make critters start running later"; "Reduce from 0.25 to 0.2 and from 0.15 to 0.
   `python -m scripts.record_same_world`, then `python -m unittest tests.test_same_world` gives `OK`; commit "The fixed
   world recorded with easier prey" (`tests/data/same_world/recording.npz` and this plan).
   Done: "recorded 122 arrays"; `Ran 1 test ... OK`.
-- [ ] **Step 2: push, after the owner's yes.** `HEAD:evolve-from-scratch` and `HEAD:master`, each after
+- [x] **Step 2: push, after the owner's yes.** `HEAD:evolve-from-scratch` and `HEAD:master`, each after
   `git merge-base --is-ancestor origin/<branch> HEAD`.
+  Done 2026-12-05: pushed on the owner's "Ok" (re-record, then push).
 
 ## Must be completed to mark this as done
 

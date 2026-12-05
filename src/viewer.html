@@ -372,7 +372,8 @@ const SERIES_COLOURS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"];  // a chart
 const W = 520, H = 250, M = { l: 56, r: 108, t: 10, b: 30 };  // left: room for "0.00020"
 const PENDING_FOR = 20000;  // ms a value moved by hand is shown before the world's own row must confirm it
 let data = [], lastChange = 0, signature = "", picked = null, KNOBS = [], COSTS = [], startMode = "auto";
-let view = { "#history": "history", "#rules": "rules", "#species": "species", "#make": "make" }[location.hash] || "live";
+let wantedAddress = readAddress(location.hash);  // an address opened: where the page goes back to, once (goToAddress)
+let view = wantedAddress.page, codeVersion = "";  // the page shown; the commit the page server runs (/version)
 const cards = new Map();  // a running world's controls, kept between polls so a drag is never interrupted
 
 const colorOf = (kind) => {
@@ -1340,6 +1341,7 @@ async function jumpIn(run) {
   const speed = Number(document.getElementById("watch-speed").value);
   await send("/control", { run: run.name, watch: true, watch_speed: speed });
   watching = { name: run.name, kind: run.kind, timers: [] };
+  writeAddress();
   document.getElementById("watch-title").innerHTML = `${swatch(run.kind)}Inside ${run.kind} · seed ${run.seed}`;
   document.getElementById("watch-where").textContent = "waiting for the first picture…";
   document.getElementById("watch").hidden = false;
@@ -1355,6 +1357,7 @@ async function jumpOut() {
   const name = watching.name;
   watching.timers.forEach(clearInterval);
   watching = null;
+  writeAddress();
   document.getElementById("watch").hidden = true;
   await send("/control", { run: name, watch: false }).catch(() => {});  // a world already ended needs no telling
 }
@@ -1370,6 +1373,11 @@ async function fetchView() {
   watching.prev = watching.cur;
   watching.cur = picture;
   watching.curAt = now;
+  if (followWanted) {  // an opened address: its creature followed, with its view, if it is still alive
+    const c = picture.creatures.find((x) => x.id === followWanted.id), eyes = followWanted.eyes;
+    followWanted = null;
+    if (c) { follow(c.id, creatureName(c)); setView(eyes); }
+  }
   document.getElementById("watch-where").textContent =
     `step ${picture.step.toLocaleString()} · ${picture.creatures.length} alive · ` +  // what lies on the ground, apart
     `${picture.foods.filter((f) => !f.fruit && !f.meat && !f.algae).length} grass · ${picture.foods.filter((f) => f.fruit).length} fruit · ` +
@@ -1449,6 +1457,7 @@ function follow(id, name) {
   document.getElementById("follow-note").hidden = id === null;
   if (id !== null) { document.getElementById("follow-who").textContent = name; if (camera.zoom < ZOOMS.follow) zoomBy(ZOOMS.follow / camera.zoom); }
   showFollowedSpecies();
+  writeAddress();
 }
 
 // The follow bar's species (the owner, 2026-12-04: "I have no idea what species is it or what family it is"): the
@@ -1477,6 +1486,7 @@ async function showFollowedSpecies() {
 
 function setView(which) {  // a followed creature from above, from its own eyes, or as its brain sees: its pixels
   camera.view = which;
+  writeAddress();
   if (window.Planet) Planet.view(which);
   const planet = document.getElementById("watch-planet"), pixels = document.getElementById("pixel-view");
   pixels.style.height = `${planet.clientHeight || 480}px`;
@@ -1793,7 +1803,7 @@ function historyRow(run, best) {
     <div class="num">${s.alive === null ? "-" : tipped("end", `${s.alive} · ${s.fed} %`, s, run, tone(false, s.alive < 30 || s.fed < 35))}</div>
     <div>${tipped("mode", run.mode === "manual" ? "Manual" : "Auto", s, run)}</div>
     <div class="num">${tipped("saves", run.saves, s, run)}</div>`;
-  row.addEventListener("click", () => { picked = run.name; render(); });
+  row.addEventListener("click", () => { picked = run.name; render(); writeAddress(); });
   return row;
 }
 
@@ -2034,6 +2044,7 @@ async function drawRules() {
 }
 
 function render() {
+  writeAddress();
   for (const name of ["live", "history", "rules", "species", "make"]) document.getElementById(`tab-${name}`).classList.toggle("on", view === name);
   const live = view === "live", rulesView = view === "rules", speciesView = view === "species", makeView = view === "make";
   document.getElementById("rules-page").hidden = !rulesView;
@@ -2125,7 +2136,53 @@ function archivedBox() {
 
 function show(next) {
   view = next;
-  history.replaceState(null, "", next === "live" ? "#" : `#${next}`);
+  render();
+}
+
+// The page's address says where you are (the owner, 2026-12-05: "Add to the url on each page what we are in"; "what
+// version I'm in ... what world ID"): the page, the code's commit, its world and what is open in it. One function
+// builds it, one reads it; opening one brings the page back there.
+function pageAddress(where) {
+  const parts = ["v", "world", "follow", "eyes", "species", "creature"]
+    .filter((key) => where[key] !== undefined && where[key] !== null && where[key] !== "")
+    .map((key) => `${key}=${encodeURIComponent(where[key])}`);
+  return `#${where.page}${parts.length ? `?${parts.join("&")}` : ""}`;
+}
+
+function readAddress(hash) {  // "", "#" and an address of before ("#history") read too
+  const [page, query] = hash.replace(/^#/, "").split("?");
+  const where = { page: ["history", "rules", "species", "make"].includes(page) ? page : "live" };
+  for (const pair of (query || "").split("&")) {
+    const [key, value] = pair.split("=");
+    if (["v", "world", "follow", "eyes", "species", "creature"].includes(key) && value !== undefined) where[key] = decodeURIComponent(value);
+  }
+  return where;
+}
+
+function addressNow() {  // where the page is now
+  const running = data.find((r) => r.status === "running");
+  const world = { live: watching && watching.name, history: picked, rules: running ? running.name : "next",
+                  species: speciesRun && speciesRun.name, make: made && made.run }[view];
+  const where = { page: view, v: codeVersion, world };
+  if (view === "live" && watching && camera.follow !== null) Object.assign(where, { follow: camera.follow, eyes: camera.view });
+  if (view === "species" && speciesPicked !== null) Object.assign(where, { species: speciesPicked, creature: creaturePicked });
+  return where;
+}
+
+function writeAddress() {
+  history.replaceState(null, "", pageAddress(addressNow()));
+}
+
+let followWanted = null;  // {id, eyes}: the creature an opened address follows, once the world's first picture comes
+
+async function goToAddress(where) {  // once, after the first /data: its world and what is open in it (gone: skipped)
+  const run = where.world && data.find((r) => r.name === where.world);
+  if (run && where.page === "history") picked = run.name;
+  if (run && where.page === "species") speciesWanted = { run: run.name, id: Number(where.species), creature: Number(where.creature) };
+  if (run && where.page === "live" && run.status === "running") {
+    if (where.follow) followWanted = { id: Number(where.follow), eyes: where.eyes || "above" };
+    await jumpIn(run);
+  }
   render();
 }
 document.getElementById("tab-live").addEventListener("click", () => show("live"));
@@ -2176,6 +2233,7 @@ async function drawMake() {
     ...gone.map((s) => `<option value="${s.id}">${names.get(s.id)} (extinct)</option>`)].join("")
     || "<option value=\"\">no species yet: the middle of each gene</option>";
   made = { run: run.name, limit, genes: {}, layers: 1, neurons: [] };
+  writeAddress();
   from.onchange = () => {
     const s = book.species.find((x) => x.id === Number(from.value)), brain = document.getElementById("make-brain");
     for (const option of brain.options) option.disabled = !!(s && s.ended !== null) && option.value !== "new";  // its brains died
@@ -2505,10 +2563,11 @@ async function worldRanges(name) {
   return { run: name, size: high ? high.value : null, ranges };
 }
 
-let speciesWanted = null;  // { run, id }: the species the Live follow bar asked to open
+let speciesWanted = null;  // { run, id, creature }: the species (and creature) the follow bar or an opened address asked for
 
 async function drawSpecies() {
-  const wanted = speciesWanted && data.find((r) => r.name === speciesWanted.run);
+  const asked = speciesWanted;  // kept: another drawing may end first and clear the request
+  const wanted = asked && data.find((r) => r.name === asked.run);
   const run = wanted || data.find((r) => r.status === "running") || data.find((r) => r.name === picked) || data[0];
   const tree = document.getElementById("species-tree");
   if (!run) { tree.textContent = "No world yet."; return; }
@@ -2581,10 +2640,12 @@ async function drawSpecies() {
   drawSpeciesFind();
   fadeSpecies();
   drawSpeciesList(all, byId);
-  if (wanted && byId.has(speciesWanted.id)) speciesCard(speciesWanted.id);
-  else if (speciesPicked !== null && byId.has(speciesPicked)) speciesCard(speciesPicked);
+  if (wanted && byId.has(asked.id)) {
+    speciesCard(asked.id);
+    if (aliveNow.some((c) => c.id === asked.creature)) creaturePicked = asked.creature;  // an opened address's
+  } else if (speciesPicked !== null && byId.has(speciesPicked)) speciesCard(speciesPicked);
   if (wanted) document.getElementById("species-card").scrollIntoView({ block: "start" });
-  speciesWanted = null;
+  if (speciesWanted === asked) speciesWanted = null;
   drawCreatures();
 }
 
@@ -2993,6 +3054,7 @@ function speciesCard(id) {
   const fresh = speciesPicked !== id;
   speciesPicked = id;
   if (fresh) creaturePicked = null;
+  writeAddress();
   const s = speciesBook.species.find((x) => x.id === id), card = document.getElementById("species-card");
   if (!s) return;
   const g = s.now || {}, b = biology(g, speciesRanges()), f = s.facts || {}, d = s.deaths || {}, n = (v, k = 2) => (v === null || v === undefined ? "-" : Number(v).toFixed(k));
@@ -3094,6 +3156,7 @@ function drawCreatures() {
 function creatureDrawer(id) {
   const fresh = creaturePicked !== id, drawer = document.getElementById("sp-drawer");
   creaturePicked = id;
+  writeAddress();
   const c = aliveNow.find((x) => x.id === id);
   document.querySelectorAll("#sp-creatures tr[data-id]").forEach((tr) => tr.classList.toggle("picked", Number(tr.dataset.id) === id));
   if (!c) {  // it died since: its last numbers stay, marked
@@ -3186,8 +3249,11 @@ async function poll() {
 
 (async () => {
   try { ({ knobs: KNOBS, costs: COSTS } = await (await fetch("/knobs")).json()); } catch (error) { KNOBS = []; COSTS = []; }
+  try { codeVersion = (await (await fetch("/version")).json()).commit; } catch (error) { codeVersion = ""; }
   render();
   await poll();
+  await goToAddress(wantedAddress);
+  wantedAddress = null;
   setInterval(poll, 2000);
   loadArchived();  // whether this server keeps worlds in S3 (Archive, Archived)
 })();

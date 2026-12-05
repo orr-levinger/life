@@ -1632,5 +1632,59 @@ class TestCostSlidersFollowTheWorld(unittest.TestCase):
         self.assertIn("slider.max", update)
 
 
+class TestPageAddress(unittest.TestCase):
+    """The owner, 2026-12-05: "Add to the url on each page what we are in"; "make the URL much more detailed ... what
+    version I'm in ... what world ID"."""
+    PAGE = TestFollowInLiveFromSpecies.PAGE
+
+    def function(self, name):
+        return self.PAGE.split(f"function {name}(", 1)[1].split("\n}\n", 1)[0]
+
+    def test_the_address_says_where_you_are(self):
+        world = "20261204-174321-1-learning"
+        cases = [
+            {"page": "live", "v": "f96060b", "world": world, "follow": "80", "eyes": "eyes"},
+            {"page": "species", "v": "f96060b", "world": world, "species": "4", "creature": "12"},
+            {"page": "rules", "v": "f96060b", "world": "next"},
+            {"page": "history", "v": "f96060b", "world": world},
+            {"page": "live", "v": "f96060b"},
+            {"page": "species", "v": "f96060b", "world": "a b&c"},
+        ]
+        code = "\n".join(f"function {name}(" + self.function(name) + "\n}" for name in ("pageAddress", "readAddress"))
+        code += (f"\nconst cases = {json.dumps(cases)};"
+                 "\nconsole.log(JSON.stringify({made: cases.map(pageAddress), back: cases.map((c) => readAddress(pageAddress(c))),"
+                 " old: ['', '#', '#history'].map(readAddress)}));")
+        out = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        result = json.loads(out.stdout)
+        self.assertEqual(result["made"][0], f"#live?v=f96060b&world={world}&follow=80&eyes=eyes")
+        self.assertEqual(result["made"][1], f"#species?v=f96060b&world={world}&species=4&creature=12")
+        self.assertEqual(result["made"][2], "#rules?v=f96060b&world=next")
+        self.assertEqual(result["made"][3], f"#history?v=f96060b&world={world}")
+        self.assertEqual(result["made"][4], "#live?v=f96060b")  # an empty part left out
+        self.assertEqual(result["back"], cases)
+        self.assertEqual(result["old"], [{"page": "live"}, {"page": "live"}, {"page": "history"}])  # an address of before
+
+    def test_every_change_writes_the_address(self):
+        for name in ("render", "follow", "speciesCard", "jumpIn"):
+            self.assertIn("writeAddress()", self.function(name), name)
+        row = self.PAGE.split('row.addEventListener("click", () => { picked = run.name;', 1)[1].split("});", 1)[0]
+        self.assertIn("writeAddress()", row)
+        self.assertNotIn("history.replaceState", self.function("show"))
+        # two drawings of the Species page overlap at load: each keeps the request it began with (2026-12-05, in the
+        # pane: the first cleared it while the second waited, "Cannot read properties of null (reading 'id')")
+        draw = self.function("drawSpecies")
+        self.assertEqual(draw.count("speciesWanted"), 3, draw[:200])  # read once, cleared only if still the same
+        self.assertEqual(self.PAGE.count("history.replaceState"), 1)  # one place writes it
+
+    def test_the_server_says_its_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            server = Server(Path(tmp))
+            try:
+                self.assertRegex(server.get("/version")["commit"], r"^[0-9a-f]{7,}$")
+            finally:
+                server.close()
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -10,6 +10,7 @@ writing requests accept JSON only, which another website cannot send to it.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import math
 import os
@@ -554,6 +555,20 @@ class Controls:
         return settings_from({**known, HUNTERS: bool(last["hunters"])}, START, ends=False)  # the world's own numbers
 
 
+@functools.lru_cache(maxsize=None)
+def code_version() -> str:
+    """The commit this page server's code is (its checkout's `git rev-parse --short HEAD`), read at the first ask
+    (the owner, 2026-12-05: the page's address says "what version I'm in"); "unknown" when git cannot say, said in
+    the log."""
+    try:
+        done = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=Path(__file__).resolve().parent,
+                              capture_output=True, text=True, timeout=10, check=True)
+        return done.stdout.strip()
+    except (OSError, subprocess.SubprocessError) as problem:
+        print(f"code version unknown: {problem}")
+        return "unknown"
+
+
 def make_server(folder: Path, port: int, launch: Launch = _launch,
                 uploader: Optional[Uploader] = None) -> ThreadingHTTPServer:
     controls = Controls(folder, launch, uploader)
@@ -564,6 +579,8 @@ def make_server(folder: Path, port: int, launch: Launch = _launch,
                 self._send(200, runs(folder, controls.in_s3))
             elif self.path.startswith("/knobs"):
                 self._send(200, knobs())
+            elif self.path.startswith("/version"):
+                self._send(200, {"commit": code_version()})
             elif urlparse(self.path).path == "/species":  # not /species_history
                 try:
                     self._raw(200, controls.species(parse_qs(urlparse(self.path).query).get("run", [None])[0]),

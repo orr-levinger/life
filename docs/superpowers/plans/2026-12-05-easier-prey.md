@@ -72,8 +72,14 @@ make critters start running later"; "Reduce from 0.25 to 0.2 and from 0.15 to 0.
 
 ### Task 2: all tests, pushed
 
-- [ ] **Step 1: all tests.** `python scripts/run_tests.py`. Files over its 300 s limit run alone, 4 at a time, said
+- [x] **Step 1: all tests.** `python scripts/run_tests.py`. Files over its 300 s limit run alone, 4 at a time, said
   plainly. Every file `ok`.
+  Done 2026-12-05: the run went over 300 s (27 files ok); the other 40 ran alone, 4 at a time: 39 ok
+  (`test_evolve_runs` 362 s alone), `test_same_world` FAIL (its fixed world has critters, now slower and running later).
+- [x] **Step 1a (added with the owner's "Ok", 2026-12-05): the fixed world recorded again.**
+  `python -m scripts.record_same_world`, then `python -m unittest tests.test_same_world` gives `OK`; commit "The fixed
+  world recorded with easier prey" (`tests/data/same_world/recording.npz` and this plan).
+  Done: "recorded 122 arrays"; `Ran 1 test ... OK`.
 - [ ] **Step 2: push, after the owner's yes.** `HEAD:evolve-from-scratch` and `HEAD:master`, each after
   `git merge-base --is-ancestor origin/<branch> HEAD`.
 
@@ -84,6 +90,6 @@ make critters start running later"; "Reduce from 0.25 to 0.2 and from 0.15 to 0.
 | 1 | The three rules, new worlds and old saves | `python -m unittest tests.test_costs tests.test_critters tests.test_saves` | `OK`, after the FAILs of Step 2 |
 | 2 | The owner's world gets them | Task 1 Step 4 | 0.00022-scale eyes, 0.2, 0.1, 3.0 |
 | 3 | A running world uses them | Task 1 Step 5 | `critter_flee` 3 listed; small-animal bites above 0 |
-| 4 | Nothing else broken | `python scripts/run_tests.py`, slow files alone | every file `ok` |
+| 4 | Nothing else broken | `python scripts/run_tests.py`, slow files alone; `tests.test_same_world` after Step 1a | every file `ok` |
 | 5 | Pushed (after the owner's yes) | `git log origin/master -1` | Task 1's commit |
 | 6 | Carnivores appear on the Mac | the owner watches ~50,000 steps | not checkable from here; said plainly |

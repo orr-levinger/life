@@ -14,6 +14,14 @@ class TestRules(unittest.TestCase):
             self.assertTrue(rule.low <= rule.start <= rule.high, rule.name)
         self.assertEqual(starting_rules(), {rule.name: rule.start for rule in RULES})
 
+    def test_the_help_by_type_rules(self):  # the owner, 2026-12-05
+        rules = starting_rules()
+        self.assertEqual((rules["help_below"], rules["help_step"], rules["help_most"]), (0.10, 0.02, 4.0))
+        self.assertEqual((rules["treetop_share"], rules["seed_share"]), (0.25, 0.25))
+        from src.rules import MEANS
+        for name in ("help_below", "help_step", "help_most", "treetop_share", "seed_share"):
+            self.assertIn(name, MEANS)
+
     def test_a_value_outside_its_range_is_refused(self):
         rules = starting_rules()
         self.assertIsNone(check(rules, "diet_bite", 0.3))

@@ -12,10 +12,31 @@ import math
 from dataclasses import asdict, dataclass, fields, replace
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
+from .groups import TYPES
 from .rules import COSTS, KNOB_ENDS, Rules, starting_rules
 from .settings import START, Settings
 
 TOLERANCE = 1e-9
+# Auto's help by type (the owner, 2026-12-05: "I want to create nudges for every type that we have in the game"): each
+# lever a help from 1 (none) to `help_most`: a food kind's multiplies how many there can be and a new one's energy; a
+# cost's divides that cost (src/world.py).
+LEVERS = ("grass", "fruit", "algae", "critters", "plankton", "treetop", "seeds", "armour", "stealth", "sprint")
+HALF = 0.5  # a type in between (omnivore, amphibious, medium) moves both sides' levers at half the step
+TYPE_LEVERS = {  # each type: its levers, each with its share of the step
+    "carnivore": {"critters": 1.0, "plankton": 1.0},
+    "herbivore": {"grass": 1.0, "fruit": 1.0, "algae": 1.0},
+    "omnivore": {"critters": HALF, "plankton": HALF, "grass": HALF, "fruit": HALF, "algae": HALF},
+    "land animal": {"grass": 1.0, "fruit": 1.0, "critters": 1.0},
+    "sea animal": {"algae": 1.0, "plankton": 1.0},
+    "amphibious": {"grass": HALF, "fruit": HALF, "critters": HALF, "algae": HALF, "plankton": HALF},
+    "large": {"treetop": 1.0},
+    "small": {"seeds": 1.0},
+    "medium": {"treetop": HALF, "seeds": HALF},
+    "armoured": {"armour": 1.0},
+    "camouflaged": {"stealth": 1.0},
+    "fast runner": {"sprint": 1.0},
+}
+assert set(TYPE_LEVERS) == set(TYPES) and all(set(v) <= set(LEVERS) for v in TYPE_LEVERS.values())
 
 
 @dataclass(frozen=True)
@@ -169,6 +190,7 @@ class Dial:
         self._hunters: Optional[bool] = None  # the owner's hunters switch, in Auto: Auto leaves hunters as set
         self.max_level = max_level
         self.rules: Rules = starting_rules()  # the world's rules (its target and when hunters come): the runner hands them
+        self.helps: Dict[str, float] = dict.fromkeys(LEVERS, 1.0)  # Auto's help by type: none yet
 
     @property
     def settings(self) -> Settings:
@@ -183,7 +205,7 @@ class Dial:
         """What a save keeps: the knobs, the nudges Auto can take back, and the top level."""
         return {"settings": settings_state(self._settings), "taken": [settings_state(s) for s, _ in self._taken],
                 "taken_costs": [costs for _, costs in self._taken], "max_level": self.max_level,
-                "hunters": self._hunters}
+                "hunters": self._hunters, "helps": dict(self.helps)}
 
     @staticmethod
     def from_state(state: Dict, rules: Optional[Mapping[str, float]] = None) -> "Dial":
@@ -191,6 +213,7 @@ class Dial:
         costs = state.get("taken_costs") or [{} for _ in state["taken"]]  # a save from before: no cost to take back
         dial._taken = [(settings_from_state(s, rules), c) for s, c in zip(state["taken"], costs)]
         dial._hunters = state["hunters"]
+        dial.helps = {**dial.helps, **state.get("helps", {})}  # a save of before the helps (2026-12-05): none yet
         return dial
 
     def set(self, settings: Settings) -> None:
@@ -213,6 +236,20 @@ class Dial:
         while made > wanted and self._easier() == "easier":
             made -= 1
         return made
+
+    def help(self, shares: Mapping[str, float]) -> None:
+        """One look's help by type (`shares`: each type's share of the creatures, src/groups.py): each lever rises by
+        `help_step` × its biggest push from a type under `help_below`, or, when none of its types is short, falls back
+        by `help_step`; always within 1 and `help_most`."""
+        step, most = self.rules["help_step"], self.rules["help_most"]
+        push = dict.fromkeys(LEVERS, 0.0)
+        for kind, levers in TYPE_LEVERS.items():
+            if shares[kind] < self.rules["help_below"]:
+                for lever, share in levers.items():
+                    push[lever] = max(push[lever], share)
+        for lever, by in push.items():
+            now = self.helps[lever] * (1.0 + step * by) if by else self.helps[lever] / (1.0 + step)
+            self.helps[lever] = min(max(now, 1.0), most)
 
     def turn_to(self, level: float) -> None:
         """Nudge harder until the difficulty is `level` (for a world that begins harder than the easy start)."""

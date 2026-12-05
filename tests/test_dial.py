@@ -330,5 +330,56 @@ class TestCostTops(unittest.TestCase):
         self.assertAlmostEqual(dial.rules["step_cost"], 0.153)
 
 
+class TestHelps(unittest.TestCase):
+    """The owner, 2026-12-05: "whenever a type is under 10%, we increase the nudge that can help it specifically"."""
+
+    def fine(self, **short):
+        """Every type at 0.5 (fine), but the ones given."""
+        from src.groups import TYPES
+        return {**{kind: 0.5 for kind in TYPES}, **short}
+
+    def test_a_short_type_raises_its_levers(self):
+        from src.dial import LEVERS
+        dial = Dial()
+        self.assertEqual(dial.helps, {lever: 1.0 for lever in LEVERS})
+        dial.help(self.fine(carnivore=0.0))
+        self.assertAlmostEqual(dial.helps["critters"], 1.02)
+        self.assertAlmostEqual(dial.helps["plankton"], 1.02)
+        self.assertEqual(dial.helps["grass"], 1.0)  # a fine type's lever never goes below 1
+        for _ in range(80):
+            dial.help(self.fine(carnivore=0.0))
+        self.assertAlmostEqual(dial.helps["critters"], RULES["help_most"])  # never past the most
+
+    def test_a_mixed_type_moves_half(self):
+        dial = Dial()
+        dial.help(self.fine(omnivore=0.0))
+        self.assertAlmostEqual(dial.helps["critters"], 1.01)
+        self.assertAlmostEqual(dial.helps["grass"], 1.01)
+
+    def test_a_shared_lever_rises_if_any_of_its_types_is_short(self):
+        dial = Dial()
+        dial.help(self.fine(**{"sea animal": 0.0}))  # plankton: the carnivores' and the sea animals'
+        self.assertAlmostEqual(dial.helps["plankton"], 1.02)
+        self.assertAlmostEqual(dial.helps["algae"], 1.02)
+        self.assertEqual(dial.helps["critters"], 1.0)
+
+    def test_a_recovered_type_lets_its_levers_fall_back(self):
+        dial = Dial()
+        dial.help(self.fine(carnivore=0.0))
+        dial.help(self.fine())
+        self.assertAlmostEqual(dial.helps["critters"], 1.0)
+        dial.help(self.fine())
+        self.assertEqual(dial.helps["critters"], 1.0)
+
+    def test_the_helps_are_saved(self):
+        dial = Dial()
+        dial.help(self.fine(large=0.0))
+        again = Dial.from_state(dial.state())
+        self.assertEqual(again.helps, dial.helps)
+        before = dial.state()
+        before.pop("helps")  # a save of before the helps: none yet
+        self.assertEqual(Dial.from_state(before).helps["treetop"], 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()

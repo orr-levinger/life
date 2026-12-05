@@ -91,19 +91,25 @@ every type that we have in the game"; the map and the seven rule changes: "Yes".
 **Files:** `src/dial.py`, `src/evolve.py`, `src/rules.py`, `src/scoreboard.py`; tests `tests/test_dial.py`,
 `tests/test_saves.py`, `tests/test_scoreboard.py`.
 
-- [ ] **Step 1: tests first.** `tests/test_dial.py` `TestHelps`: shares with carnivore 0 and herbivore 1: one
+- [x] **Step 1: tests first.** `tests/test_dial.py` `TestHelps`: shares with carnivore 0 and herbivore 1: one
   `help` raises critters and plankton to 1.02 and leaves grass at 1 (never below 1); 80 looks hold them at 4.0
   (`help_most`); omnivore 0 alone raises its levers to 1.01; a lever shared by a short type and a fine type rises;
   once every type is fine, 1.02 falls back to 1.0; `state()`/`from_state()` keep the helps, and a state without them
   gives all 1. `tests/test_saves.py`: an old save (no `helps` in its dial) loads with every help 1.
   `tests/test_scoreboard.py`: a row has `help_critters` … `help_sprint` and `share_carnivore` … `share_fast runner`.
   The rules `help_below`, `help_step`, `help_most`, `treetop_share`, `seed_share` exist with their words.
-- [ ] **Step 2: run them before the change.** `python -m unittest tests.test_dial tests.test_saves
+  Done 2026-12-05. The share columns are named `share_<type>` with `_` for a space (`share_fast_runner`).
+- [x] **Step 2: run them before the change.** `python -m unittest tests.test_dial tests.test_saves
   tests.test_scoreboard tests.test_rules`: the new tests FAIL (no helps, no rules, no row keys); the others pass.
-- [ ] **Step 3: the change**, as in Architecture (Auto only: in Manual `help` is not called). The same command gives
+  Done: 8 ERROR (no `LEVERS`, no `Dial.help`, no `helps`, no `BEFORE_HELPS`, no `help_below`).
+- [x] **Step 3: the change**, as in Architecture (Auto only: in Manual `help` is not called). The same command gives
   `OK`.
-- [ ] **Step 4: commit "Auto keeps a help for every type"** (the world does not use them yet: Task 3). The judge
+  Done: `Ran 121 tests ... OK`. `src/world.py` and `src/saves.py` got the `helps` they carry (a world's
+  helps, all 1, and a loaded world's from its dial); three scoreboard tests that count columns from the end now count
+  from `BEFORE_HELPS`.
+- [x] **Step 4: commit "Auto keeps a help for every type"** (the world does not use them yet: Task 3). The judge
   passes; only this task's files and this plan.
+  Done: this commit.
 
 ### Task 3: the helps act on the world
 

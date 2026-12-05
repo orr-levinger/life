@@ -5,7 +5,7 @@ from pathlib import Path
 
 from src.exam import ExamResult
 from src.food import Food
-from src.scoreboard import BEFORE_FRUIT_ROOM, BEFORE_PATCHES, OLDER_LAYOUTS, ROW_KEYS, Scoreboard
+from src.scoreboard import BEFORE_FRUIT_ROOM, BEFORE_HELPS, BEFORE_PATCHES, OLDER_LAYOUTS, ROW_KEYS, Scoreboard
 from src.senses import sense
 from tests.helpers import at, add, make_world
 
@@ -145,6 +145,11 @@ class TestScoreboard(unittest.TestCase):
             "species_alive", "grass", "algae", "fruit", "meat", "crickets", "plankton", "health", "wounded",
             "death_age", "death_age_low", "death_age_high",  # the world's counts on History (2026-11-29)
             "hardness", "spread", "survival", "performance",  # Performance (2026-11-29)
+            "help_grass", "help_fruit", "help_algae", "help_critters", "help_plankton", "help_treetop", "help_seeds",
+            "help_armour", "help_stealth", "help_sprint",  # Auto's help by type (2026-12-05)
+            "share_carnivore", "share_herbivore", "share_omnivore", "share_sea_animal", "share_land_animal",
+            "share_amphibious", "share_small", "share_medium", "share_large", "share_armoured", "share_camouflaged",
+            "share_fast_runner",  # each type's share of the creatures (2026-12-05)
         ))
         w, me = food_world()
         me.generation = 4
@@ -279,13 +284,13 @@ if __name__ == "__main__":
 
 class TestFruitRoom(unittest.TestCase):
     def test_the_scoreboard_keeps_the_fruit_cap(self):
-        self.assertEqual(ROW_KEYS[-23], "max_fruit")  # then 5 knob columns, History's 12 counts, Performance's 4
-        self.assertEqual(BEFORE_FRUIT_ROOM, ROW_KEYS[:-23])  # a scoreboard of before: read with it empty
+        self.assertEqual(BEFORE_HELPS[-23], "max_fruit")  # then 5 knob columns, History's 12 counts, Performance's 4
+        self.assertEqual(BEFORE_FRUIT_ROOM, BEFORE_HELPS[:-23])  # a scoreboard of before: read with it empty
         self.assertIn(BEFORE_FRUIT_ROOM, OLDER_LAYOUTS)
 
     def test_the_scoreboard_keeps_the_patch(self):
-        self.assertEqual(ROW_KEYS[-22], "grass_per_patch")
-        self.assertEqual(BEFORE_PATCHES, ROW_KEYS[:-22])
+        self.assertEqual(BEFORE_HELPS[-22], "grass_per_patch")
+        self.assertEqual(BEFORE_PATCHES, BEFORE_HELPS[:-22])
         self.assertIn(BEFORE_PATCHES, OLDER_LAYOUTS)
 
 
@@ -301,5 +306,21 @@ class TestEveryKnob(unittest.TestCase):  # the owner, 2026-11-28: "why no chatrs
         w.settings = replace(w.settings, max_critters=120.0, max_plankton=80.0)
         row = Scoreboard().row(w, None, False)
         self.assertEqual((row["max_critters"], row["max_plankton"]), (120.0, 80.0))
-        self.assertEqual(BEFORE_SMALL_ANIMALS, ROW_KEYS[:-21])  # a scoreboard of before: read with them empty
+        self.assertEqual(BEFORE_SMALL_ANIMALS, BEFORE_HELPS[:-21])  # a scoreboard of before: read with them empty
         self.assertIn(BEFORE_SMALL_ANIMALS, OLDER_LAYOUTS)
+
+    def test_each_help_and_each_types_share_is_recorded(self):  # the owner, 2026-12-05: help by type
+        from src.dial import LEVERS
+        from src.groups import TYPES
+        w = make_world()
+        hunter = add(w, 10, 10)
+        hunter.meat_gut, hunter.grass_gut = 1.0, 0.0
+        add(w, 14, 10).grass_gut = 1.0
+        w.helps["critters"] = 1.5
+        row = Scoreboard().row(w, None, False)
+        self.assertEqual(row["help_critters"], 1.5)
+        self.assertEqual({row[f"help_{lever}"] for lever in LEVERS if lever != "critters"}, {1.0})
+        self.assertEqual(row["share_carnivore"], 0.5)
+        for kind in TYPES:
+            self.assertIn("share_" + kind.replace(" ", "_"), ROW_KEYS)
+        self.assertIn(BEFORE_HELPS, OLDER_LAYOUTS)  # a scoreboard of before: read with them empty

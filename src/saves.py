@@ -491,4 +491,6 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
                         "id", "size", "meat_gut", "gills", "stealth")}),
                     saved["kind"], saved["volume"]) for saved in about.get("calls", [])]  # a caller since gone still heard
     world.count_neurons()
-    return world, Dial.from_state(about["dial"], rules), about["extra"]
+    dial = Dial.from_state(about["dial"], rules)
+    world.helps = dict(dial.helps)  # Auto's help by type goes on where it was
+    return world, dial, about["extra"]

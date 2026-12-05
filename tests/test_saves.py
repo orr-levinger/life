@@ -225,6 +225,24 @@ class TestSaves(unittest.TestCase):
         self.assertEqual(loaded.settings, dial.settings)
         self.assertEqual(loaded.level, dial.level)
 
+    def test_a_save_keeps_the_helps(self):  # Auto's help by type (2026-12-05)
+        world = make_world(seed=2)
+        dial = Dial()
+        dial.helps["critters"] = 1.3
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "step.npz"
+            save_world(path, world, dial, {})
+            loaded_world, loaded, _ = load_world(path, learner_seed=0)
+            with np.load(path) as data:
+                arrays = {name: data[name] for name in data.files}
+            about = json.loads(str(arrays["about"]))
+            about["dial"].pop("helps")  # a save of before the helps
+            arrays["about"] = np.array(json.dumps(about))
+            np.savez_compressed(path, **arrays)
+            old_world, old, _ = load_world(path, learner_seed=0)
+        self.assertEqual((loaded.helps["critters"], loaded_world.helps["critters"]), (1.3, 1.3))
+        self.assertEqual((old.helps["critters"], old_world.helps["critters"]), (1.0, 1.0))
+
     def test_a_save_of_another_format_is_refused(self):
         world = make_world()
         with tempfile.TemporaryDirectory() as tmp:

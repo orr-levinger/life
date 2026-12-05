@@ -42,7 +42,8 @@ from .scoreboard import ROW_KEYS, Scoreboard, Value
 from . import worlddb
 from .worlddb import WorldDb
 from .report import Reporter, knob_changes
-from .rules import COST_NAMES, LEARNER_GENES, ROOM_SLOTS, starting_rules
+from .groups import shares
+from .rules import COST_NAMES, LEARNER_GENES, ROOM_SLOTS, gene_limits, starting_rules
 from .species import CAUSES
 from .world import DEATH_AGES_STEPS, INHERIT, PlaceRefused, World
 
@@ -446,6 +447,8 @@ def _run_in(args: argparse.Namespace, reporter: Reporter, started: float, source
                 before = _knobs_now(dial, world)
                 made = dial.review(len(world.creatures), alive_rate, energy_rate, soup)
                 world.set_settings(dial.settings, round(dial.level, 2))
+                dial.help(shares(world.creatures, gene_limits(world.rules, "size")))  # help by type (2026-12-05)
+                world.helps = dict(dial.helps)
                 if made:
                     reporter.event("auto", step=step, nudges=made, level=round(dial.level, 2),
                                    changes=knob_changes(before, _knobs_now(dial, world)))

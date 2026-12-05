@@ -12,6 +12,10 @@ import numpy as np
 from collections import deque
 
 from . import counts
+from .dial import LEVERS
+from .groups import TYPES
+from .groups import shares as shares_of
+from .rules import gene_limits
 from .species import CAUSES, typical
 from .sphere import cross, bearing
 from .senses import Senses
@@ -34,8 +38,11 @@ ROW_KEYS = (
     "species_alive", "grass", "algae", "fruit", "meat", "crickets", "plankton", "health", "wounded", "death_age",
     "death_age_low", "death_age_high",
     "hardness", "spread", "survival", "performance",
+    *(f"help_{lever}" for lever in LEVERS), *("share_" + kind.replace(" ", "_") for kind in TYPES),
 )
-BEFORE_PERFORMANCE = ROW_KEYS[:-4]  # the columns of scoreboards written before Performance (2026-11-29)
+BEFORE_HELPS = ROW_KEYS[:-(len(LEVERS) + len(TYPES))]  # the columns of scoreboards written before Auto's help by type
+# (2026-12-05)
+BEFORE_PERFORMANCE = BEFORE_HELPS[:-4]  # the columns of scoreboards written before Performance (2026-11-29)
 BEFORE_HISTORY_GROUPS = BEFORE_PERFORMANCE[:-12]  # the columns of scoreboards written before History charted the world's counts
 # (2026-11-29: food, species, health, ages at death)
 BEFORE_SMALL_ANIMALS = BEFORE_HISTORY_GROUPS[:-5]  # the columns of scoreboards written before every knob had one (2026-11-28: the
@@ -48,7 +55,7 @@ BEFORE_BRAIN = BEFORE_FRUIT[:-2]  # the columns of scoreboards written before th
 BEFORE_VALUES = BEFORE_BRAIN[:-3]  # the columns of scoreboards written before values were genes (2026-11-24)
 BEFORE_SENSES = BEFORE_VALUES[:-3]  # the columns of scoreboards written before senses were genes (2026-11-24)
 BEFORE_HUNTING = BEFORE_SENSES[:-2]  # the columns of scoreboards written before the chase and attacks columns
-OLDER_LAYOUTS = (BEFORE_PERFORMANCE, BEFORE_HISTORY_GROUPS, BEFORE_SMALL_ANIMALS, BEFORE_PATCHES, BEFORE_FRUIT_ROOM, BEFORE_COSTS, BEFORE_FRUIT, BEFORE_BRAIN, BEFORE_VALUES, BEFORE_SENSES, BEFORE_HUNTING)  # read with the columns they lack empty
+OLDER_LAYOUTS = (BEFORE_HELPS, BEFORE_PERFORMANCE, BEFORE_HISTORY_GROUPS, BEFORE_SMALL_ANIMALS, BEFORE_PATCHES, BEFORE_FRUIT_ROOM, BEFORE_COSTS, BEFORE_FRUIT, BEFORE_BRAIN, BEFORE_VALUES, BEFORE_SENSES, BEFORE_HUNTING)  # read with the columns they lack empty
 DEATH_CAUSES = ("hunger", "attack", "age")
 Value = Union[int, float, None]
 
@@ -285,6 +292,9 @@ class Scoreboard:
             "death_age_high": ages[2] if ages else None,
             "hardness": hardness, "spread": spread, "survival": survival,
             "performance": counts.performance(hardness, spread, survival),
+            **{f"help_{lever}": world.helps[lever] for lever in LEVERS},
+            **{"share_" + kind.replace(" ", "_"): share
+               for kind, share in shares_of(world.creatures, gene_limits(world.rules, "size")).items()},
         }
         self._last_step = world.step_count
         self._food_seen = world.food_grown

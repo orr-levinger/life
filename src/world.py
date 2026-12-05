@@ -18,6 +18,7 @@ from .food import Food
 from .policies import Action, decide_all
 from .senses import Senses, display_intent, perceived, sense_all
 from .species import FIRST, MIN_SPENT, SpeciesBook
+from .dial import LEVERS
 from .rules import EDITABLE_GENES, FIXED_AT_START, STUDY_GENES, Rules, gene_limits, starting_rules
 from .terrain import Terrain
 from .settings import Settings
@@ -76,6 +77,7 @@ class World:
         self.settings = settings  # how hard survival is right now; the dial changes it
         self.level = 0  # how many of the dial's nudges are in force
         self.species_book = SpeciesBook()  # the tree of species (src/species.py)
+        self.helps: Dict[str, float] = dict.fromkeys(LEVERS, 1.0)  # Auto's help by type (src/dial.py): none yet
         self.species = species
         self.rng = rng  # decisions, placement and size mutation
         self.np_rng = np_rng  # brains and their mutation

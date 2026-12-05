@@ -191,6 +191,12 @@ RULES = (
     Rule("auto_target", "auto", "Auto aims at this many alive", 480.0, 10.0, 600.0),
     Rule("auto_hunters_at", "auto", "Auto switches hunters on at this difficulty", 24.0, 0.0, 200.0),
     Rule("auto_every", "auto", "Auto looks every this many steps", 500.0, 100.0, 5000.0),
+    Rule("help_below", "auto", "A type under this share of the creatures gets its help raised", 0.10, 0.0, 1.0),
+    Rule("help_step", "auto", "A short type's help rises by this share a look (a fine one's falls back by it)", 0.02,
+         0.0, 0.5),
+    Rule("help_most", "auto", "A help goes up to × this", 4.0, 1.0, 20.0),
+    Rule("treetop_share", "world", "Treetop fruit at most: this share of fruit at most (× its help)", 0.25, 0.0, 1.0),
+    Rule("seed_share", "world", "Seeds at most: this share of fruit at most (× their help)", 0.25, 0.0, 1.0),
 ) + _gene("size", "Size", 1.0, 8.0, (0.5, 20.0), new=(1.0, 2.0)) \
   + _gene("vision_width", "Vision width (degrees)", 30.0, 120.0, (1.0, 120.0), new=(30.0, 120.0)) \
   + _gene("vision_reach", "Vision reach", 1.0, 30.0, (0.1, 50.0), new=(1.0, 10.0)) \
@@ -399,6 +405,17 @@ MEANS = {
     "auto_per_energy_rate": "Auto adds one nudge for every this share of a full tank the average energy falls per "
                             "1,000 steps.",
     "auto_max_nudges": "The most nudges Auto makes in one check.",
+    "help_below": "Auto helps a type of creature (carnivores, sea animals, large ones, ...) that falls under this share "
+                  "of the creatures, through the food or the cost that type lives by (the owner, 2026-12-05: \"whenever a "
+                  "type is under 10%, we increase the nudge that can help it specifically\").",
+    "help_step": "How fast a short type's help rises at each of Auto's looks, and a recovered type's falls back to none "
+                 "(0.02 = 2 %; half for omnivores, amphibious and medium ones, which take from both sides).",
+    "help_most": "The most a help can multiply its food (how many there can be, and the energy in each) or divide its "
+                 "cost.",
+    "treetop_share": "How much treetop fruit there can be, as a share of fruit at most, before its help. Only a large "
+                     "body reaches treetop fruit.",
+    "seed_share": "How many seeds there can be, as a share of fruit at most, before their help. Only a small body "
+                  "reaches seeds in the cracks of rocks.",
     "auto_measure": "Auto judges how things are going over this many last steps.",
     "auto_nudge": "How much one nudge changes every knob at once: food and life down, costs up (0.02 = 2 %; the owner, 2026-11-29).",
     "exam_every": "How often some creatures take a test in a fixed world, so scores compare over time.",

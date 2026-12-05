@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from .control import (HUNTERS, MODES, WATCH_LEASE, Control, knob_values, new_run_folder, read_control,
                       settings_from, watch_speed_from, write_control)
-from .dial import KNOBS, value
+from .dial import KNOBS, LEVERS, TYPE_LEVERS, value
 from .evolve import SPECIES
 from .price import price
 from .saves import FIRST_PLANET, FLAT_WORLD, SAVES, SaveError, save_format, save_header, save_path, saves_of
@@ -102,7 +102,9 @@ def knobs() -> Dict:
                         "start": value(START, knob.name), "step": step})
     costs = [{"name": r.name, "label": r.words, "low": r.low, "high": r.high, "start": r.start, "step": r.high / 300.0}
              for r in RULES if r.group == "costs" and r.name in COST_NAMES]  # the owner's sliders, never Auto's
-    return {"knobs": sliders, "costs": costs, HUNTERS: START.attacks}
+    helps = {"levers": list(LEVERS), "types": {kind: list(levers) for kind, levers in TYPE_LEVERS.items()}}  # Auto's
+    # help by type (src/dial.py): each lever, and each type's levers
+    return {"knobs": sliders, "costs": costs, HUNTERS: START.attacks, "helps": helps}
 
 
 def _on_its_own() -> Dict:

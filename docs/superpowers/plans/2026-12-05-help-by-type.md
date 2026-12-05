@@ -166,17 +166,29 @@ picture), `src/counts.py`, `src/static/planet.js`, `src/viewer.html` (diet names
 
 **Files:** `src/viewer.html`, `src/viewer.py` (if the knobs answer needs the helps); test `tests/test_viewer.py`.
 
-- [ ] **Step 1: tests first.** The Live Auto panel has "Help by type" listing every lever from `LEVERS` with its
+- [x] **Step 1: tests first.** The Live Auto panel has "Help by type" listing every lever from `LEVERS` with its
   help from the latest row; the chart list offers every `help_` and `share_` column; the Rules page lists the five new
   rules (they come from `RULES`).
-- [ ] **Step 2: run them before the change.** The new tests FAIL; the others pass.
-- [ ] **Step 3: the change.** The same command gives `OK`.
-- [ ] **Step 4: on a running world.** Port 8776, a small world (half size, half creatures) in Auto; after 3 Auto looks
+  Done 2026-12-05 (`TestHelpsShow`: the server names the levers and types, Live's box, History's two
+  charts, the Rules page's new rules).
+- [x] **Step 2: run them before the change.** The new tests FAIL; the others pass.
+  Done: 1 FAIL (no `drawHelps`), 2 ERROR (no `helps` in `/knobs`, no `helpPanels`); the Rules test
+  passed already (its rules came with Tasks 2 and 4).
+- [x] **Step 3: the change.** The same command gives `OK`.
+  Done: `Ran 167 tests ... OK`.
+- [x] **Step 4: on a running world.** Port 8776, a small world (half size, half creatures) in Auto; after 3 Auto looks
   (1,500 steps) the Live box shows critters' and plankton's help at 1.06 (no carnivores) and the other helps as the
   shares say (read by script); treetop fruit and seeds drawn on the planet; screenshots to the owner; the world
   stopped, the pane closed, the server stopped.
-- [ ] **Step 5: commit "Every screen shows Auto's help by type"**. The judge passes; only this task's files and this
+  Done: world 20261205-133305-7-learning (radius 18.5, 100 creatures), Auto. The row at step 1,500 (written
+  before that step's look) had the helps of 2 looks (1.0404); after the 3rd the box read critters, plankton, grass,
+  fruit, algae, treetop × 1.06, seeds × 1.03 (medium short: half), armour, stealth, sprint × 1.00, "short of 10 %:
+  carnivore, land animal, sea animal, large, medium", as the shares say. Treetop fruit was first drawn inside the
+  crowns (unseen): `src/static/planet.js` now hangs it on the underside of its nearest tree's crown; then seen at the
+  crowns' edges, seeds by the rocks. Screenshots sent; world stopped, pane closed, server stopped.
+- [x] **Step 5: commit "Every screen shows Auto's help by type"**. The judge passes; only this task's files and this
   plan.
+  Done: this commit.
 
 ### Task 6: all tests, pushed
 

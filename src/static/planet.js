@@ -191,7 +191,19 @@ const FOOD_KINDS = {
   seed: { geometry: new THREE.TetrahedronGeometry(1, 0), material: new THREE.MeshStandardMaterial({ color: 0xc9a46a, flatShading: true }) },  // by the rocks
   meat: { geometry: corpseGeometry, material: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8 }) },
 };
-const TREETOP_HEIGHT = 2.1;  // a tree's crown's middle (the crowns below are drawn there)
+// Treetop fruit hangs on the underside of its tree's crown (the nearest tree), where a crown is a ball of the tree's
+// canopy around 2.1 × canopy above its trunk (makeTerrain): at `d` from the trunk its underside is 2.1c − √(c² − d²).
+function underCrown(picture, p, R, size) {
+  const at = v3(p).normalize(), trees = (picture.terrain && picture.terrain.trees) || [];
+  let best = null, nearest = Infinity;
+  for (const t of trees) {
+    const d = R * Math.acos(Math.min(1, at.dot(v3(t.p).normalize())));
+    if (d < nearest) { nearest = d; best = t; }
+  }
+  if (!best) return size;
+  const c = best.canopy;
+  return 2.1 * c - Math.sqrt(Math.max(c * c - nearest * nearest, 0)) - size;
+}
 const foodKind = (f) => (f.critter === "land" ? "critter" : f.critter === "water" ? "plankton"
   : f.fruit ? "fruit" : f.meat ? "meat" : f.algae ? "algae" : f.treetop ? "treetop" : f.seed ? "seed" : "plant");
 
@@ -321,7 +333,7 @@ function drawFood(picture, R, sensed, before, t) {
       }
       const s = kind === "meat" ? f.radius * Math.sqrt(f.left ?? 1)  // a corpse: the dead body's own size, shrinking as eaten
         : Math.max(0.12, f.radius * Math.sqrt(f.left ?? 1)) * (kind === "plant" ? 1.4 : 1.0);  // smaller as it is eaten
-      const up = kind === "treetop" ? TREETOP_HEIGHT : kind === "seed" ? 0 : s * 0.6;  // treetop fruit hangs in the crown
+      const up = kind === "treetop" ? underCrown(picture, f.p, R, s) : kind === "seed" ? 0 : s * 0.6;
       standOn(o, v3(f.p), R, up); o.scale.setScalar(kind === "seed" ? s * 0.6 : s); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
       if (kind === "plant") mesh.setColorAt(i, sun && v3(f.p).dot(sun) < 0 ? GRASS_DARK : GRASS_LIT);  // the sun's half: green
     });

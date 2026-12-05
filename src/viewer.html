@@ -373,6 +373,7 @@ const SERIES_COLOURS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"];  // a chart
 const W = 520, H = 250, M = { l: 56, r: 108, t: 10, b: 30 };  // left: room for "0.00020"
 const PENDING_FOR = 20000;  // ms a value moved by hand is shown before the world's own row must confirm it
 let data = [], lastChange = 0, signature = "", picked = null, KNOBS = [], COSTS = [], startMode = "auto";
+let HELPS = { levers: [], types: {} };  // Auto's levers and each type's (/knobs)
 let wantedAddress = readAddress(location.hash);  // an address opened: where the page goes back to, once (goToAddress)
 let view = wantedAddress.page, codeVersion = "";  // the page shown; the commit the page server runs (/version)
 const cards = new Map();  // a running world's controls, kept between polls so a drag is never interrupted
@@ -829,7 +830,7 @@ function makeCard(run) {
       <button type="button" class="act stop">Stop</button></div>
     <div class="where"></div><div class="knobs"></div>
     <label class="switch"><input type="checkbox" data-hunters> Hunters (creatures can attack each other)</label>
-    <div class="hint"></div><div class="error"></div>`;
+    <div class="hint"></div><div class="helps"></div><div class="error"></div>`;
   const state = { card, run, pending: {}, dragging: null, stopArmed: 0, now: null, samples: [] };
   const controls = document.createElement("div");
   controls.append(...card.childNodes);  // the knobs on the left, the live tiles on the right
@@ -1002,6 +1003,30 @@ function updateCard(state) {
   const hunters = card.querySelector("[data-hunters]");
   hunters.checked = shownValue("hunters", last ? !!last.hunters : false, (a, b) => a === b);
   updateCosts(state);
+  drawHelps(card, last, state);
+}
+
+// Auto's help by type (the owner, 2026-12-05: "whenever a type is under 10%, we increase the nudge that can help it
+// specifically"): each lever's help from the latest row, and the types short of their share now.
+function drawHelps(card, last, state) {
+  const box = card.querySelector(".helps"), below = state.now && state.now.rules ? state.now.rules.help_below : null;
+  if (!last || last[`help_${HELPS.levers[0]}`] == null) { box.textContent = ""; return; }
+  const short = Object.keys(HELPS.types).filter((kind) => below !== null && last["share_" + kind.replace(/ /g, "_")] < below);
+  box.innerHTML = `<b>Help by type</b> <small>(Auto raises the food or cost a rare type lives by)</small><br>` +
+    HELPS.levers.map((lever) => `${lever} × ${Number(last[`help_${lever}`]).toFixed(2)}`).join(" · ") +
+    `<br><small>${short.length ? `short of ${Math.round(below * 100)} %: ${short.join(", ")}` : "no type is short"}</small>`;
+}
+
+// History's charts of Auto's help by type and of each type's share (2026-12-05), from the server's levers and types.
+function helpPanels() {
+  return [
+    { key: `help_${HELPS.levers[0]}`, group: "World", title: "Auto's help by type",
+      note: "Each lever's help: × how many of that food there can be and the energy in each (a cost: ÷).",
+      series: HELPS.levers.map((lever) => [`help_${lever}`, lever]) },
+    { key: "share_" + Object.keys(HELPS.types)[0].replace(/ /g, "_"), group: "World", title: "Types of creatures",
+      note: "Each type's share of the creatures (a creature is in a diet, a home, a size and its defences).",
+      series: Object.keys(HELPS.types).map((kind) => ["share_" + kind.replace(/ /g, "_"), kind]) },
+  ];
 }
 
 function drawWorlds(running) {
@@ -3235,7 +3260,8 @@ async function poll() {
 }
 
 (async () => {
-  try { ({ knobs: KNOBS, costs: COSTS } = await (await fetch("/knobs")).json()); } catch (error) { KNOBS = []; COSTS = []; }
+  try { ({ knobs: KNOBS, costs: COSTS, helps: HELPS } = await (await fetch("/knobs")).json()); } catch (error) { KNOBS = []; COSTS = []; }
+  if (HELPS.levers.length) PANELS.push(...helpPanels());  // a server of before the helps: none to chart
   try { codeVersion = (await (await fetch("/version")).json()).commit; } catch (error) { codeVersion = ""; }
   render();
   await poll();

@@ -1727,6 +1727,44 @@ class TestTheNewFoodsShow(unittest.TestCase):
             self.assertIn(kind, ring)
 
 
+class TestHelpsShow(unittest.TestCase):
+    """Auto's help by type on every screen that lists Auto's knobs (2026-12-05)."""
+    PAGE = TestTheNewFoodsShow.PAGE
+
+    def function(self, name):
+        return self.PAGE.split(f"function {name}(", 1)[1].split("\n}\n", 1)[0]
+
+    def test_the_server_names_every_lever_and_type(self):
+        from src.dial import LEVERS, TYPE_LEVERS
+        from src.viewer import knobs
+        helps = knobs()["helps"]
+        self.assertEqual(helps["levers"], list(LEVERS))
+        self.assertEqual(helps["types"], {kind: list(levers) for kind, levers in TYPE_LEVERS.items()})
+
+    def test_live_shows_each_help_and_the_short_types(self):
+        self.assertIn("drawHelps(", self.function("updateCard"))
+        box = self.function("drawHelps")
+        for words in ("HELPS.levers", "help_", "share_", "help_below"):
+            self.assertIn(words, box)
+        self.assertIn('class="helps"', self.PAGE)
+
+    def test_history_charts_each_help_and_share(self):
+        panels = self.function("helpPanels")
+        for words in ("HELPS.levers", "help_", "HELPS.types", "share_"):
+            self.assertIn(words, panels)
+        self.assertIn("PANELS.push(...helpPanels())", self.PAGE)  # once the server named the levers
+
+    def test_the_rules_page_lists_the_new_rules(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            server = Server(Path(tmp))
+            try:
+                names = {r["name"] for r in server.get("/rules")["rules"]}
+            finally:
+                server.close()
+        for name in ("help_below", "help_step", "help_most", "treetop_share", "seed_share", "seed_gap"):
+            self.assertIn(name, names)
+
+
 class TestTypesFromTheServer(unittest.TestCase):
     """The owner, 2026-12-05: one rule for the types, worked out by the server (src/groups.py); the page reads them."""
     PAGE = (Path(__file__).resolve().parent.parent / "src" / "viewer.html").read_text(encoding="utf-8")

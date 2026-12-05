@@ -38,7 +38,7 @@ COSTS = (
     ("eat_miss", 0.1, "Cost of eating at nothing"),
     ("bump_cost", 0.2, "Cost of bumping into a rock"),
     ("attack_cost", 1.0, "Cost of an attack, × size"),
-    ("vision_cost", SEEING / 2.0, "Cost of seeing, per square unit, each step"),
+    ("vision_cost", SEEING / 8.0, "Cost of seeing, per square unit, each step"),  # a quarter (the owner, 2026-12-05)
     ("hearing_cost", SEEING / 2.0, "Cost of hearing, per square unit, each step"),
     ("neuron_cost", 0.0006, "Cost of each neuron, each step"),
     ("pixel_cost", 0.0006, "Cost of each pixel of its eye (its sharpness), each step"),
@@ -140,8 +140,9 @@ RULES = (
     Rule("algae_beds", "world", "Algae beds a new world gets in its water", 100.0, 0.0, 400.0),
     Rule("critters_per_step", "world", "New small animals tried a step, of each kind", 2.0, 0.0, 50.0),
     Rule("critter_energy", "world", "A small animal's meat", 50.0, 1.0, 500.0),
-    Rule("critter_speed", "world", "How far a critter goes a step", 0.25, 0.0, 3.0),  # a size-1 cruise (2026-11-29)
-    Rule("plankton_speed", "world", "How far a plankton goes a step", 0.15, 0.0, 3.0),
+    Rule("critter_speed", "world", "How far a critter goes a step", 0.2, 0.0, 3.0),  # the owner, 2026-12-05
+    Rule("plankton_speed", "world", "How far a plankton goes a step", 0.1, 0.0, 3.0),
+    Rule("critter_flee", "world", "A small animal runs from the nearest creature within this distance", 3.0, 0.0, 20.0),
     Rule("lone_trees", "world", "Lone trees a new world gets anywhere on its land, besides its forests", 40.0, 0.0, 200.0),
     Rule("armour_strength", "body", "A hit takes × (1 - armour × this) from an armoured body", 0.7, 0.0, 1.0),
     Rule("armour_slow", "body", "Armour slows: speed × (1 - armour × this)", 0.3, 0.0, 1.0),
@@ -365,6 +366,8 @@ MEANS = {
                      "the water or a rock.",
     "plankton_speed": "Plankton keep together, run from the nearest creature, and go this far every step, never out "
                       "of the water.",
+    "critter_flee": "A critter or a plankton runs from the nearest creature once it is this close (the owner, "
+                    "2026-12-05: they start running at 3, so a creature that sees past 3 sees one before it runs).",
     "algae_beds": "How many beds of algae a new world gets in its seas, lakes and rivers. Each grows algae near it "
                   "as a tree drops fruit (the same rate, and the same cap counted on its own): food for swimmers.",
     "lone_trees": "How many single trees a new world gets at random places anywhere on its land (never in water), "

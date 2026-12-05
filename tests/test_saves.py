@@ -438,6 +438,33 @@ class TestReloadKeepsCosts(unittest.TestCase):
         dial.review(round(dial.rules["auto_target"]), None, None, 0)  # at the target: no nudge, the ends kept
         self.assertEqual(dial.rules["eat_miss"], 0.441)
 
+    def test_a_save_from_before_gets_easier_prey(self):  # the owner, 2026-12-05: the world being played gets them too
+        from src.settings import SEEING
+
+        def reloaded(**rules):
+            """A world saved with `rules` in its saved rules and without `critter_flee` unless given, reloaded."""
+            world = make_world(seed=4)
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "old.npz"
+                save_world(path, world, Dial(), {})
+                with np.load(path) as data:
+                    arrays = {name: data[name] for name in data.files}
+                about = json.loads(str(arrays["about"]))
+                about["rules"].pop("critter_flee", None)
+                about["rules"].update(rules)
+                arrays["about"] = np.array(json.dumps(about))
+                np.savez_compressed(path, **arrays)
+                return load_world(path, learner_seed=0)[0].rules
+
+        before = reloaded(vision_cost=SEEING / 2.0, **{"cost.vision_cost.top": SEEING / 2.0}, critter_speed=0.25,
+                          plankton_speed=0.15)
+        self.assertAlmostEqual(before["vision_cost"], SEEING / 8.0)
+        self.assertAlmostEqual(before["cost.vision_cost.top"], SEEING / 8.0)
+        self.assertEqual((before["critter_speed"], before["plankton_speed"], before["critter_flee"]), (0.2, 0.1, 3.0))
+        self.assertEqual(reloaded(critter_speed=0.5)["critter_speed"], 0.5)  # the owner set it: kept
+        since = reloaded(critter_flee=5.0, vision_cost=0.0004, critter_speed=0.25)  # saved after the change: as saved
+        self.assertEqual((since["critter_flee"], since["vision_cost"], since["critter_speed"]), (5.0, 0.0004, 0.25))
+
 
 if __name__ == "__main__":
     unittest.main()

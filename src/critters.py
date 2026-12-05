@@ -22,7 +22,6 @@ if TYPE_CHECKING:
 
 NEAR = 3.0  # it keeps with its own kind within this distance
 CLOSE = 0.5  # ... but no closer than this
-FLEE = 4.0  # it runs from the nearest creature within this distance
 RADIUS = 0.15  # how big one is (eaten: what it was made with is `Food.full`)
 TOGETHER, MIDDLE, APART, WANDER = 0.5, 0.3, 0.6, 0.3  # how much each pull turns it in a step
 KINDS = (("land", "max_critters", "critter_speed"), ("water", "max_plankton", "plankton_speed"))
@@ -119,7 +118,7 @@ def step(world: World) -> None:
               + WANDER * _tangent(p, noise))
     if world.creatures:
         hunters = np.stack([c.p for c in world.creatures])
-        gap, nearest = cKDTree(hunters).query(p, distance_upper_bound=2.0 * math.sin(FLEE / (2.0 * R)))
+        gap, nearest = cKDTree(hunters).query(p, distance_upper_bound=2.0 * math.sin(world.rules["critter_flee"] / (2.0 * R)))
         fleeing = np.isfinite(gap)
         if fleeing.any():  # the nearest creature near: it runs straight away
             turned[fleeing] = _tangent(p[fleeing], p[fleeing] - hunters[nearest[fleeing]]) + 0.1 * noise[fleeing]

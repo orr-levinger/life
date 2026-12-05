@@ -36,7 +36,7 @@ make critters start running later"; "Reduce from 0.25 to 0.2 and from 0.15 to 0.
 **Files:** `src/rules.py`, `src/critters.py`, `src/saves.py`; tests `tests/test_costs.py`, `tests/test_critters.py`,
 `tests/test_saves.py`.
 
-- [ ] **Step 1: tests first.**
+- [x] **Step 1: tests first.**
   - `tests/test_costs.py`: `NATURE["vision_cost"]` is `0.025 / (math.pi * 9.0) / 4` (`SEEING / 8`).
   - `tests/test_critters.py`: `test_their_speeds` expects (0.2, 0.1) and `critter_flee` 3.0;
     `test_it_runs_from_a_creature_within_the_rule`: a critter 3.5 from a creature keeps its heading, one 2.5 away turns
@@ -46,21 +46,29 @@ make critters start running later"; "Reduce from 0.25 to 0.2 and from 0.15 to 0.
     `vision_cost` 0.00088, `cost.vision_cost.top` 0.00088, `critter_speed` 0.25, `plankton_speed` 0.15 and no
     `critter_flee`; reloaded: 0.00022, 0.00022, 0.2, 0.1, `critter_flee` 3. Critters saved at 0.5: kept 0.5. A save with
     `critter_flee` 5 and `vision_cost` 0.0004: reloaded unchanged.
-- [ ] **Step 2: run them before the change.** `python -m unittest tests.test_costs tests.test_critters
+  Done 2026-12-05 (the owner: "Yes"). The flee test measures along the ground (a point's move is ÷ the planet's radius).
+- [x] **Step 2: run them before the change.** `python -m unittest tests.test_costs tests.test_critters
   tests.test_saves`: the new and changed tests FAIL (natural price 4× too high, speeds 0.25/0.15, no `critter_flee`);
   the others pass.
-- [ ] **Step 3: the change**, as in Architecture. The same command gives `OK`; `python -m unittest tests.test_rules
+  Done: 4 FAIL: natural `vision_cost` 0.00088 != 0.00022; speeds (0.25, 0.15) != (0.2, 0.1); a critter 3.5 away moved 0.497 from where it went alone (it ran, FLEE 4); the old save kept 0.00088.
+- [x] **Step 3: the change**, as in Architecture. The same command gives `OK`; `python -m unittest tests.test_rules
   tests.test_world_rules` gives `OK`.
-- [ ] **Step 4: the owner's save.** `aws s3 cp s3://life-reports-e78c2aad/mac/20261204-174321-1-learning/saves/step-0374000.npz`
+  Done: `Ran 49 tests ... OK`; `tests.test_rules tests.test_world_rules`: `Ran 95 tests ... OK`.
+- [x] **Step 4: the owner's save.** `aws s3 cp s3://life-reports-e78c2aad/mac/20261204-174321-1-learning/saves/step-0374000.npz`
   into the scratchpad (profile `orr-personal`); a script loads it with `src/saves.py` on this worktree's code and prints
   `vision_cost`, `cost.vision_cost.top`, `critter_speed`, `plankton_speed`, `critter_flee`: 0.00022 (× 0.25 of the
   saved), its top × 0.25, 0.2, 0.1, 3.0.
-- [ ] **Step 5: on a running world.** A page server on this worktree's code with an empty runs folder in the scratchpad
+  Done: `vision_cost` and its top saved 0.000884 -> 0.000221; critters 0.25 -> 0.2; plankton 0.15 -> 0.1; `critter_flee` none -> 3.0.
+- [x] **Step 5: on a running world.** A page server on this worktree's code with an empty runs folder in the scratchpad
   (port 8773); a small world (half the size, half the creatures) started from its Start. The Rules page lists
   `critter_flee` at 3; within 5,000 steps the Species page's diet shows critter or plankton bites above 0 (read by
   script). A screenshot to the owner; the world stopped, the pane closed, the server stopped.
-- [ ] **Step 6: commit "Prey a beginner can catch: cheaper eyes, critters run later and slower".** The commit judge
+  Done: world 20261205-084450-7-learning (radius 18.5, 100 creatures): Rules lists `critter_flee` 3, critters 0.2,
+  plankton 0.1, `vision_cost` 0.0000221 (a tenth of the new top); by step 1,000 the diet had 60 critter and 15 plankton
+  bites (and 225 corpse bites). Screenshot sent; world stopped, pane closed, server stopped.
+- [x] **Step 6: commit "Prey a beginner can catch: cheaper eyes, critters run later and slower".** The commit judge
   passes; `git show --stat HEAD` shows only the three source files, the three test files and this plan.
+  Done: this commit.
 
 ### Task 2: all tests, pushed
 

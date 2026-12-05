@@ -52,12 +52,35 @@ class TestCritters(unittest.TestCase):
         before = float(arc(hunter.p, one.p, w.radius))
         for _ in range(5):
             critters.step(w)
-        self.assertGreater(float(arc(hunter.p, one.p, w.radius)), before + 1.0)  # 0.25 a step, away
+        self.assertGreater(float(arc(hunter.p, one.p, w.radius)), before + 0.5)  # the world's critter speed, away
 
-    def test_their_speeds(self):  # the owner, 2026-11-29: "they seem to move way too fast"
+    def test_their_speeds(self):  # the owner, 2026-12-05: "Reduce from 0.25 to 0.2 and from 0.15 to 0.1"
         from src.rules import starting_rules
         rules = starting_rules()
-        self.assertEqual((rules["critter_speed"], rules["plankton_speed"]), (0.25, 0.15))  # a size-1 cruise; slower
+        self.assertEqual((rules["critter_speed"], rules["plankton_speed"]), (0.2, 0.1))  # slower than a size-1 cruise
+        self.assertEqual(rules["critter_flee"], 3.0)  # the owner, 2026-12-05: they start running at "3"
+
+    def test_it_runs_from_a_creature_within_the_rule(self):
+        def after(gap, flee=None):
+            """Where a critter 12 east goes in one step with a creature `gap` west of it (none: no creature)."""
+            w = make_world(replace(NO_FOOD, max_critters=0.0, max_plankton=0.0), seed=5)
+            if flee is not None:
+                w.rules["critter_flee"] = flee
+            one = critters.critter(at(12.0, 10.0), "land", w, random.Random(2))
+            w.foods.append(one)
+            if gap is not None:
+                add(w, 12.0 - gap, 10.0)
+            critters.step(w)
+            return one.p.copy()
+
+        alone = after(None)
+
+        def apart(p):  # how far from where it went alone, along the ground
+            return float(arc(p, alone, make_world().radius))
+
+        self.assertLess(apart(after(3.5)), 1e-6)  # beyond 3: it goes on as if alone
+        self.assertGreater(apart(after(2.5)), 0.01)  # within 3: it runs
+        self.assertGreater(apart(after(5.0, flee=6.0)), 0.01)  # the world's rule is read
 
     def test_each_has_its_own_key(self):  # the page glides each by it
         w = make_world(replace(NO_FOOD, max_critters=5.0, max_plankton=0.0))

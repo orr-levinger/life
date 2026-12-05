@@ -9,7 +9,7 @@ from src.rules import RULES, means, starting_rules
 from src.settings import START, Settings
 from tests.helpers import add, make_world
 
-NATURE = {"step_cost": 0.1, "neuron_cost": 0.0006, "vision_cost": 0.025 / (math.pi * 9.0),
+NATURE = {"step_cost": 0.1, "neuron_cost": 0.0006, "vision_cost": 0.025 / (math.pi * 9.0) / 4.0,  # eyes a quarter (2026-12-05)
           "hearing_cost": 0.025 / (math.pi * 9.0), "move_cost": 0.4, "sprint_power": 1.0, "eat_miss": 0.1,
           "bump_cost": 0.2, "attack_cost": 1.0, "stealth_cost": 0.3, "armour_cost": 0.3,
           "pixel_cost": 0.0006,  # each pixel of its eye (2026-11-27)

@@ -358,6 +358,21 @@ def _meat_and_corpses(about: Dict[str, Any]) -> None:
         rules.update(meat_value=2.0, corpse_steps=100.0)
 
 
+def _easier_prey(about: Dict[str, Any]) -> None:
+    """A save of before prey a beginner can catch (2026-12-05; the owner: the world being played gets them too): its
+    eyes cost a quarter, where Auto had them and at their top; its critters' and plankton's start speeds (0.25, 0.15)
+    become 0.2 and 0.1, a speed the owner set is kept; `critter_flee` comes from the starting rules."""
+    rules = about["rules"]
+    if "critter_flee" in rules:  # saved since: as saved
+        return
+    for name in ("vision_cost", "cost.vision_cost.top"):
+        if name in rules:
+            rules[name] *= 0.25
+    for name, was, now in (("critter_speed", 0.25, 0.2), ("plankton_speed", 0.15, 0.1)):
+        if rules.get(name) == was:
+            rules[name] = now
+
+
 def _two_guts(about: Dict[str, Any]) -> None:
     """A save of before the two guts (2026-11-27), made one of now in place: diet d becomes a meat gut d and a grass gut
     1 - d, water w gills w and lungs 1 - w, so each creature eats, moves and pays as it did; the hit it felt shows the
@@ -413,6 +428,7 @@ def load_world(path: Path, learner_seed: int) -> Tuple[World, Dial, Dict[str, An
     _no_year(about)
     _honest_hits(about)
     _bodies_by_nature(about)
+    _easier_prey(about)
     rules = {**starting_rules(), **about["rules"]}  # a rule born after the save starts at its start value
     if "step_cost" not in about["rules"]:  # saved before the costs were rules (2026-11-27): it keeps the costs it paid
         for name in COST_NAMES:

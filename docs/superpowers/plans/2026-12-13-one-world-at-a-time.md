@@ -1,0 +1,42 @@
+# One world at a time: plan
+
+**Goal:** only one world runs at a time (the others pause), and Live shows only that one world, with a list to pick
+another. Spec: `docs/superpowers/specs/2026-12-13-one-world-at-a-time-design.md`. The owner, 2026-12-13: "only 1 life
+sumulation is in focos at a time"; "it should be possible only to run 1 at a time the others must pouse"; "Yes, go".
+
+## Design
+
+- `src/viewer.py`, `Controls`:
+  - `_live_names()`: the running worlds' names and this server's started processes still alive (one place; also used by
+    `_room_for_one`).
+  - `_pause_others(name)`: for each other live world with a control, writes it back with `paused=True`
+    (`dataclasses.replace`), nothing else changed.
+  - `control()`: after writing, when the world is left running (`not paused and not stop`), `_pause_others(name)`.
+  - `_launch_new()` and `_hand_over()`: `_pause_others(folder.name)` before launching.
+- `src/viewer.html`:
+  - `focusedWorld(running, wanted)`: a pure function (tested in node).
+  - `let focus = null;` set by the list's buttons, `jumpIn(run)`, a world started from Live, and the address.
+  - `drawWorlds(running)`: the list bar (`#world-list`, one button per live world: `title(run)` and running or paused,
+    the focus marked) and one card, the focused world's (the other cards removed). A button click: `focus = name`,
+    `send("/control", {run, paused: false})`, render.
+  - `render()`: `drawCharts([focused])`; `addressNow()`'s Live world is `focus`.
+  - `#watch` stays after `#worlds`: with one card it opens right under it.
+- No world rule changes; the simulation (`src/evolve.py`) is not touched.
+
+## Tests (written first, seen failing)
+
+- `tests/test_viewer.py`, server: `test_a_new_world_pauses_the_running_one`, `test_continue_pauses_the_others`,
+  `test_a_knob_on_a_paused_world_runs_nothing`, `test_update_code_leaves_one_world_running`.
+- `tests/test_viewer.py`, node: `test_the_focused_world` (wanted; wanted gone; the unpaused one; the newest; none) and
+  `test_live_draws_one_world` (the page's `drawWorlds` draws one card, `render` charts one world).
+
+## Must be completed to mark this as done
+
+| Item | Proof |
+|---|---|
+| The new tests fail before the change | `python -m unittest tests.test_viewer`: the new tests fail, output noted here |
+| They pass after it, and every test file passes in under 5 minutes | `python scripts/run_tests.py`: all OK, the time |
+| One world runs on a real server | port 8774, two small worlds: the paused one's step unchanged over 30 s, the other's grows; after a click, the other way round |
+| Live shows one world and the list | screenshot to the owner |
+| Jump in works with 2 worlds | screenshot of the picture right under the card |
+| Pushed | `git log origin/master --oneline -3` shows the commits |

@@ -1769,6 +1769,7 @@ class TestOneWorldInFocus(unittest.TestCase):
         self.assertIn("paused: false", self.function("drawWorldList"))  # picking a world runs it
         self.assertIn("drawCharts(shown ? [shown] : [])", self.function("render"))
         self.assertIn("focus = run.name", self.function("jumpIn"))
+        self.assertIn('getElementById("watch").scrollIntoView(', self.function("jumpIn"))  # the picture on screen
         self.assertEqual(self.PAGE.count('focus = (await send("/start"'), 3)  # a world started becomes the focus
 
 

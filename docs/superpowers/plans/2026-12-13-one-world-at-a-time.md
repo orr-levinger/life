@@ -38,6 +38,8 @@ sumulation is in focos at a time"; "it should be possible only to run 1 at a tim
   the same moment never writes a world back to running.
 - An address's `world` on Live is now always the shown world, so opening it jumps in only when it also follows a
   creature (before, `world` was there only while jumped in).
+- On the real server the one card is about 2,400 px tall, so the picture under it was still 3 screens down: Jump in
+  now scrolls the picture onto the screen (`scrollIntoView`).
 - Red run (2026-12-13): `python -m unittest tests.test_viewer`: 4 FAIL (`[False, False] != [True, False]` three times;
   `focusedWorld(running, focus)` not found), 1 ERROR (no `focusedWorld`); `Ran 165 tests`.
 

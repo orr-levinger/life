@@ -1408,6 +1408,7 @@ async function jumpIn(run) {
   document.getElementById("watch-title").innerHTML = `${swatch(run.kind)}Inside ${run.kind} · seed ${run.seed}`;
   document.getElementById("watch-where").textContent = "waiting for the first picture…";
   document.getElementById("watch").hidden = false;
+  document.getElementById("watch").scrollIntoView({ block: "start" });  // under the world's long card: brought on screen
   drawLegend();
   const renew = () => watching && send("/control", { run: watching.name, watch: true,
     watch_speed: Number(document.getElementById("watch-speed").value), follow: camera.follow }).catch(() => {});

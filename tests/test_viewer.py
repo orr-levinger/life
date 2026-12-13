@@ -517,6 +517,46 @@ class TestControlRoom(unittest.TestCase):
         self.server.post("/control", {"run": name, "paused": False})
         self.assertFalse(read_control(self.root / name).paused)
 
+    # One world runs at a time (the owner, 2026-12-13: "it should be possible only to run 1 at a time the others must
+    # pouse").
+    def paused(self, *names):
+        return [read_control(self.root / name).paused for name in names]
+
+    def test_a_new_world_pauses_the_running_one(self):
+        old = self.running_world()
+        status, answer = self.server.post("/start", {"species": "learning", "seed": 3, "mode": "auto"})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.paused(old, answer["name"]), [True, False])
+
+    def test_continue_pauses_the_others(self):
+        first, second = self.running_world(), self.running_world("20261123-130000-6-learning")
+        self.server.post("/control", {"run": second, "paused": True})
+        self.assertEqual(self.paused(first, second), [False, True])
+        self.assertEqual(self.server.post("/control", {"run": second, "paused": False})[0], 200)
+        self.assertEqual(self.paused(first, second), [True, False])
+        self.assertEqual(read_control(self.root / first).mode, "auto")  # nothing else of it changed
+
+    def test_a_change_on_a_paused_world_runs_nothing(self):
+        first, second = self.running_world(), self.running_world("20261123-130000-6-learning")
+        self.server.post("/control", {"run": second, "paused": True})
+        self.assertEqual(self.server.post("/control", {"run": second, "settings": {"hunters": True}})[0], 200)
+        self.assertEqual(self.paused(first, second), [False, True])
+
+    def test_update_code_leaves_one_world_running(self):
+        first, second = self.running_world(), self.running_world("20261123-130000-6-learning")
+        self.server.post("/control", {"run": second, "paused": True})
+        self.assertEqual(self.server.post("/control", {"run": second, "update": True})[0], 200)  # it goes on, unpaused
+        folder = self.root / second
+        (folder / "saves").mkdir()
+        (folder / "saves" / "step-0004321.npz").write_bytes(b"")
+        ended(folder)
+        for _ in range(100):
+            if self.recorder.launched:
+                break
+            time.sleep(0.05)
+        self.assertEqual(self.recorder.launched[0][1], folder)
+        self.assertEqual(self.paused(first, second), [True, False])
+
     def test_saves_of_adds_the_ones_in_s3(self):  # the owner, 2026-12-01: saves live in S3, the disk is a cache
         name = self.saved_world()
         self.assertEqual(saves_of(self.root / name, also={2000, 1000}), [1000, 2000, 4000])
@@ -1701,6 +1741,35 @@ class TestPageAddress(unittest.TestCase):
                 self.assertRegex(server.get("/version")["commit"], r"^[0-9a-f]{7,}$")
             finally:
                 server.close()
+
+
+class TestOneWorldInFocus(unittest.TestCase):
+    """The owner, 2026-12-13: "only 1 life sumulation is in focos at a time! we can choose from a list of running worlds
+    but shoundt see both at the same screen!"."""
+    PAGE = TestFollowInLiveFromSpecies.PAGE
+
+    def function(self, name):
+        return self.PAGE.split(f"function {name}(", 1)[1].split("\n}\n", 1)[0]
+
+    def test_the_focused_world(self):
+        running = [{"name": "new", "paused": True}, {"name": "old", "paused": False}, {"name": "mid", "paused": True}]
+        cases = [[running, "mid"], [running, "gone"], [running, None], [[running[0], running[2]], None], [[], "mid"]]
+        code = "function focusedWorld(" + self.function("focusedWorld") + "\n}"
+        code += f"\nconsole.log(JSON.stringify({json.dumps(cases)}.map(([r, w]) => (focusedWorld(r, w) || {{}}).name || null)));"
+        out = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        # the wanted one; gone: the running one; none wanted: the running one; all paused: the newest; none: none
+        self.assertEqual(json.loads(out.stdout), ["mid", "old", "old", "new", None])
+
+    def test_live_draws_one_world(self):
+        worlds = self.function("drawWorlds")
+        self.assertIn("focusedWorld(running, focus)", worlds)
+        self.assertEqual(worlds.count("makeCard("), 1)
+        self.assertNotIn("for (const run of running) {", worlds)  # no card for every world
+        self.assertIn("paused: false", self.function("drawWorldList"))  # picking a world runs it
+        self.assertIn("drawCharts(shown ? [shown] : [])", self.function("render"))
+        self.assertIn("focus = run.name", self.function("jumpIn"))
+        self.assertEqual(self.PAGE.count('focus = (await send("/start"'), 3)  # a world started becomes the focus
 
 
 class TestTheNewFoodsShow(unittest.TestCase):

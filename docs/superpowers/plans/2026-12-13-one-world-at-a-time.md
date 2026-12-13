@@ -30,6 +30,17 @@ sumulation is in focos at a time"; "it should be possible only to run 1 at a tim
 - `tests/test_viewer.py`, node: `test_the_focused_world` (wanted; wanted gone; the unpaused one; the newest; none) and
   `test_live_draws_one_world` (the page's `drawWorlds` draws one card, `render` charts one world).
 
+## Notes while building
+
+- `test_a_change_on_a_paused_world_runs_nothing` passed before the change too: it guards that a change on a paused world
+  never pauses the running one (the new code must keep that).
+- `Controls.writing` (a lock) holds each control change and each pause of the others, so a Jump-in renewal running at
+  the same moment never writes a world back to running.
+- An address's `world` on Live is now always the shown world, so opening it jumps in only when it also follows a
+  creature (before, `world` was there only while jumped in).
+- Red run (2026-12-13): `python -m unittest tests.test_viewer`: 4 FAIL (`[False, False] != [True, False]` three times;
+  `focusedWorld(running, focus)` not found), 1 ERROR (no `focusedWorld`); `Ran 165 tests`.
+
 ## Must be completed to mark this as done
 
 | Item | Proof |

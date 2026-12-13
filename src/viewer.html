@@ -42,6 +42,11 @@
   #start input { width: 70px; }
   .error { color: var(--warn); font-size: 12px; }
   #worlds { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 12px; }
+  #world-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  #world-list > span { color: var(--muted); }
+  #world-list button { background: var(--surface); border: 1px solid var(--grid); border-radius: 7px; padding: 4px 12px; cursor: pointer; }
+  #world-list button.on { border-color: var(--ink); font-weight: 600; }
+  #world-list small { color: var(--muted); margin-left: 6px; font-weight: 400; }
   .world { background: var(--surface); border: 1px solid var(--grid); border-radius: 8px; padding: 10px 12px;
            display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.3fr); gap: 12px 20px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; align-content: start; }
@@ -377,6 +382,7 @@ let HELPS = { levers: [], types: {} };  // Auto's levers and each type's (/knobs
 let wantedAddress = readAddress(location.hash);  // an address opened: where the page goes back to, once (goToAddress)
 let view = wantedAddress.page, codeVersion = "";  // the page shown; the commit the page server runs (/version)
 const cards = new Map();  // a running world's controls, kept between polls so a drag is never interrupted
+let focus = null;  // the world Live shows, as picked (the list, Jump in, a world started, the address); see focusedWorld
 
 const colorOf = (kind) => {
   for (const [prefix, name] of [["learning-inborn", "inborn"], ["learning", "learning"], ["memory", "memory"], ["instinct", "instinct"],
@@ -550,7 +556,7 @@ function goBackBox() {
   if (from) from.addEventListener("click", async () => {
     from.disabled = true;
     try {
-      await send("/start", { from: { run: goBack.run, step: save }, mode: "auto" });
+      focus = (await send("/start", { from: { run: goBack.run, step: save }, mode: "auto" })).name;
       goBack = null;
       show("live");
       signature = "";
@@ -1029,14 +1035,41 @@ function helpPanels() {
   ];
 }
 
-function drawWorlds(running) {
-  const box = document.getElementById("worlds"), names = new Set(running.map((r) => r.name));
-  if (watching && !names.has(watching.name)) jumpOut();  // the watched world ended
-  for (const name of [...cards.keys()]) if (!names.has(name)) { cards.get(name).card.remove(); cards.delete(name); }
+// The world Live shows (the owner, 2026-12-13: "only 1 life sumulation is in focos at a time! we can choose from a list
+// of running worlds but shoundt see both at the same screen!"): the one picked, while it is alive; else the one running
+// (one runs at a time: the server pauses the others); else the newest (`running` is newest first).
+function focusedWorld(running, wanted) {
+  return running.find((r) => r.name === wanted) || running.find((r) => !r.paused) || running[0] || null;
+}
+
+function drawWorldList(running) {  // a button per world alive; picking one runs it, and the server pauses the others
+  const box = document.getElementById("world-list"), shown = focusedWorld(running, focus);
+  box.replaceChildren(Object.assign(document.createElement("span"), { textContent: "Worlds:" }));
   for (const run of running) {
-    if (!cards.has(run.name)) { cards.set(run.name, makeCard(run)); box.append(cards.get(run.name).card); }
-    const state = cards.get(run.name);
-    state.run = run;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = run === shown ? "on" : "";
+    button.innerHTML = `${swatch(run.kind)}${title(run)}<small>${run.paused ? "paused" : "running"} · started ${run.started.replace("T", " ").slice(5, 16)}</small>`;
+    button.addEventListener("click", () => {
+      focus = run.name;
+      render();
+      send("/control", { run: run.name, paused: false })
+        .then(() => { signature = ""; return poll(); }, (problem) => alert(problem.message));
+    });
+    box.append(button);
+  }
+}
+
+function drawWorlds(running) {
+  const box = document.getElementById("worlds"), shown = focusedWorld(running, focus);
+  if (!box.querySelector("#world-list")) box.prepend(Object.assign(document.createElement("div"), { id: "world-list" }));
+  drawWorldList(running);
+  if (watching && (!shown || watching.name !== shown.name)) jumpOut();  // the watched world ended, or another is shown
+  for (const name of [...cards.keys()]) if (!shown || name !== shown.name) { cards.get(name).card.remove(); cards.delete(name); }
+  if (shown) {
+    if (!cards.has(shown.name)) { cards.set(shown.name, makeCard(shown)); box.append(cards.get(shown.name).card); }
+    const state = cards.get(shown.name);
+    state.run = shown;
     updateCard(state);
   }
   const full = running.length >= 2, note = document.getElementById("start-error");
@@ -1277,7 +1310,7 @@ function resumePicker(run, tell) {
   go.addEventListener("click", async () => {
     go.disabled = true;
     try {
-      await send("/start", { from: { run: run.name, step: Number(steps.value) }, mode: mode.value });
+      focus = (await send("/start", { from: { run: run.name, step: Number(steps.value) }, mode: mode.value })).name;
       tell(null);
       show("live");
       signature = "";
@@ -1367,6 +1400,7 @@ function drawLegend() {
 
 async function jumpIn(run) {
   if (watching) await jumpOut();
+  focus = run.name;  // the world jumped into is the one Live shows
   const speed = Number(document.getElementById("watch-speed").value);
   await send("/control", { run: run.name, watch: true, watch_speed: speed });
   watching = { name: run.name, kind: run.kind, timers: [] };
@@ -2099,10 +2133,10 @@ function render() {
   if (!live && watching) jumpOut();
   document.getElementById("runs").hidden = live;
   if (live) {
-    const running = data.filter((run) => run.status === "running");
+    const running = data.filter((run) => run.status === "running"), shown = focusedWorld(running, focus);
     drawWorlds(running);
     if (!running.length) return message("Nothing is running", "Start a world above. Past runs are in History.");
-    return drawCharts(running);
+    return drawCharts(shown ? [shown] : []);
   }
   const past = data.filter((run) => run.status !== "running");
   document.getElementById("runs").replaceChildren(historyTable(past), archivedBox());
@@ -2188,8 +2222,8 @@ function readAddress(hash) {  // "", "#" and an address of before ("#history") r
 }
 
 function addressNow() {  // where the page is now
-  const running = data.find((r) => r.status === "running");
-  const world = { live: watching && watching.name, history: picked, rules: running ? running.name : "next",
+  const running = data.find((r) => r.status === "running"), shown = focusedWorld(data.filter((r) => r.status === "running"), focus);
+  const world = { live: shown && shown.name, history: picked, rules: running ? running.name : "next",
                   species: speciesRun && speciesRun.name, make: made && made.run }[view];
   const where = { page: view, v: codeVersion, world };
   if (view === "live" && watching && camera.follow !== null) Object.assign(where, { follow: camera.follow, eyes: camera.view });
@@ -2208,8 +2242,11 @@ async function goToAddress(where) {  // once, after the first /data: its world a
   if (run && where.page === "history") picked = run.name;
   if (run && where.page === "species") speciesWanted = { run: run.name, id: Number(where.species), creature: Number(where.creature) };
   if (run && where.page === "live" && run.status === "running") {
-    if (where.follow) followWanted = { id: Number(where.follow), eyes: where.eyes || "above" };
-    await jumpIn(run);
+    focus = run.name;  // Live shows that world; it is jumped into when the address follows a creature in it
+    if (where.follow) {
+      followWanted = { id: Number(where.follow), eyes: where.eyes || "above" };
+      await jumpIn(run);
+    }
   }
   render();
 }
@@ -3221,8 +3258,8 @@ document.getElementById("start-go").addEventListener("click", async () => {
   const error = document.getElementById("start-error"), go = document.getElementById("start-go");
   go.disabled = true;
   try {
-    await send("/start", { species: document.getElementById("start-species").value,
-                           seed: Number(document.getElementById("start-seed").value), mode: startMode });
+    focus = (await send("/start", { species: document.getElementById("start-species").value,
+                                    seed: Number(document.getElementById("start-seed").value), mode: startMode })).name;
     say(error, "Starting… the first numbers come after 250 steps.", "starting");
     signature = "";
     await poll();

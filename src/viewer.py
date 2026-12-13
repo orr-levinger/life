@@ -10,6 +10,7 @@ writing requests accept JSON only, which another website cannot send to it.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import functools
 import json
 import math
@@ -138,9 +139,23 @@ class Controls:
         self.launch = launch
         self.uploader = uploader  # with S3: the saves it holds, and where a save not on the disk is fetched from
         self.started: Dict[str, object] = {}  # this server's worlds by name: a world just started has no rows yet
+        self.writing = threading.RLock()  # one change to the worlds' controls at a time: a pause is never written over
 
     def _running(self) -> Dict[str, Dict]:
         return {run["name"]: run for run in runs(self.folder, self.in_s3) if run["status"] == "running"}
+
+    def _live_names(self) -> Set[str]:
+        """The worlds alive now: running, or just started by this server (no rows yet)."""
+        return set(self._running()) | {name for name, process in self.started.items() if process.poll() is None}
+
+    def _pause_others(self, name: str) -> None:
+        """Every live world but `name` paused, nothing else of it changed: one world runs at a time (the owner,
+        2026-12-13: "it should be possible only to run 1 at a time the others must pouse")."""
+        with self.writing:
+            for other in self._live_names() - {name}:
+                current = read_control(self.folder / other)
+                if current is not None and not current.paused:
+                    write_control(self.folder / other, dataclasses.replace(current, paused=True))
 
     def in_s3(self, name: str) -> Set[int]:
         """The steps of a world's saves in S3 (none without S3)."""
@@ -184,14 +199,14 @@ class Controls:
         return self._launch_new(header["seed"], header["kind"], ["--resume", str(save.resolve())], mode, settings, None)
 
     def _room_for_one(self) -> None:
-        alive = set(self._running()) | {name for name, process in self.started.items() if process.poll() is None}
-        if len(alive) >= MAX_RUNNING:
+        if len(self._live_names()) >= MAX_RUNNING:
             raise Refused(409, f"{MAX_RUNNING} worlds are running already: stop one first")
 
     def _launch_new(self, seed: int, kind: str, how: List[str], mode: str, settings: Optional[Settings],
                     rules: Optional[Dict[str, float]]) -> Path:
         folder = new_run_folder(self.folder, seed, kind)
         folder.mkdir(parents=True)
+        self._pause_others(folder.name)
         write_control(folder, Control(mode, settings, False, rules=rules))
         command = [sys.executable, "-m", "src.evolve", *how, "--forever", "--mode", mode, "--out", str(folder.resolve())]
         self.started[folder.name] = self.launch(command, folder)
@@ -381,6 +396,10 @@ class Controls:
         return changes
 
     def control(self, body: Dict) -> Dict:
+        with self.writing:
+            return self._control(body)
+
+    def _control(self, body: Dict) -> Dict:
         running = self._running()
         name = body.get("run")
         if name not in running:
@@ -452,6 +471,8 @@ class Controls:
             stop, paused = True, False
         write_control(folder, Control(mode, settings, stop, watch_until, watch_speed, paused, hunters, rules, edit,
                                       follow, place))
+        if not paused and not stop:  # it runs: the others pause
+            self._pause_others(name)
         if update:
             threading.Thread(target=self._hand_over, args=(folder,), daemon=True).start()
         if back_to is not None:
@@ -515,6 +536,7 @@ class Controls:
         if not self._ended(folder, "Update code"):
             return
         save = save_path(folder, saves_of(folder)[-1])  # the world, going on, clears its own seconds
+        self._pause_others(folder.name)
         current = read_control(folder)
         write_control(folder, Control(current.mode, current.settings, False, current.watch_until, current.watch_speed,
                                       False, current.hunters, current.rules))  # the owner's rule changes wait on

@@ -43,6 +43,16 @@ sumulation is in focos at a time"; "it should be possible only to run 1 at a tim
 - Red run (2026-12-13): `python -m unittest tests.test_viewer`: 4 FAIL (`[False, False] != [True, False]` three times;
   `focusedWorld(running, focus)` not found), 1 ERROR (no `focusedWorld`); `Ran 165 tests`.
 
+- Proofs (2026-12-13): `python -m unittest tests.test_viewer tests.test_species_card`: `Ran 173 tests ... OK`. Port 8774,
+  two worlds (radius 18.5, 100 creatures): starting seed 2 paused seed 1 (step 0, `paused: true`); after a click on
+  seed 1 in the list, over 31 s seed 1 went 50 to 300 and seed 2 stayed at 375 (`paused: true`); one card, the list of
+  two; Jump in scrolled to the picture, whose data came (126 creatures) and `paint()` ran without an error (the hidden
+  pane draws no WebGL, so the planet itself was not seen).
+- NOT MET: the whole suite under 5 minutes. `python scripts/run_tests.py`: over the limit three times (other sessions
+  use about 2.5 of the 4 cores; the 4 files still running, `test_evolve`, `test_evolve_runs`, `test_learner`,
+  `test_look`, do not touch the page server; HI hit the same limit before this change). With `--limit 1500` (only to
+  see each file): 70 files ok, `OK in 517.6 s`.
+
 ## Must be completed to mark this as done
 
 | Item | Proof |

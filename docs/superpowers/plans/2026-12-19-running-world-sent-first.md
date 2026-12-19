@@ -42,3 +42,15 @@ after.
 | Pushed | commit on `origin/evolve-from-scratch` and `origin/master` |
 
 ## Notes while building
+
+- Red run (2026-12-19): `python -m unittest tests.test_upload.TestTheRunningWorldGoesFirst`: 3 FAIL (the log: the
+  world's `saves` came first; the order: `3 not less than 0`; one world: `['sync saves', 'cp world.db'] !=
+  ['cp step-0006000.npz', 'cp world.db', 'sync saves']`).
+- After: `python -m unittest tests.test_upload tests.test_viewer`: `Ran 184 tests ... OK`.
+- NOT MET: the whole suite under 5 minutes. `python scripts/run_tests.py`: over 300 s, still running `test_evolve`,
+  `test_evolve_runs`, `test_learner`, `test_learner_apart`; every file that ended was ok. With `--limit 1500` (only to
+  see each file): `FAILED in 902.5 s: test_look, test_evolve_runs`; alone each passes (`test_look`: `Ran 4 tests in
+  34.7s OK`; `test_evolve_runs`: `Ran 22 tests in 406.1s OK`). Neither touches the uploader; the box is shared with
+  other sessions.
+- The newest save is copied again once after each page server start (what went is kept in memory only): one save,
+  5-10 s at the Mac's measured speed.

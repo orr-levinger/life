@@ -1,5 +1,6 @@
 """The owner's Mac sends its worlds' reports to their S3 bucket (the owner, 2026-11-27: "a shared S3 bucket on my
 personal AWS account")."""
+import os
 import tempfile
 import time
 import unittest
@@ -171,6 +172,51 @@ class TestSavesGoToS3(unittest.TestCase):  # the owner, 2026-12-01: "saving a wo
             self.assertIn(f"{TARGET}/{WORLD}/saves/step-0002000.npz", aws.bucket)
             aws.fail = {"cp"}
             self.assertFalse(uploader.send_all(folder))
+
+
+def aged(folder: Path, seconds: float) -> None:
+    """Every file of the world written `seconds` ago."""
+    when = time.time() - seconds
+    for path in folder.rglob("*"):
+        if path.is_file():
+            os.utime(path, (when, when))
+
+
+def first_for(commands, world: str) -> int:
+    """The place of the first command that sends something of `world`."""
+    return next(k for k, c in enumerate(commands) if any(f"/{world}/" in word for word in c))
+
+
+class TestTheRunningWorldGoesFirst(unittest.TestCase):  # the owner, 2026-12-19: "it should have saved all my sessions"
+    def test_the_log_goes_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runs = Path(tmp)
+            saves(a_run(runs), 2000)
+            (runs / "server.log").write_text("started\n")
+            aws = FakeAws()
+            Uploader(runs, S3(TARGET, "orr-personal", run=aws), clock=LATER).once()
+        self.assertEqual(aws.commands[0][3], str(runs / "server.log"))
+
+    def test_the_world_written_last_goes_first(self):  # 2026-12-13: an old big world held up the running one
+        with tempfile.TemporaryDirectory() as tmp:
+            runs = Path(tmp)
+            old, running = a_run(runs, "20261127-094329-1-learning"), a_run(runs, "20261204-174321-1-learning")
+            saves(old, 2000, 4000, 6000)
+            saves(running, 2000)
+            aged(old, 3600)
+            aws = FakeAws()
+            Uploader(runs, S3(TARGET, "orr-personal", run=aws), clock=LATER).once()
+        self.assertLess(first_for(aws.commands, running.name), first_for(aws.commands, old.name))
+
+    def test_the_newest_save_and_database_go_before_the_rest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = a_run(Path(tmp))
+            saves(folder, 2000, 4000, 6000)
+            aws = FakeAws()
+            Uploader(Path(tmp), S3(TARGET, "orr-personal", run=aws), clock=LATER).once()
+        sent = [c[2] + " " + c[4].rsplit("/", 1)[1] for c in aws.commands if c[2] in ("cp", "sync")]
+        self.assertEqual(sent[:3], ["cp step-0006000.npz", "cp world.db", "sync saves"])
+        self.assertIn(f"{TARGET}/{WORLD}/saves/step-0002000.npz", aws.bucket)  # the rest still goes
 
 
 class TestS3KeepsFewerOldSaves(unittest.TestCase):  # the owner, 2026-12-01: fewer old saves in S3 ("Yes")

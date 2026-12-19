@@ -5,8 +5,10 @@ local machine. Maybe just for caching").
 `S3`: the one place the AWS command-line tool runs (`aws s3 ...` with the owner's profile, which holds the keys, never
 this code). A failure (no network, no tool, no profile) is written to the server's log and answered as False or None.
 
-`Uploader`: every `EVERY` seconds, each world's changed parts are sent: its `saves/` and `best/` (synced) and
-a consistent copy of its database `world.db` (every record a page shows; copied), and the page server's own log. After its
+`Uploader`: every `EVERY` seconds, the page server's own log, then each world's changed parts are sent, the world that
+wrote last first (the running one: the owner, 2026-12-19, "it should have saved all my sessions"; an old world's saves
+once held it up past the Mac's whole session): its newest save, a consistent copy of its database `world.db` (every
+record a page shows; copied), then its `saves/` and `best/` (synced). After its
 saves are synced, S3's list of them is read, and
 every save but the newest is deleted from the disk if S3 lists it and it has been on the disk for an hour (the owner,
 2026-12-01: "very simple if the file is less then 1 hour old dont delte it": a save fetched for Go back is read by the
@@ -47,6 +49,20 @@ def kept(steps: Set[int]) -> Set[int]:
     for step in sorted(steps - recent):
         first.setdefault(step // OLD_EVERY, step)
     return recent | set(first.values())
+
+
+def newest_save(saves: Path) -> Optional[Path]:
+    """A world's newest save on the disk (one being written, `.tmp`, never), or None."""
+    if not saves.is_dir():
+        return None
+    found = [(int(m.group(1)), path) for path in saves.iterdir() if (m := SAVE_NAME.match(path.name))]
+    return max(found)[1] if found else None
+
+
+def last_written(folder: Path) -> float:
+    """When a world last wrote: its database or its newest save, whichever is later (0 when neither)."""
+    newest = newest_save(folder / "saves")
+    return max(worlddb.written(folder), newest.stat().st_mtime if newest is not None else 0.0)
 
 
 class ServerLog:
@@ -176,9 +192,20 @@ class Uploader:
         return complete
 
     def _world(self, folder: Path, force: bool) -> bool:
-        """One world's changed parts sent (every part when `force`), its saves then trimmed; whether all of them
-        went."""
+        """One world's changed parts sent (every part when `force`): its newest save first, then its database, then its
+        folders, its saves then trimmed; whether all of them went."""
         went = True
+        saves = folder / "saves"
+        newest = newest_save(saves)
+        if newest is not None and (force or self._sent.get(str(saves)) != self._look(saves)):
+            went = self.s3.copy(newest, self.s3.key(folder.name, "saves", newest.name))  # sync then skips it
+        database = folder / DB_NAME
+        look = (worlddb.written(folder),)
+        if database.exists() and (force or self._sent.get(str(database)) != look):
+            sent = self._send_database(folder)
+            went = went and sent
+            if sent:
+                self._sent[str(database)] = look
         for part in FOLDERS:
             path = folder / part
             if not path.exists() or (not force and self._sent.get(str(path)) == self._look(path)):
@@ -194,13 +221,6 @@ class Uploader:
                     continue
                 look = self._look(path)
             self._sent[str(path)] = look
-        database = folder / DB_NAME
-        look = (worlddb.written(folder),)
-        if database.exists() and (force or self._sent.get(str(database)) != look):
-            sent = self._send_database(folder)
-            went = went and sent
-            if sent:
-                self._sent[str(database)] = look
         return went
 
     def _send_database(self, folder: Path) -> bool:
@@ -226,16 +246,19 @@ class Uploader:
             del self._sent[path]
 
     def once(self) -> None:
-        """One look: every world's changed parts sent (its saves then trimmed), and the server's log."""
-        for folder in sorted(p for p in self.runs.iterdir() if p.is_dir()):
-            with self.lock:
-                if folder.exists():  # not deleted or archived meanwhile
-                    self._world(folder, force=False)
+        """One look: the server's log, then every world's changed parts (its saves then trimmed), the world that wrote
+        last first."""
         log = self.runs / "server.log"
         if log.exists() and self._sent.get(str(log)) != self._look(log):
             look = self._look(log)
             if self.s3.copy(log, self.s3.key("server.log")):
                 self._sent[str(log)] = look
+        worlds = sorted((p for p in self.runs.iterdir() if p.is_dir()), key=lambda p: (last_written(p), p.name),
+                        reverse=True)
+        for folder in worlds:
+            with self.lock:
+                if folder.exists():  # not deleted or archived meanwhile
+                    self._world(folder, force=False)
 
     def start(self) -> threading.Thread:
         def forever() -> None:

@@ -4,16 +4,15 @@ Your Mac's page server copies each world's database, `world.db` (its record, its
 report: its state every 500 steps, its events, its errors), its saves and the server's own log to a private bucket in
 your AWS account every 2 minutes. Claude reads the
 bucket from its box. Both use your own AWS profile, `orr-personal`, already set up on the Mac and on Claude's box; Claude
-never sees a key. Files are overwritten; the bucket deletes anything older than 7 days.
+never sees a key. Files are overwritten; the bucket deletes nothing by itself (the owner removed its 7-day rule,
+2026-12-19: the saves are the worlds' only copy).
 
 Below, `YOUR-BUCKET` is the bucket's name: pick your own (bucket names are global), and use it everywhere.
 
 ## 1. The bucket (AWS console, once)
 
-1. S3 → **Create bucket**: name `YOUR-BUCKET`, any region; keep **Block all public access** on; create.
-2. The bucket → **Management** → **Create lifecycle rule**: name `expire-after-7-days`, apply to all objects, action
-   **Expire current versions of objects** after **7** days (and, if versioning is on, **Permanently delete noncurrent
-   versions** after 1 day); create.
+1. S3 → **Create bucket**: name `YOUR-BUCKET`, any region; keep **Block all public access** on; create. No lifecycle
+   rule: the saves in the bucket are the worlds' only copy.
 
 ## 2. Connect, then start
 

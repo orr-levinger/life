@@ -51,7 +51,7 @@ sumulation is in focos at a time"; "it should be possible only to run 1 at a tim
 - NOT MET: the whole suite under 5 minutes. `python scripts/run_tests.py`: over the limit three times (other sessions
   use about 2.5 of the 4 cores; the 4 files still running, `test_evolve`, `test_evolve_runs`, `test_learner`,
   `test_look`, do not touch the page server; HI hit the same limit before this change). With `--limit 1500` (only to
-  see each file): 70 files ok, `OK in 517.6 s`.
+  see each file): 70 files ok, `OK in 517.6 s`. The owner waived the limit for this push only: "Push now" (2026-12-13).
 
 ## Must be completed to mark this as done
 

@@ -51,6 +51,6 @@ after.
   `test_evolve_runs`, `test_learner`, `test_learner_apart`; every file that ended was ok. With `--limit 1500` (only to
   see each file): `FAILED in 902.5 s: test_look, test_evolve_runs`; alone each passes (`test_look`: `Ran 4 tests in
   34.7s OK`; `test_evolve_runs`: `Ran 22 tests in 406.1s OK`). Neither touches the uploader; the box is shared with
-  other sessions.
+  other sessions. The owner waived the limit for this push only: "Push now" (2026-12-19).
 - The newest save is copied again once after each page server start (what went is kept in memory only): one save,
   5-10 s at the Mac's measured speed.
